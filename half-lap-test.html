@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Half-Lap Test</title>
+<style>
+/* one dark look, the same palette as wave-ring.html. colours are digits only: 0 green, 1 yellow, 2 peach.
+   white is the highlight and nothing else. */
+:root {
+  --bg: #1a1917; --panel: #232220; --ink: #ece9e2; --muted: #a29f96; --faint: #3d3b37; --dim: #5a5852;
+  --d0: #6fae63; --d1: #d6b043; --d2: #e0814c; --hi: #ffffff;
+  --mono: ui-monospace, "JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace;
+  --body: system-ui, -apple-system, "Segoe UI", Roboto, Inter, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); }
+body { font: 16px/1.55 var(--body); padding: 0 16px; }
+main { max-width: 900px; margin: 0 auto; padding: 28px 0 56px; display: grid; gap: 20px; }
+h1 { font-size: clamp(30px, 6vw, 42px); line-height: 1.1; margin: 0; letter-spacing: -0.01em; }
+h2 { font-size: 21px; margin: 0; }
+p { margin: 0; max-width: 68ch; }
+.lead { color: var(--muted); font-size: 17px; margin-top: 8px; }
+.muted { color: var(--muted); font-size: 15px; }
+.card { background: var(--panel); border: 1px solid var(--faint); border-radius: 16px; padding: 18px; display: grid; gap: 14px; min-width: 0; }
+.row { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+button { font: 500 15px var(--body); color: var(--ink); background: var(--bg); border: 1px solid var(--faint); border-radius: 999px; padding: 7px 15px; cursor: pointer; }
+button:hover { border-color: var(--muted); }
+button.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+button[aria-pressed="true"] { border-color: var(--ink); background: var(--faint); }
+button:disabled { opacity: 0.35; cursor: default; }
+button:focus-visible { outline: 2px solid var(--hi); outline-offset: 2px; }
+.results { list-style: none; margin: 0; padding: 0; }
+.results li { display: grid; grid-template-columns: 1.6em 1fr auto; gap: 12px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--faint); }
+.results li:last-child { border-bottom: 0; }
+.mark { font: 700 18px var(--mono); }
+.mark.fail { color: var(--hi); }
+.count { font: 500 14px var(--mono); color: var(--muted); white-space: nowrap; }
+.trits { display: inline-flex; gap: 5px; }
+.t { width: 38px; height: 38px; border-radius: 9px; display: inline-grid; place-items: center; font: 700 18px var(--mono); color: var(--bg); border: 0; padding: 0; }
+button.t { cursor: pointer; }
+.d0 { background: var(--d0); } .d1 { background: var(--d1); } .d2 { background: var(--d2); }
+.label { font: 500 13px var(--mono); color: var(--muted); min-width: 12em; }
+.ringbox { display: grid; place-items: center; }
+#ring { width: 100%; max-width: 520px; height: auto; display: block; }
+#ring text { font-family: var(--mono); }
+input[type=range] { width: min(100%, 520px); accent-color: var(--ink); }
+.word { display: grid; grid-template-columns: repeat(28, minmax(0, 1fr)); gap: 2px; }
+.word button { aspect-ratio: 1; min-width: 0; padding: 0; border: 0; border-radius: 3px; font: 600 10px var(--mono); color: var(--bg); }
+.word button.changed { outline: 2px dashed var(--hi); outline-offset: 0; }
+.word button.found { box-shadow: 0 0 0 3px var(--hi); position: relative; z-index: 1; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); font: 14px var(--mono); }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
+#verdict { font-size: 16.5px; min-height: 3.1em; }
+details.card { display: block; }
+details summary { cursor: pointer; color: var(--muted); }
+pre { margin: 12px 0 0; padding: 12px; background: var(--bg); border-radius: 10px; overflow-x: auto; font: 13px/1.5 var(--mono); color: var(--ink); }
+@media (max-width: 560px) {
+  .t { width: 32px; height: 32px; font-size: 16px; }
+  .word button { font-size: 0; }
+  .label { min-width: 0; width: 100%; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>The half-lap test</h1>
+    <p class="lead">One rule on six trits, and a check that finds a wrong trit. Every result on this page is computed in your browser when it opens. Nothing on it is typed in.</p>
+  </header>
+
+  <section class="card">
+    <h2>The results</h2>
+    <ul class="results" id="results"></ul>
+    <div class="row"><button type="button" class="primary" id="rerun">Run every test again</button><span class="muted" id="ran"></span></div>
+    <p class="muted">This tests the arithmetic. There is no ternary chip yet: everything here runs on the computer you are reading it on.</p>
+  </section>
+
+  <section class="card">
+    <h2>The rule</h2>
+    <p>A trit is a digit that can be 0, 1 or 2. Take six of them. Each step drops the oldest trit and adds a new one: the oldest minus the other five, counted round 0, 1, 2 (mod 3).</p>
+    <p>The ring shows the 728 trits the rule writes before it repeats, one tick each, starting at the top. The white arc is the window after the step shown, and the dashed arc, half a lap on, is its flip. Across from every tick sits its flip: a 1 across from a 2, a 0 across from a 0.</p>
+    <div class="ringbox"><svg id="ring" viewBox="0 0 520 520" role="img" aria-label="the 728 trits of one lap, round a ring"></svg></div>
+    <div class="legend"><span><span class="sw d0"></span>0</span><span><span class="sw d1"></span>1</span><span><span class="sw d2"></span>2</span></div>
+    <p class="muted" id="pair">Point at the ring, or tap it, to see one tick and the tick across from it.</p>
+    <div class="row"><span class="label">start window</span><span class="trits" id="start"></span><span class="muted">click a trit to change it</span></div>
+    <div class="row"><span class="label">after <b id="kText">0</b> steps</span><span class="trits" id="now"></span></div>
+    <input type="range" id="slider" min="0" max="728" step="1" value="0" aria-label="steps">
+    <div class="row">
+      <button type="button" data-go="-1">−1</button>
+      <button type="button" data-go="1">+1</button>
+      <button type="button" id="play">Play</button>
+      <button type="button" data-at="0">0</button>
+      <button type="button" data-at="182">182</button>
+      <button type="button" data-at="364">364</button>
+      <button type="button" data-at="546">546</button>
+      <button type="button" data-at="728">728</button>
+    </div>
+    <p id="relation"></p>
+  </section>
+
+  <section class="card">
+    <h2>The check</h2>
+    <p>To send a word, fold it through the same rule and keep the six trits left over: the check. The receiver folds what arrived and takes the sent check off. 000000 means the word arrived whole. Anything else names one wrong trit: its place, and which way it moved.</p>
+    <p>Click a trit to make it wrong. Once moves it one on, twice one back, three times puts it back.</p>
+    <div class="row">
+      <button type="button" id="len364" aria-pressed="true">364 trits</button>
+      <button type="button" id="len365" aria-pressed="false">365 trits</button>
+      <button type="button" id="newWord">New word</button>
+      <button type="button" id="restore">Restore</button>
+      <button type="button" id="mend">Mend</button>
+    </div>
+    <div class="word" id="word"></div>
+    <div class="row"><span class="label">check sent</span><span class="trits" id="sent"></span></div>
+    <div class="row"><span class="label">check of what arrived</span><span class="trits" id="arrived"></span></div>
+    <div class="row"><span class="label">difference</span><span class="trits" id="diff"></span></div>
+    <p id="verdict"></p>
+    <p class="muted" id="tried"></p>
+    <p class="muted">This is a ternary Hamming code: 364 = (3<sup>6</sup> − 1) / 2 places and six check trits. After 364 steps the rule turns every check upside down, so place j wrong one way and place j + 364 wrong the other way leave the same difference. That is why it stops at 364.</p>
+  </section>
+
+  <details class="card">
+    <summary>The code these results come from</summary>
+    <pre id="code"></pre>
+  </details>
+  <p class="muted" id="ok"></p>
+</main>
+
+<script id="rules">
+'use strict';
+// the rules: every result on this page is computed from these lines.
+const W = 6;                        // trits in a window
+const LAP = 3 ** W - 1;             // 728: every six-trit window but 000000
+const HALF = LAP / 2;               // 364
+const QUARTER = LAP / 4;            // 182
+const m3 = x => ((x % 3) + 3) % 3;  // round 0, 1, 2
+const flipOf = w => w.map(x => m3(-x));
+const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+// one step: drop the oldest trit, add the oldest minus the other five
+function nextTrit(w) { let x = w[0]; for (let i = 1; i < w.length; i++) x -= w[i]; return m3(x); }
+function step(w) { return [...w.slice(1), nextTrit(w)]; }
+
+// the trits a start window writes: the window after k steps is s[k] to s[k + 5]
+function streamOf(start, length = LAP + W) {
+  const s = start.slice();
+  while (s.length < length) s.push(nextTrit(s.slice(s.length - W)));
+  return s;
+}
+const windowAt = (s, k) => s.slice(k, k + W);
+const windowOf = n => Array.from({ length: W }, (_, i) => Math.floor(n / 3 ** (W - 1 - i)) % 3);
+
+// the check: fold a word through the same rule; six trits are left over
+function foldStep(r, u) { const c = r[W - 1]; return [m3(u + c), ...r.slice(0, W - 1).map(x => m3(x - c))]; }
+function fold(word) { return word.reduce(foldStep, new Array(W).fill(0)); }
+const diffOf = (a, b) => a.map((x, i) => m3(x - b[i]));
+const key = v => v.join('');
+
+// every single wrong trit of a word, place i moved d (1 one on, 2 one back), and the difference it leaves
+function namesFor(word) {
+  const sent = fold(word), names = new Map();
+  word.forEach((_, i) => [1, 2].forEach(d => {
+    const bad = word.slice(); bad[i] = m3(bad[i] + d);
+    const k = key(diffOf(fold(bad), sent));
+    names.set(k, [...(names.get(k) || []), [i, d]]);
+  }));
+  return names;
+}
+
+// the tests
+function lapTests() {
+  let exact = 0, flip = 0, quarter = 0;
+  for (let n = 1; n <= LAP; n++) {
+    const w = windowOf(n), s = streamOf(w), at = k => windowAt(s, k);
+    if (same(at(LAP), w) && [LAP / 2, LAP / 7, LAP / 13].every(k => !same(at(k), w))) exact++;
+    if (same(at(HALF), flipOf(w))) flip++;
+    const q = at(QUARTER);
+    if (!same(q, w) && !same(q, flipOf(w)) && same(windowAt(streamOf(q), QUARTER), flipOf(w))) quarter++;
+  }
+  const hum = new Array(W).fill(0);
+  return { exact, flip, quarter, humStays: same(step(hum), hum) };
+}
+const randomWord = n => Array.from({ length: n }, () => Math.floor(Math.random() * 3));
+function checkTest(length, word = randomWord(length)) {
+  const names = namesFor(word), shared = [...names.values()].filter(v => v.length > 1);
+  return { errors: 2 * length, distinct: names.size, nonzero: !names.has(key(new Array(W).fill(0))), shared };
+}
+</script>
+
+<script>
+'use strict';
+// ---- the page
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const COL = [css('--d0'), css('--d1'), css('--d2')];
+const NS = 'http://www.w3.org/2000/svg';
+function svg(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function cells(box, w, onClick) {
+  box.innerHTML = '';
+  w.forEach((d, i) => {
+    const b = document.createElement(onClick ? 'button' : 'span');
+    if (onClick) { b.type = 'button'; b.setAttribute('aria-label', `trit ${i + 1}: ${d}`); b.addEventListener('click', () => onClick(i)); }
+    b.className = `t d${d}`; b.textContent = d; box.appendChild(b);
+  });
+}
+const WAYS = { 1: 'one on', 2: 'one back' };
+
+// ---- the results
+function showResults() {
+  const t0 = performance.now();
+  const L = lapTests(), A = checkTest(HALF), B = checkTest(HALF + 1);
+  const ms = Math.max(1, Math.round(performance.now() - t0));
+  const pairs = B.shared.length === 2 && B.shared.every(p => p.length === 2 && p.map(x => x[0]).sort((a, b) => a - b).join() === `0,${HALF}`);
+  const rows = [
+    [L.exact === LAP, 'Each of the 728 windows (every six-trit window but 000000) comes back to itself in exactly 728 steps, and not sooner.', `${L.exact} of ${LAP}`],
+    [L.flip === LAP, 'After 364 steps, half the lap, every window is its own flip: each 1 has become a 2, each 2 a 1, and each 0 is still 0.', `${L.flip} of ${LAP}`],
+    [L.quarter === LAP, '182 steps is a quarter turn: neither home nor flipped, and done twice it is the flip.', `${L.quarter} of ${LAP}`],
+    [L.humStays, '000000 never moves, so it is not on the lap.', L.humStays ? 'stays' : 'moves'],
+    [A.distinct === A.errors && A.nonzero && A.shared.length === 0, 'A word of 364 trits: all 728 single wrong trits leave 728 different checks, so each one is found, place and sign. That uses each of the 728 possible nonzero checks exactly once.', `${A.distinct} of ${A.errors}`],
+    [B.distinct === LAP && pairs, 'A word of 365 trits: 730 single wrong trits, but only 728 different checks. Place 1 wrong one way and place 365 wrong the other way leave the same check, so 364 is as far as it reaches.', `${B.distinct} of ${B.errors}`],
+  ];
+  $('results').innerHTML = rows.map(([ok, text, n]) =>
+    `<li><span class="mark${ok ? '' : ' fail'}">${ok ? '✓' : '✗'}</span><span>${text}</span><span class="count">${n}</span></li>`).join('');
+  $('ran').textContent = `ran just now in your browser, in ${ms} ms, on fresh random words`;
+  return rows.every(r => r[0]);
+}
+
+// ---- the rule, round the ring
+let start = [0, 0, 0, 0, 0, 1], k = 0, timer = null, stream = [];
+const ring = $('ring'), CX = 260, CY = 260, R1 = 176, R2 = 208, RA = 222;
+const ang = t => -Math.PI / 2 + 2 * Math.PI * t / LAP;
+const pt = (t, r) => [CX + r * Math.cos(ang(t)), CY + r * Math.sin(ang(t))];
+const tickG = svg('g', {}, ring);
+const ticks = Array.from({ length: LAP }, (_, t) => {
+  const [x1, y1] = pt(t, R1), [x2, y2] = pt(t, R2);
+  return svg('line', { x1: x1.toFixed(2), y1: y1.toFixed(2), x2: x2.toFixed(2), y2: y2.toFixed(2), 'stroke-width': 2 }, tickG);
+});
+[[0, '0'], [QUARTER, '182'], [HALF, '364'], [3 * QUARTER, '546']].forEach(([t, s]) => {
+  const [x, y] = pt(t, 242);
+  svg('text', { x: x.toFixed(1), y: (y + 5).toFixed(1), 'text-anchor': 'middle', 'font-size': 15, fill: css('--muted') }, ring).textContent = s;
+});
+const arcPath = (t0, t1, r) => { const [x0, y0] = pt(t0, r), [x1, y1] = pt(t1, r); return `M${x0.toFixed(2)},${y0.toFixed(2)} A${r},${r} 0 0 1 ${x1.toFixed(2)},${y1.toFixed(2)}`; };
+const winArc = svg('path', { fill: 'none', stroke: css('--hi'), 'stroke-width': 7, 'stroke-linecap': 'round' }, ring);
+const flipArc = svg('path', { fill: 'none', stroke: css('--hi'), 'stroke-width': 3, 'stroke-dasharray': '3 4' }, ring);
+const stepText = svg('text', { x: CX, y: CY - 30, 'text-anchor': 'middle', 'font-size': 44, 'font-weight': 700, fill: css('--ink') }, ring);
+svg('text', { x: CX, y: CY - 6, 'text-anchor': 'middle', 'font-size': 14, fill: css('--muted') }, ring).textContent = 'steps';
+const winRects = Array.from({ length: W }, (_, i) => {
+  const x = CX - (W * 36 + (W - 1) * 6) / 2 + i * 42;
+  const r = svg('rect', { x, y: CY + 14, width: 36, height: 36, rx: 8 }, ring);
+  const t = svg('text', { x: x + 18, y: CY + 39, 'text-anchor': 'middle', 'font-size': 19, 'font-weight': 700, fill: css('--bg') }, ring);
+  return { r, t };
+});
+const relText = svg('text', { x: CX, y: CY + 80, 'text-anchor': 'middle', 'font-size': 15, fill: css('--ink') }, ring);
+
+// point at a tick: it and the tick half a lap on, which is its flip
+const pairA = svg('line', { stroke: css('--hi'), 'stroke-width': 3, visibility: 'hidden' }, ring);
+const pairB = svg('line', { stroke: css('--hi'), 'stroke-width': 3, 'stroke-dasharray': '2 3', visibility: 'hidden' }, ring);
+const PAIR_HINT = 'Point at the ring, or tap it, to see one tick and the tick across from it.';
+function showPair(t) {
+  if (t == null) { [pairA, pairB].forEach(l => l.setAttribute('visibility', 'hidden')); $('pair').textContent = PAIR_HINT; return; }
+  const u = (t + HALF) % LAP;
+  [[pairA, t], [pairB, u]].forEach(([l, i]) => {
+    const [x1, y1] = pt(i, R1 - 10), [x2, y2] = pt(i, R2 + 10);
+    l.setAttribute('x1', x1.toFixed(2)); l.setAttribute('y1', y1.toFixed(2)); l.setAttribute('x2', x2.toFixed(2)); l.setAttribute('y2', y2.toFixed(2));
+    l.setAttribute('visibility', 'visible');
+  });
+  const flip = stream[u] === m3(-stream[t]);
+  $('pair').textContent = `Tick ${t} is ${stream[t]}. Across the ring, tick ${u} is ${stream[u]}: ${flip ? 'its flip' : 'not its flip'}.`;
+}
+function tickAt(e) {
+  const p = ring.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
+  const q = p.matrixTransform(ring.getScreenCTM().inverse()), dx = q.x - CX, dy = q.y - CY, r = Math.hypot(dx, dy);
+  if (r < R1 - 16 || r > R2 + 16) return null;
+  let a = Math.atan2(dy, dx) + Math.PI / 2; if (a < 0) a += 2 * Math.PI;
+  return Math.round(a / (2 * Math.PI) * LAP) % LAP;
+}
+ring.addEventListener('pointermove', e => showPair(tickAt(e)));
+ring.addEventListener('pointerdown', e => showPair(tickAt(e)));
+ring.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') showPair(null); });
+
+function relation(k, w) {
+  if (start.every(x => x === 0)) return ['the hum', '000000 is the hum: the rule leaves it where it is, so it never goes round. Change a trit to start a lap.'];
+  if (same(w, start)) return k === 0 ? ['the start', 'The start window.'] : ['home', `After ${k} steps the window is home: the same as the start.`];
+  if (same(w, flipOf(start))) return ['every trit flipped', `After ${k} steps every trit is flipped: each 1 is a 2, each 2 a 1, each 0 still 0. Half a lap.`];
+  if (k === QUARTER) return ['a quarter turn', 'After 182 steps the window is a quarter of the way round: 182 more and every trit is flipped.'];
+  if (k === 3 * QUARTER) return ['three quarters', 'After 546 steps the window is three quarters of the way round: 182 more and it is home.'];
+  return ['', `After ${k} steps.`];
+}
+function paintStream() { stream = streamOf(start); ticks.forEach((l, t) => l.setAttribute('stroke', COL[stream[t]])); }
+function paintStart() { cells($('start'), start, i => { start[i] = m3(start[i] + 1); paintStart(); paintStream(); paintStep(); saveHash(); }); }
+function paintStep() {
+  const w = windowAt(stream, k), [short, long] = relation(k, w);
+  $('kText').textContent = k; $('slider').value = k;
+  cells($('now'), w);
+  winArc.setAttribute('d', arcPath(k - 0.5, k + W - 0.5, RA));
+  flipArc.setAttribute('d', arcPath(k + HALF - 0.5, k + HALF + W - 0.5, RA));
+  stepText.textContent = k;
+  w.forEach((d, i) => { winRects[i].r.setAttribute('fill', COL[d]); winRects[i].t.textContent = d; });
+  relText.textContent = short;
+  $('relation').textContent = long;
+}
+function setK(v, save = true) { k = Math.max(0, Math.min(LAP, v)); paintStep(); if (save) saveHash(); }
+function stop() { if (timer) cancelAnimationFrame(timer); timer = null; $('play').textContent = 'Play'; saveHash(); }
+function play() {
+  if (timer) { stop(); return; }
+  if (k >= LAP) setK(0, false);
+  $('play').textContent = 'Pause';
+  const tick = () => { setK(k + 2, false); if (k < LAP) timer = requestAnimationFrame(tick); else stop(); };
+  timer = requestAnimationFrame(tick);
+}
+function saveHash() { try { history.replaceState(null, '', `#start=${start.join('')}&step=${k}`); } catch (e) { /* the hash is a convenience */ } }
+function readHash() {
+  const h = new URLSearchParams(location.hash.slice(1)), s = (h.get('start') || '').replace(/[^012]/g, ''), n = Number(h.get('step'));
+  if (s.length === W) start = [...s].map(Number);
+  if (Number.isInteger(n) && n >= 0 && n <= LAP) k = n;
+}
+document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { if (timer) stop(); setK(k + Number(b.dataset.go)); }));
+document.querySelectorAll('[data-at]').forEach(b => b.addEventListener('click', () => { if (timer) stop(); setK(Number(b.dataset.at)); }));
+$('slider').addEventListener('input', e => { if (timer) stop(); setK(Number(e.target.value)); });
+$('play').addEventListener('click', play);
+
+// ---- the check
+let len = HALF, word = [], cur = [], names = new Map(), sent = [], wordBtns = [];
+function newWord() {
+  word = randomWord(len); cur = word.slice(); names = namesFor(word); sent = fold(word);
+  $('word').innerHTML = '';
+  wordBtns = cur.map((_, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.addEventListener('click', () => { cur[i] = m3(cur[i] + 1); paintCheck(); });
+    $('word').appendChild(b);
+    return b;
+  });
+  const shared = [...names.values()].filter(v => v.length > 1);
+  $('tried').textContent = `Every single wrong trit of this word, tried: ${2 * len} errors, ${names.size} different checks.` +
+    (shared.length ? ` ${shared.length} pairs share a check: place 1 and place ${len}.` : ' Each check names one error.');
+  paintCheck();
+}
+function verdict(changed, diff, cands) {
+  if (!changed.length) return 'The word arrived whole: the difference is 000000.';
+  if (diff.every(x => x === 0)) return `${changed.length} trits changed, and their checks cancel out, so the word looks whole. A six-trit check is built to find one wrong trit, not several.`;
+  if (cands.length === 1) {
+    const [i, d] = cands[0];
+    if (changed.length === 1 && changed[0] === i && m3(cur[i] - word[i]) === d) return `One wrong trit. The check names place ${i + 1}, moved ${WAYS[d]}: exactly the trit you changed.`;
+    return `${changed.length} trits changed. The check is built to find one, so it names place ${i + 1}, moved ${WAYS[d]}, which is not what happened.`;
+  }
+  if (cands.length > 1) return `Two places fit this check: ${cands.map(([i, d]) => `place ${i + 1} moved ${WAYS[d]}`).join(', or ')}. With ${len} trits the check cannot tell which.`;
+  return 'No single wrong trit leaves this check.';
+}
+function paintCheck() {
+  const arrived = fold(cur), diff = diffOf(arrived, sent), changed = [];
+  cur.forEach((d, i) => { if (d !== word[i]) changed.push(i); });
+  const cands = diff.some(x => x) ? (names.get(key(diff)) || []) : [];
+  const found = new Set(cands.map(c => c[0])), moved = new Set(changed);
+  wordBtns.forEach((b, i) => {
+    b.className = `d${cur[i]}${moved.has(i) ? ' changed' : ''}${found.has(i) ? ' found' : ''}`;
+    b.textContent = cur[i];
+    b.setAttribute('aria-label', `place ${i + 1}: ${cur[i]}`);
+  });
+  cells($('sent'), sent); cells($('arrived'), arrived); cells($('diff'), diff);
+  $('verdict').textContent = verdict(changed, diff, cands);
+  $('mend').disabled = cands.length !== 1;
+}
+function setLen(n) {
+  len = n;
+  $('len364').setAttribute('aria-pressed', String(n === HALF));
+  $('len365').setAttribute('aria-pressed', String(n === HALF + 1));
+  newWord();
+}
+$('len364').addEventListener('click', () => setLen(HALF));
+$('len365').addEventListener('click', () => setLen(HALF + 1));
+$('newWord').addEventListener('click', newWord);
+$('restore').addEventListener('click', () => { cur = word.slice(); paintCheck(); });
+$('mend').addEventListener('click', () => {
+  const diff = diffOf(fold(cur), sent), cands = names.get(key(diff)) || [];
+  if (cands.length === 1) { const [i, d] = cands[0]; cur[i] = m3(cur[i] - d); paintCheck(); }
+});
+$('rerun').addEventListener('click', showResults);
+document.addEventListener('keydown', e => {
+  if (e.key !== 'End') return;
+  e.preventDefault();
+  if (timer) stop();
+  start = [0, 0, 0, 0, 0, 1]; paintStart(); paintStream(); setK(0); setLen(HALF);
+});
+
+// ---- start
+$('code').textContent = $('rules').textContent.trim();
+readHash(); paintStart(); paintStream(); paintStep(); setLen(HALF);
+showResults();
+
+function selftest() {
+  const ok = [], need = (c, s) => { if (!c) throw new Error('FAIL ' + s); ok.push(s); };
+  const keep = { start: start.slice(), k };
+  need(showResults(), 'every result passes');
+  start = [0, 0, 0, 0, 0, 1]; paintStart(); paintStream(); setK(HALF, false);
+  need(same(windowAt(stream, k), flipOf(start)) && /flipped/.test($('relation').textContent), 'at 364 the window is the start flipped');
+  setK(LAP, false);
+  need(/home/.test($('relation').textContent), 'at 728 the window is home');
+  showPair(17);
+  need(/tick 381 is \d: its flip/.test($('pair').textContent), 'pointing at tick 17 shows tick 381, its flip');
+  showPair(null);
+  setLen(HALF);
+  wordBtns[17].click();
+  need(/place 18, moved one on: exactly/.test($('verdict').textContent) && wordBtns[17].classList.contains('found'), 'one click on place 18: found, one on');
+  $('mend').click();
+  need(/arrived whole/.test($('verdict').textContent), 'mend gives the word back');
+  wordBtns[40].click(); wordBtns[40].click();
+  need(/place 41, moved one back: exactly/.test($('verdict').textContent), 'two clicks on place 41: found, one back');
+  $('restore').click();
+  setLen(HALF + 1);
+  wordBtns[0].click();
+  need(/Two places fit/.test($('verdict').textContent) && wordBtns[0].classList.contains('found') && wordBtns[HALF].classList.contains('found'),
+       'at 365 trits, place 1 and place 365 share a check');
+  setLen(HALF);
+  start = keep.start; paintStart(); paintStream(); setK(keep.k, false);
+  $('ok').textContent = ok.length + ' ok';
+}
+if (/selftest/.test(location.search)) {
+  try { selftest(); } catch (err) { $('ok').textContent = String(err.message || err); }
+}
+</script>
+</body>
+</html>

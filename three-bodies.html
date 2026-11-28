@@ -1,0 +1,719 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Three Bodies, One Wave</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Three-valued digits: sun, moon and earth as three relations, one wave drawn with numbers, its shadow and its mirror, and the extra info zero keeps.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* layout: one reading column; every figure is a panel inside it. the ground is the house pages' night side, and the three digit colours carry every number */
+:root {
+  color-scheme: dark;
+  --bg: #1a1917;
+  --panel: #211f1d;
+  --ink: #ece9e2;
+  --muted: #a29f96;
+  --faint: #3a3834;
+  --dim: #5a5852;
+  --d0: #6fae63;
+  --d1: #d6b043;
+  --d2: #e0814c;
+  --hi: #ffffff;
+  --lit: #ece6d6;
+  --unlit: #2b2926;
+  --display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --body: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 17px/1.62 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 72px;
+  -webkit-font-smoothing: antialiased;
+}
+main { max-width: 780px; margin: 0 auto; display: grid; gap: 72px; }
+a { color: var(--ink); text-underline-offset: 3px; text-decoration-color: var(--dim); }
+a:hover { text-decoration-color: var(--ink); }
+
+.hero { padding-top: 56px; display: grid; gap: 20px; }
+.eyebrow { font: 500 12px/1.2 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+h1 { font: 700 clamp(38px, 7.4vw, 62px)/1.02 var(--display); letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
+h2 { font: 700 clamp(24px, 4.4vw, 31px)/1.15 var(--display); letter-spacing: -0.01em; margin: 0; text-wrap: balance; display: flex; gap: 14px; align-items: baseline; }
+h2 .n { font: 700 0.74em/1 var(--mono); letter-spacing: 0.02em; }
+.lead { font-size: 19px; line-height: 1.58; margin: 0; max-width: 60ch; }
+section { display: grid; gap: 20px; }
+.prose { display: grid; gap: 14px; max-width: 64ch; }
+.prose p { margin: 0; }
+.muted { color: var(--muted); }
+.small { font-size: 15px; }
+.t0 { color: var(--d0); } .t1 { color: var(--d1); } .t2 { color: var(--d2); }
+b.trits, .pair { font-family: var(--mono); font-weight: 700; letter-spacing: 0.02em; }
+b.trits { font-size: 0.94em; }
+
+.panel { margin: 0; background: var(--panel); border: 1px solid var(--faint); border-radius: 14px; padding: 18px; display: grid; gap: 14px; min-width: 0; }
+figcaption { font-size: 15px; color: var(--muted); max-width: 64ch; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+button {
+  font: 500 15px/1 var(--body); color: var(--ink); background: transparent;
+  border: 1px solid var(--faint); border-radius: 999px; padding: 9px 15px; cursor: pointer;
+}
+button:hover { border-color: var(--muted); }
+button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+button:focus-visible { outline: 2px solid var(--hi); outline-offset: 2px; }
+.scroll { overflow-x: auto; min-width: 0; }
+
+svg { display: block; width: 100%; height: auto; }
+svg text { font-family: var(--mono); }
+.s0 { fill: var(--d0); } .s1 { fill: var(--d1); } .s2 { fill: var(--d2); }
+.axis { stroke: var(--faint); stroke-width: 1.5; }
+.curve { fill: none; stroke: var(--dim); stroke-width: 2.2; stroke-dasharray: 1.5 7; stroke-linecap: round; }
+.st { cursor: pointer; outline: none; }
+.st rect, .st circle.node { fill: var(--panel); stroke: var(--faint); stroke-width: 1.5; }
+.st text.p { font-weight: 700; font-size: 26px; }
+.st .tag { font-size: 13px; fill: var(--muted); font-family: var(--body); }
+.st.sel rect, .st.sel circle.node { stroke: var(--hi); stroke-width: 2.6; }
+.st.rel rect, .st.rel circle.node { stroke: var(--hi); stroke-width: 1.6; stroke-dasharray: 4 4; }
+.st.flash rect, .st.flash circle.node { fill: #3a3733; stroke: var(--hi); }
+.st:focus-visible rect, .st:focus-visible circle.node { stroke: var(--hi); stroke-width: 3; }
+.drop .st tspan.g { display: none; }
+.dot { fill: var(--hi); }
+.hand { stroke: var(--dim); stroke-width: 2; }
+.ring { fill: none; stroke: var(--faint); stroke-width: 1.5; stroke-dasharray: 2 6; stroke-linecap: round; }
+.guide { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 3 6; }
+.dl-hour { font-size: 16px; fill: var(--muted); }
+.dl-name { font-size: 19px; fill: var(--ink); font-family: var(--body); }
+.moon-unlit { fill: var(--unlit); stroke: var(--dim); stroke-width: 1; }
+.moon-lit { fill: var(--lit); }
+
+.legend { display: grid; gap: 6px; font-size: 15px; }
+.legend .lk { color: var(--muted); display: inline-block; min-width: 9.5em; }
+.legend b.trits { margin-left: 10px; }
+.legend b.trits:first-of-type { margin-left: 0; }
+.wave-foot { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.readout { font-size: 16px; display: flex; gap: 10px; align-items: baseline; min-height: 1.6em; flex-wrap: wrap; }
+.readout .pair { font-size: 24px; }
+.readout .inst { color: var(--hi); font-size: 14px; }
+
+.poles { display: flex; gap: 28px; justify-content: center; padding: 4px 0; }
+.pole { display: grid; grid-template-rows: auto 120px auto; justify-items: center; gap: 6px; font: 600 18px var(--mono); color: var(--muted); }
+.pole .bar { position: relative; width: 2px; background: var(--faint); }
+.pole .bar b { position: absolute; left: 50%; transform: translate(-50%, -50%); font: 700 28px/1 var(--mono); background: var(--panel); padding: 2px 4px; }
+
+.calc { display: grid; gap: 10px; }
+.calc-row { display: grid; grid-template-columns: minmax(0, 11em) repeat(4, 46px); gap: 8px; align-items: center; }
+.calc-row .who { font-size: 15px; color: var(--muted); }
+.calc-row .who strong { color: var(--ink); font-weight: 600; }
+.cell { width: 46px; height: 46px; border-radius: 10px; border: 1px solid var(--faint); display: grid; place-items: center; font: 700 22px var(--mono); background: var(--bg); padding: 0; }
+button.cell:hover { border-color: var(--muted); }
+.calc-row.forced .cell { border-style: dashed; }
+.calc-row.check .cell { border: none; background: transparent; height: auto; font: 500 12px var(--body); color: var(--muted); }
+
+.views { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.view { border: 1px solid var(--faint); border-radius: 12px; padding: 14px; display: grid; gap: 6px; align-content: start; background: var(--bg); }
+.view.me { border-color: var(--hi); }
+.view-name { font: 500 12px/1.3 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.view-pair { font: 700 34px/1.1 var(--mono); }
+.view-how { font-size: 14px; color: var(--muted); }
+.view-line { font-size: 15px; display: flex; gap: 8px; align-items: center; }
+.view-line svg { width: 22px; height: 22px; flex: none; }
+.same { font-size: 13px; color: var(--hi); }
+
+table { border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+th, td { padding: 8px 12px; border-bottom: 1px solid var(--faint); text-align: left; white-space: nowrap; }
+thead th { color: var(--muted); font-weight: 500; }
+tbody th { font-weight: 500; color: var(--muted); }
+td { font-family: var(--mono); }
+table.div td { font-size: 18px; font-weight: 700; text-align: center; }
+
+.cells-wrap { display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start; }
+.cells { display: grid; gap: 8px; }
+.block { display: grid; grid-template-columns: repeat(3, 26px); gap: 3px; }
+.cellbox { width: 26px; height: 26px; border-radius: 5px; border: 1px solid transparent; cursor: pointer; }
+.cellbox.corner { border-color: var(--faint); }
+.cells.focus .cellbox:not(.on) { opacity: 0.12; }
+.parts { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; min-width: 0; }
+.parts button { display: flex; gap: 10px; align-items: center; width: 100%; border-radius: 10px; padding: 7px 10px; text-align: left; line-height: 1.3; }
+.parts .sw { width: 14px; height: 14px; border-radius: 4px; flex: none; border: 1px solid var(--faint); }
+.parts .cnt { font: 700 16px var(--mono); min-width: 2.2em; }
+.cellread { font: 500 15px var(--mono); color: var(--muted); min-height: 1.4em; }
+
+blockquote { margin: 0; padding: 0 0 0 18px; border-left: 2px solid var(--d0); font: 500 clamp(20px, 3.6vw, 25px)/1.35 var(--display); max-width: 40ch; }
+footer { max-width: 780px; margin: 0 auto; padding-top: 56px; display: grid; gap: 8px; font-size: 14px; color: var(--muted); }
+footer p { margin: 0; max-width: 70ch; }
+
+@media (max-width: 560px) {
+  body { font-size: 16px; }
+  .lead { font-size: 18px; }
+  .calc-row { grid-template-columns: repeat(4, 46px); }
+  .calc-row .who { grid-column: 1 / -1; }
+  .block { grid-template-columns: repeat(3, 22px); }
+  .cellbox { width: 22px; height: 22px; }
+  .legend .lk { display: block; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+</style>
+
+<main id="top">
+  <header class="hero">
+    <div class="eyebrow">notes in threes</div>
+    <h1>Three Bodies, One Wave</h1>
+    <p class="lead">The start was never a single point. A point can only be read against something else, by someone doing the reading: that's three relations, and every reading has all three. This page draws them with three digits, 0, 1 and 2, and they make one wave.</p>
+
+    <figure class="panel" id="wave-panel">
+      <div class="legend">
+        <div><span class="lk">first digit: where</span><b class="trits">2</b> high <b class="trits">0</b> home <b class="trits">1</b> low</div>
+        <div><span class="lk">second digit: going</span><b class="trits">2</b> rising <b class="trits">0</b> holding <b class="trits">1</b> falling</div>
+      </div>
+      <svg id="wave" viewBox="0 0 760 300" role="group" aria-label="One lap of a swing, each station labelled with its two digits"></svg>
+      <div class="wave-foot">
+        <div class="readout" id="readout"></div>
+        <div class="row">
+          <button id="play" type="button">Pause</button>
+          <button id="drop" type="button" aria-pressed="false">Drop the second digit</button>
+        </div>
+      </div>
+      <p class="small muted" id="dropnote" hidden style="margin:0">With one digit the lap reads 0 2 2 2 0 1 1 1 0. Dawn and dusk are both 0, and nothing left says which way either one was going.</p>
+    </figure>
+  </header>
+
+  <section id="s01">
+    <h2><span class="n trits">01</span>Three values, two choices</h2>
+    <div class="prose">
+      <p>A trit is a digit with three values. Here 0 is home, 1 is low and 2 is high: as signed numbers, 0, −1 and +1.</p>
+      <p>Low and high are a bit, a choice between two. Call them F and ⊤. The bit is a piece of the trit, and the trit adds the place between the two poles, which a bit has no mark for.</p>
+      <p>So a ternary system is one with binary choices. Every trit shares the same floor and ceiling, and the poles never move. What moves is where each trit stands between them: the poles are fixed, and every stand is relative.</p>
+    </div>
+    <figure class="panel">
+      <div class="poles" id="poles"></div>
+      <figcaption>Three trits, <b class="trits">102</b>, under one ceiling and over one floor.</figcaption>
+    </figure>
+  </section>
+
+  <section id="s02">
+    <h2><span class="n trits">02</span>Three, not one</h2>
+    <div class="prose">
+      <p>Take the three bodies people have always read the sky by: the sun, the moon and the earth.</p>
+      <p>You are the sun. You're the one looking, the source of the light, and the one thing in the picture you never see directly. The moon has no light of its own: moonlight is sunlight handed back, reaching the earth about 1.3 seconds after it leaves the moon. It's another body showing you your own light. The earth is where everything lands: the ground, the bodies, the world, a place for meat sacks to meet, kiss and fuck.</p>
+      <p>These are roles, not addresses. In your own reading you are always the sun: every distance is measured from where you stand, so you sit at 0. Two players at one board show it. Whoever is moving holds the sun's role, and next move the roles are dealt again. Copernicus moved the center of the map. The center of every reading stays with whoever reads it.</p>
+      <p>In digits, call the three self, body and world. The world is minus the other two, digit by digit: world = −(self + body). So the three always add to 0, the way low, home and high do: −1 + 0 + 1 = 0. Set any two and the third is forced, and at each digit the three come out all the same or all different.</p>
+    </div>
+    <figure class="panel">
+      <div class="calc" id="calc"></div>
+      <figcaption>Click the top two rows; the bottom row is forced. Four digits make 81 strings, and the card game SET deals exactly these 81 as cards and plays exactly this rule.</figcaption>
+    </figure>
+    <div class="prose">
+      <p>Physics keeps the same books. Measured from their shared center, three bodies in orbit have momenta that add to zero at every moment, however tangled their paths get. The earth and the moon both circle a point about 4,670 km from the earth's center. The sun and Jupiter circle a point just outside the sun. Nothing up there is the fixed center: the center is a relation between bodies.</p>
+    </div>
+  </section>
+
+  <section id="s10">
+    <h2><span class="n trits">10</span>Reading the wave</h2>
+    <div class="prose">
+      <p>The wave at the top is one swing. At any moment a swing is two things: where it is (low, home or high) and which way it's going (falling, holding or rising). That's two digits, and 3 × 3 = 9 pairs.</p>
+      <p>One lap visits 8 of the 9. The ninth, <b class="trits">00</b>, home and holding, is the swing at rest: the flat line before it starts and after it stops. A lap never touches it.</p>
+      <p>The two digits give way to each other. Crossing the middle, the where is 0 and the going is full. At the top and the bottom, the going is 0 and the where is full. While it swings they're never both 0. They run a quarter lap apart, the way sine runs against cosine.</p>
+      <p>Watch the readout under the wave. It spends all its time in four pairs: <b class="trits">22</b>, <b class="trits">21</b>, <b class="trits">11</b> and <b class="trits">12</b>. The other four, <b class="trits">02</b>, <b class="trits">20</b>, <b class="trits">01</b> and <b class="trits">10</b>, it only hits for an instant, once each quarter lap. Those are the four with a 0 in them.</p>
+      <p>Nouns and verbs ride the same wave. The pairs with going 0 (<b class="trits">20</b>, <b class="trits">10</b>, <b class="trits">00</b>) stand still: nouns. The other six move: verbs. Every lap turns its verbs into a noun at the top, back into verbs, and into a noun again at the bottom.</p>
+      <p>And you aren't the dot. The whole wave is there at once, every moment of it. The dot is only where the next pick lands.</p>
+    </div>
+  </section>
+
+  <section id="s11">
+    <h2><span class="n trits">11</span>Fold it into a circle</h2>
+    <div class="prose">
+      <p>Bend the lap round and the eight stations sit on a ring, with <b class="trits">00</b> in the middle. Put noon at the top: high and holding, <b class="trits">20</b>. Midnight goes at the bottom: low and holding, <b class="trits">10</b>. Dawn and dusk sit on the sides: home and rising, <b class="trits">02</b>, and home and falling, <b class="trits">01</b>.</p>
+    </div>
+    <figure class="panel">
+      <div class="row" role="group" aria-label="Which light walks the ring">
+        <button type="button" data-mode="day" aria-pressed="true">Day</button>
+        <button type="button" data-mode="moon" aria-pressed="false">Moon</button>
+        <button type="button" data-mode="year" aria-pressed="false">Year</button>
+      </div>
+      <svg id="dial" viewBox="0 0 500 440" role="group" aria-label="The lap folded into a ring"></svg>
+      <figcaption>The upright line is the mirror: noon and midnight sit on it, so a mirror leaves them where they are. The level line is the horizon, where dawn and dusk sit.</figcaption>
+    </figure>
+    <div class="prose">
+      <p>Each light in the sky walks this ring at its own size. The day runs dawn, noon, dusk, midnight. The moon runs first quarter, full, last quarter, new. The year runs the spring equinox, the summer solstice, the fall equinox and the winter solstice. The old names already mark the zeros: solstice is Latin for the sun standing still, going 0, and equinox is equal night, where 0, with day and night balanced.</p>
+      <p>Eight stations three hours apart make 24 hours. Noon and midnight share their 0: both are turns, where the going stops. In threes, 12 is <b class="trits">110</b> and 24 is <b class="trits">220</b>, the same shape with every 1 swapped for a 2, and the 0 stays.</p>
+      <p>A 12-hour clock lays every moment on top of its opposite: noon on midnight, dawn on dusk. It's the 24-hour dial with a digit thrown away, and am and pm are that digit put back.</p>
+    </div>
+  </section>
+
+  <section id="s12">
+    <h2><span class="n trits">12</span>Your shadow and your mirror</h2>
+    <div class="prose">
+      <p>Hold the whole lap at once and every moment comes with three more, already in the picture. Pick any station on the wave or the ring to see its four.</p>
+    </div>
+    <figure class="panel">
+      <div class="views" id="views"></div>
+    </figure>
+    <div class="prose">
+      <p>The flip, or the shadow, is half a lap away. Every 1 becomes a 2, every 2 a 1, and 0 stays. Noon and midnight, full and new, summer and winter. On the moon, light and dark trade places.</p>
+      <p>The mirror is the same lap read backwards. Only the going turns round. Dawn and dusk swap, morning and afternoon swap, and noon and midnight stay put, since a mirror can't move a 0. On the moon, waxing and waning swap: lit on the right against lit on the left. From the southern hemisphere the moon is seen this way round, so where you stand picks which side is which.</p>
+      <p>The far end is both at once: how someone at the other end of the lap tells your moment. The where flips and the going stays, so up and down swap across the horizon, like a reflection in still water.</p>
+      <p>So the full version of any moment carries four coordinates: itself, its shadow, its mirror and its far end. None of the four is the real one. Which one is you depends on where the reading is taken from.</p>
+      <p>The same rule scales. On six digits, one lap is 728 steps and visits every string except <b class="trits">000000</b>, and at step 364 every string has become its exact flip. The <a href="half-lap-test.html">half-lap test</a> checks it step by step.</p>
+    </div>
+  </section>
+
+  <section id="s20">
+    <h2><span class="n trits">20</span>Zero keeps the extra info</h2>
+    <div class="prose">
+      <p>Four stations have a 0 in them, and one digit alone loses something at each. Read only the first digit and dawn and dusk both say 0. Read only the second and noon and midnight both say 0. Press <a href="#wave-panel">Drop the second digit</a> under the wave: the lap reads 0 2 2 2 0 1 1 1 0, and nothing left says which way any zero was going.</p>
+      <p>That's the whole story of dividing by zero. With bare numbers, 0 ÷ 0 has no answer because every answer fits: 0 × 0, 1 × 0 and 2 × 0 are all 0, so nothing picks one. School says you can't divide by zero because by then the info is already gone.</p>
+      <p>Keep the second digit and the zero picks its own answer: divide the goings.</p>
+    </div>
+    <figure class="panel">
+      <div class="scroll">
+        <table class="div">
+          <thead><tr><th>top ÷ bottom</th><th>dawn <b class="trits">02</b></th><th>dusk <b class="trits">01</b></th></tr></thead>
+          <tbody>
+            <tr><th>dawn <b class="trits">02</b></th><td>1</td><td>−1</td></tr>
+            <tr><th>dusk <b class="trits">01</b></th><td>−1</td><td>1</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <figcaption>Both rows are 0 ÷ 0 to a one-digit count. With the going kept, each has one answer.</figcaption>
+    </figure>
+    <div class="prose">
+      <p>Same way, 1. Opposite ways, −1: the flip. Calculus has done this since 1696 under the name l'Hôpital's rule: when the top and the bottom reach 0 together, divide how fast each one is moving. That's why sin x ÷ x is 1 at 0: both cross 0 rising at the same speed.</p>
+      <p class="muted">One more, as a read and not a proof. Half a lap of the six-digit version is 364, which in threes is <b class="trits">111111</b>. A circle's 360 is <b class="trits">111100</b>: the same number with its last two digits written as 0. Two digits is exactly one moment of the wave, where and going. A count that keeps only finished stretches writes the moment it's in as <b class="trits">00</b>, and the 4, which is <b class="trits">11</b> in threes, sits in those zeros.</p>
+    </div>
+  </section>
+
+  <section id="s21">
+    <h2><span class="n trits">21</span>The numbers</h2>
+    <div class="prose">
+      <p>The same counts keep turning up. Every string below is shaded by how many of its digits sit at home: the greener, the more.</p>
+    </div>
+    <figure class="panel">
+      <div class="row" role="group" aria-label="How many digits">
+        <button type="button" data-n="1" aria-pressed="false">1 digit</button>
+        <button type="button" data-n="2" aria-pressed="false">2 digits</button>
+        <button type="button" data-n="3" aria-pressed="false">3 digits</button>
+        <button type="button" data-n="4" aria-pressed="true">4 digits</button>
+      </div>
+      <div class="cells-wrap">
+        <div class="cells" id="cells"></div>
+        <ul class="parts" id="parts"></ul>
+      </div>
+      <div class="cellread" id="cellread"></div>
+    </figure>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>digits</th><th>1</th><th>2</th><th>3</th><th>4</th></tr></thead>
+        <tbody>
+          <tr><th>strings, 3ⁿ</th><td>3</td><td>9</td><td>27</td><td>81</td></tr>
+          <tr><th>by digits at home</th><td>1 + 2</td><td>1 + 4 + 4</td><td>1 + 6 + 12 + 8</td><td>1 + 8 + 24 + 32 + 16</td></tr>
+          <tr><th>no digit at home, 2ⁿ</th><td>2</td><td>4</td><td>8</td><td>16</td></tr>
+          <tr><th>some digit at home</th><td>1</td><td>5</td><td>19</td><td>65</td></tr>
+          <tr><th>orders, n!</th><td>1</td><td>2</td><td>6</td><td>24</td></tr>
+          <tr><th>half lap, 1…1 in threes</th><td>1</td><td>4</td><td>13</td><td>40</td></tr>
+          <tr><th>full lap, 3ⁿ − 1</th><td>2</td><td>8</td><td>26</td><td>80</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="prose">
+      <p><strong>3, 9, 27, 81</strong> are the strings of 1, 2, 3 and 4 digits.</p>
+      <p><strong>1, 8, 24, 32, 16</strong> sort the 81 four-digit strings by how many digits sit at home, four down to none. They're also the parts of a four-dimensional cube: its middle, 8 cubes, 24 squares, 32 edges and 16 corners. One size down, 27 = 1 + 6 + 12 + 8 is a cube's middle, faces, edges and corners, which is a Rubik's cube's core, centers, edges and corners. At two digits, 9 = 1 + 4 + 4 is the ring: <b class="trits">00</b> in the middle, the four zero stations, and the four in between. Each digit is home or one of two poles, so 3ⁿ = (1 + 2)ⁿ: a ternary system with binary choices, written as arithmetic.</p>
+      <p><strong>2, 4, 8, 16</strong> are the strings with no digit at home, the corners. That's everything a binary machine keeps. <strong>1, 5, 19, 65</strong> have at least one digit at home, and that's what a binary machine throws away.</p>
+      <p><strong>1, 2, 6, 24</strong> are the ways to put 1, 2, 3 or 4 things in order. Two players have 2 ways to deal the move. Three bodies have 6 ways to deal the three roles, and a trit has exactly 6 moves that reorder 0, 1 and 2: three turns and three flips, the symmetries of a triangle.</p>
+      <p><strong>1, 4, 13, 40, 121, 364</strong> are 1, 11, 111 and on, written in threes. Weights of 1, 3, 9 and 27 on a two-pan balance weigh every whole amount up to 40: each weight sits in the left pan, the right pan or off, which is −1, +1 or 0. Six ones, <b class="trits">111111</b>, is 364, the half lap.</p>
+      <p><strong>2, 8, 26, 80, 728</strong> are one less than 3ⁿ: one rule can walk every string except the all-home one in a single lap.</p>
+    </div>
+  </section>
+
+  <section id="s22">
+    <h2><span class="n trits">22</span>Now bends</h2>
+    <blockquote>A trit is now, but now bends, and that's why there are three.</blockquote>
+    <div class="prose">
+      <p>Bent back is what's done: the earth, every pick that landed. Bent forward is what could be: the moon, every option held up to you. The live edge is you, the sun, picking. The start isn't a dot on a line behind you. It's these three, in every now.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>Digits: 0 home, 1 low, 2 high, drawn green, yellow and peach. The section numbers count 1 to 8 in threes, <b class="trits">01</b> to <b class="trits">22</b>: the same eight pairs the lap visits, read as numbers, with the opening as <b class="trits">00</b>.</p>
+  <p>The six-digit lap, tested: <a href="half-lap-test.html">half-lap test</a>.</p>
+</footer>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (s, el = document) => el.querySelector(s);
+  const NS = 'http://www.w3.org/2000/svg';
+  const svgEl = (tag, attrs, parent) => {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  };
+  let reduceMotion = false;
+  try { reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { /* no media queries */ }
+
+  // the codec: 0 home, 1 low, 2 high. a pair is (where, going); going 0 holding, 1 falling, 2 rising
+  const neg = d => (3 - d) % 3;
+  const flipOf = p => `${neg(+p[0])}${neg(+p[1])}`;
+  const mirrorOf = p => `${p[0]}${neg(+p[1])}`;
+  const farOf = p => `${neg(+p[0])}${p[1]}`;
+  const LAP = ['02', '22', '20', '21', '01', '11', '10', '12'];   // from the rising crossing, an eighth of a lap apart
+  const WHERE = ['home', 'low', 'high'];
+  const GOING = ['holding', 'falling', 'rising'];
+  const DAY = { '02': 'dawn', '22': 'morning', '20': 'noon', '21': 'afternoon', '01': 'dusk', '11': 'evening', '10': 'midnight', '12': 'small hours', '00': 'at rest' };
+  const HOUR = { '02': '06:00', '22': '09:00', '20': '12:00', '21': '15:00', '01': '18:00', '11': '21:00', '10': '24:00', '12': '03:00', '00': '' };
+  const MOON = { '02': 'first quarter', '22': 'waxing gibbous', '20': 'full moon', '21': 'waning gibbous', '01': 'last quarter', '11': 'waning crescent', '10': 'new moon', '12': 'waxing crescent', '00': '' };
+  const YEAR = { '02': 'spring equinox', '22': 'May', '20': 'summer solstice', '21': 'August', '01': 'fall equinox', '11': 'November', '10': 'winter solstice', '12': 'February', '00': '' };
+  const MOON_DEG = { '10': 0, '12': 45, '02': 90, '22': 135, '20': 180, '21': 225, '01': 270, '11': 315 };
+  const ANGLE = { '20': 0, '21': 45, '01': 90, '11': 135, '10': 180, '12': 225, '02': 270, '22': 315 };   // clockwise from the top
+  const describe = p => `${WHERE[+p[0]]}, ${GOING[+p[1]]}`;
+  const spans = s => [...s].map(ch => (/[012]/.test(ch) ? `<span class="t${ch}">${ch}</span>` : ch)).join('');
+
+  const state = { sel: '22', drop: false, playing: !reduceMotion, t: Math.PI / 8, mode: 'day', self: [1, 0, 2, 2], body: [1, 1, 0, 2], n: 4, focusK: null };
+
+  document.querySelectorAll('.trits').forEach(el => { el.innerHTML = spans(el.textContent); });
+
+  // the moon as seen from the north: waxing lit on the right
+  function moonGlyph(parent, cx, cy, r, pair) {
+    const g = svgEl('g', {}, parent);
+    svgEl('circle', { cx, cy, r, class: 'moon-unlit' }, g);
+    const deg = MOON_DEG[pair];
+    if (deg === undefined || deg === 0) return g;
+    if (deg === 180) { svgEl('circle', { cx, cy, r, class: 'moon-lit' }, g); return g; }
+    const rx = Math.abs(Math.cos(deg * Math.PI / 180)) * r;
+    const waxing = deg < 180;
+    const gibbous = deg > 90 && deg < 270;
+    const outer = waxing ? 1 : 0;
+    const term = waxing ? (gibbous ? 1 : 0) : (gibbous ? 0 : 1);
+    const d = `M${cx},${cy - r} A${r},${r} 0 0,${outer} ${cx},${cy + r} A${rx.toFixed(2)},${r} 0 0,${term} ${cx},${cy - r}Z`;
+    svgEl('path', { d, class: 'moon-lit' }, g);
+    return g;
+  }
+  const moonSvg = pair => { const s = svgEl('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }); moonGlyph(s, 12, 12, 10, pair); return s; };
+
+  function pairText(g, p, size) {
+    const tx = svgEl('text', { x: 0, y: 1, 'text-anchor': 'middle', 'dominant-baseline': 'central', class: 'p' }, g);
+    if (size) tx.setAttribute('style', `font-size:${size}px`);
+    const a = svgEl('tspan', { class: 's' + p[0] }, tx); a.textContent = p[0];
+    const b = svgEl('tspan', { class: 's' + p[1] + ' g' }, tx); b.textContent = p[1];
+  }
+  function makeStation(svg, p, x, y, shape, store, rw = 54, tagSize = 13) {
+    const g = svgEl('g', { class: 'st', tabindex: '0', role: 'button', 'aria-label': `${p}: ${describe(p)}, ${DAY[p]}`, transform: `translate(${x.toFixed(1)},${y.toFixed(1)})` }, svg);
+    if (shape === 'rect') svgEl('rect', { x: -rw / 2, y: -21, width: rw, height: 42, rx: 9 }, g);
+    else svgEl('circle', { r: 25, class: 'node' }, g);
+    pairText(g, p, shape === 'rect' ? 0 : 22);
+    g._tag = shape === 'rect' ? svgEl('text', { x: 0, y: 25 + tagSize, class: 'tag', 'text-anchor': 'middle', style: `font-size:${tagSize}px` }, g) : null;
+    g.addEventListener('click', () => select(p));
+    g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(p); } });
+    (store[p] = store[p] || []).push(g);
+    return g;
+  }
+
+  // the wave: a wide drawing, or a compact one on a phone so the digits stay readable
+  let WV = null;
+  const waveNodes = {};
+  const wavePoint = t => [WV.x0 + WV.L * t / (2 * Math.PI), WV.cy - WV.A * Math.sin(t)];
+  let waveDot;
+  function buildWave() {
+    const svg = $('#wave');
+    const compact = svg.getBoundingClientRect().width < 520;
+    if (WV && WV.compact === compact) return false;
+    WV = compact
+      ? { compact, W: 560, cy: 150, A: 104, x0: 78, L: 404, end: 26, rw: 48, tag: 19 }
+      : { compact, W: 760, cy: 150, A: 104, x0: 104, L: 552, end: 34, rw: 54, tag: 13 };
+    svg.setAttribute('viewBox', `0 0 ${WV.W} 300`);
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    for (const k of Object.keys(waveNodes)) delete waveNodes[k];
+    svgEl('line', { x1: 6, y1: WV.cy, x2: WV.W - 6, y2: WV.cy, class: 'axis' }, svg);
+    let d = `M6,${WV.cy} L${WV.x0},${WV.cy}`;
+    for (let i = 1; i <= 192; i++) { const [x, y] = wavePoint(i / 192 * 2 * Math.PI); d += ` L${x.toFixed(1)},${y.toFixed(1)}`; }
+    d += ` L${WV.W - 6},${WV.cy}`;
+    svgEl('path', { d, class: 'curve' }, svg);
+    waveDot = svgEl('circle', { r: 7, class: 'dot' }, svg);
+    const spots = [{ p: '00', x: WV.end, y: WV.cy }];
+    LAP.forEach((p, k) => { const [x, y] = wavePoint(k * Math.PI / 4); spots.push({ p, x, y }); });
+    spots.push({ p: '02', x: WV.x0 + WV.L, y: WV.cy }, { p: '00', x: WV.W - WV.end, y: WV.cy });
+    for (const s of spots) makeStation(svg, s.p, s.x, s.y, 'rect', waveNodes, WV.rw, WV.tag);
+    return true;
+  }
+
+  // the ring
+  const DL = { cx: 250, cy: 220, R: 112 };
+  const dialNodes = {};
+  let dialHand, dialTip, dialLabels;
+  const polar = (deg, r) => { const a = deg * Math.PI / 180; return [DL.cx + r * Math.sin(a), DL.cy - r * Math.cos(a)]; };
+  function buildDial() {
+    const svg = $('#dial');
+    svgEl('line', { x1: DL.cx, y1: DL.cy - DL.R - 40, x2: DL.cx, y2: DL.cy + DL.R + 40, class: 'guide' }, svg);
+    svgEl('line', { x1: DL.cx - DL.R - 40, y1: DL.cy, x2: DL.cx + DL.R + 40, y2: DL.cy, class: 'guide' }, svg);
+    svgEl('circle', { cx: DL.cx, cy: DL.cy, r: DL.R, class: 'ring' }, svg);
+    dialHand = svgEl('line', { x1: DL.cx, y1: DL.cy, x2: DL.cx, y2: DL.cy - DL.R, class: 'hand' }, svg);
+    dialTip = svgEl('circle', { r: 6, class: 'dot' }, svg);
+    makeStation(svg, '00', DL.cx, DL.cy, 'circle', dialNodes);
+    for (const p of LAP) { const [x, y] = polar(ANGLE[p], DL.R); makeStation(svg, p, x, y, 'circle', dialNodes); }
+    dialLabels = svgEl('g', {}, svg);
+  }
+  function renderDialLabels() {
+    while (dialLabels.firstChild) dialLabels.removeChild(dialLabels.firstChild);
+    for (const p of LAP) {
+      const deg = ANGLE[p];
+      const diag = deg % 90 !== 0;
+      const [x, y] = polar(deg, DL.R + (diag ? 88 : 68));
+      const g = svgEl('g', { transform: `translate(${x.toFixed(1)},${y.toFixed(1)})` }, dialLabels);
+      const lines = state.mode === 'day' ? [[HOUR[p], 'dl-hour'], [DAY[p], 'dl-name']]
+        : (state.mode === 'moon' ? MOON[p] : YEAR[p]).split(' ').map(w => [w, 'dl-name']);
+      const glyph = state.mode === 'moon';
+      const total = (glyph ? 28 : 0) + lines.length * 21;
+      let y0 = -total / 2;
+      if (glyph) { moonGlyph(g, 0, y0 + 11, 11, p); y0 += 28; }
+      lines.forEach(([txt, cls], i) => {
+        const t = svgEl('text', { x: 0, y: (y0 + 15 + i * 21).toFixed(1), 'text-anchor': 'middle', class: cls }, g);
+        t.textContent = txt;
+      });
+    }
+  }
+
+  // the four views of the picked moment
+  function relations(p) {
+    const rel = {};
+    const add = (q, name) => { (rel[q] = rel[q] || []).push(name); };
+    add(p, 'itself'); add(flipOf(p), 'flip'); add(mirrorOf(p), 'mirror'); add(farOf(p), 'far end');
+    return rel;
+  }
+  function renderSelection() {
+    const rel = relations(state.sel);
+    for (const store of [waveNodes, dialNodes]) {
+      for (const [q, gs] of Object.entries(store)) {
+        const names = (rel[q] || []).filter(n => n !== 'itself');
+        for (const g of gs) {
+          g.classList.toggle('sel', q === state.sel);
+          g.classList.toggle('rel', q !== state.sel && names.length > 0);
+          if (g._tag) g._tag.textContent = names.join(' + ');
+        }
+      }
+    }
+    const p = state.sel;
+    const views = [
+      ['itself', p, 'as it stands'],
+      ['flip: the shadow', flipOf(p), 'every digit swapped, half a lap away'],
+      ['mirror', mirrorOf(p), 'the going swapped: the lap read backwards'],
+      ['far end', farOf(p), 'the where swapped: told from the other end'],
+    ];
+    const box = $('#views');
+    box.textContent = '';
+    views.forEach(([name, q, how], i) => {
+      const tile = document.createElement('div');
+      tile.className = 'view' + (i === 0 ? ' me' : '');
+      const same = i > 0 && q === p ? '<div class="same">the same moment as itself</div>' : '';
+      tile.innerHTML = `<div class="view-name">${name}</div><div class="view-pair">${spans(q)}</div><div class="view-how">${how}</div>${same}`;
+      const day = document.createElement('div'); day.className = 'view-line';
+      day.textContent = q === '00' ? 'at rest, off the lap' : `${DAY[q]}, ${HOUR[q]}`;
+      tile.appendChild(day);
+      if (q !== '00') {
+        const moon = document.createElement('div'); moon.className = 'view-line';
+        moon.appendChild(moonSvg(q));
+        moon.appendChild(document.createTextNode(MOON[q]));
+        tile.appendChild(moon);
+        const yr = document.createElement('div'); yr.className = 'view-line muted';
+        yr.textContent = YEAR[q];
+        tile.appendChild(yr);
+      }
+      box.appendChild(tile);
+    });
+  }
+  function select(p) { state.sel = p; renderSelection(); }
+
+  // the run: a dot on the wave and a hand on the ring
+  const livePair = t => {
+    const s = Math.sin(t), c = Math.cos(t), e = 1e-9;
+    return `${s > e ? 2 : s < -e ? 1 : 0}${c > e ? 2 : c < -e ? 1 : 0}`;
+  };
+  let flashPair = null, flashUntil = 0, lastShown = '';
+  function flash(p, now) {
+    flashPair = p; flashUntil = now + 700;
+    for (const store of [waveNodes, dialNodes]) for (const g of store[p] || []) g.classList.add('flash');
+  }
+  function clearFlash() {
+    for (const store of [waveNodes, dialNodes]) for (const gs of Object.values(store)) for (const g of gs) g.classList.remove('flash');
+    flashPair = null;
+  }
+  function placeRun(now) {
+    const [x, y] = wavePoint(state.t);
+    waveDot.setAttribute('cx', x.toFixed(1)); waveDot.setAttribute('cy', y.toFixed(1));
+    const deg = (270 + state.t * 180 / Math.PI) % 360;
+    const [hx, hy] = polar(deg, DL.R);
+    dialHand.setAttribute('x2', hx.toFixed(1)); dialHand.setAttribute('y2', hy.toFixed(1));
+    dialTip.setAttribute('cx', hx.toFixed(1)); dialTip.setAttribute('cy', hy.toFixed(1));
+    if (flashPair && now > flashUntil) clearFlash();
+    const instant = flashPair && now <= flashUntil;
+    const p = instant ? flashPair : livePair(state.t);
+    const key = `${p}|${instant}|${state.drop}`;
+    if (key === lastShown) return;
+    lastShown = key;
+    const shown = state.drop ? p[0] : p;
+    const words = state.drop ? WHERE[+p[0]] : describe(p);
+    $('#readout').innerHTML = `<span class="pair">${spans(shown)}</span><span>${words}</span><span class="muted">${DAY[p]}</span>${instant ? '<span class="inst">an instant</span>' : ''}`;
+  }
+  let last = null;
+  function frame(now) {
+    if (last === null) last = now;
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (state.playing) {
+      const prev = state.t;
+      state.t += dt * 2 * Math.PI / 12;   // a lap in 12 seconds
+      const q0 = Math.floor(prev / (Math.PI / 2)), q1 = Math.floor(state.t / (Math.PI / 2));
+      if (q1 !== q0) flash(LAP[(2 * q1) % 8], now);
+      if (state.t >= 2 * Math.PI) state.t -= 2 * Math.PI;
+    }
+    placeRun(now);
+    requestAnimationFrame(frame);
+  }
+
+  // the three: world = -(self + body), digit by digit
+  function renderCalc() {
+    const world = state.self.map((a, i) => neg((a + state.body[i]) % 3));
+    const box = $('#calc');
+    box.textContent = '';
+    const row = (cls, who, digits, edit) => {
+      const r = document.createElement('div');
+      r.className = 'calc-row' + (cls ? ' ' + cls : '');
+      const w = document.createElement('div'); w.className = 'who'; w.innerHTML = who; r.appendChild(w);
+      digits.forEach((d, i) => {
+        const c = document.createElement(edit ? 'button' : 'div');
+        c.className = `cell t${d}`;
+        c.textContent = d;
+        if (edit) {
+          c.type = 'button';
+          c.setAttribute('aria-label', `${edit} digit ${i + 1}: ${d}, click to change`);
+          c.addEventListener('click', () => { state[edit][i] = (state[edit][i] + 1) % 3; renderCalc(); });
+        }
+        r.appendChild(c);
+      });
+      box.appendChild(r);
+    };
+    row('', '<strong>self</strong>, the sun', state.self, 'self');
+    row('', '<strong>body</strong>, the moon', state.body, 'body');
+    row('forced', '<strong>world</strong>, the earth', world, null);
+    const chk = document.createElement('div'); chk.className = 'calc-row check';
+    const w = document.createElement('div'); w.className = 'who'; chk.appendChild(w);
+    world.forEach((c, i) => {
+      const k = document.createElement('div'); k.className = 'cell';
+      k.textContent = state.self[i] === state.body[i] ? 'same' : 'different';
+      chk.appendChild(k);
+    });
+    box.appendChild(chk);
+  }
+
+  // the counts: every string of n digits, shaded by its digits at home
+  const ROWS = [2, 0, 1], COLS = [1, 0, 2];
+  const PARTS = { 1: ['ends', 'middle'], 2: ['corners', 'edges', 'middle'], 3: ['corners', 'edges', 'faces', 'middle'], 4: ['corners', 'edges', 'squares', 'cubes', 'middle'] };
+  const SHAPE = { 1: 'a line', 2: 'a square', 3: 'a cube', 4: 'a four-dimensional cube' };
+  const choose = (n, k) => { let r = 1; for (let i = 0; i < k; i++) r = r * (n - i) / (i + 1); return r; };
+  const shade = f => { const a = [0x2b, 0x29, 0x26], b = [0x6f, 0xae, 0x63]; return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * f)).join(',')})`; };
+  const homes = s => [...s].filter(c => c === '0').length;
+  function block(strs) {
+    const b = document.createElement('div'); b.className = 'block';
+    for (const s of strs) {
+      const c = document.createElement('div');
+      const k = homes(s);
+      c.className = 'cellbox' + (k === 0 ? ' corner' : '');
+      c.style.background = shade(k / state.n);
+      c.dataset.s = s; c.dataset.k = k;
+      c.title = s;
+      b.appendChild(c);
+    }
+    return b;
+  }
+  function renderCells() {
+    const n = state.n;
+    const box = $('#cells');
+    box.textContent = '';
+    box.classList.toggle('focus', state.focusK !== null);
+    const grid33 = pre => { const out = []; for (const r of ROWS) for (const c of COLS) out.push(pre + r + c); return out; };
+    if (n === 1) { box.style.gridTemplateColumns = '1fr'; const b = block(COLS.map(String)); b.style.gridTemplateColumns = 'repeat(3, auto)'; box.appendChild(b); }
+    if (n === 2) { box.style.gridTemplateColumns = '1fr'; box.appendChild(block(grid33(''))); }
+    if (n === 3) { box.style.gridTemplateColumns = 'repeat(3, auto)'; for (const c of COLS) box.appendChild(block(grid33(String(c)))); }
+    if (n === 4) { box.style.gridTemplateColumns = 'repeat(3, auto)'; for (const r of ROWS) for (const c of COLS) box.appendChild(block(grid33(`${r}${c}`))); }
+    box.querySelectorAll('.cellbox').forEach(c => c.classList.toggle('on', state.focusK !== null && +c.dataset.k === state.focusK));
+    const parts = $('#parts');
+    parts.textContent = '';
+    for (let k = n; k >= 0; k--) {
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.setAttribute('aria-pressed', String(state.focusK === k));
+      const count = choose(n, k) * 2 ** (n - k);
+      btn.innerHTML = `<span class="sw" style="background:${shade(k / n)}"></span><span class="cnt">${count}</span><span>${k === n ? 'all' : k} at home: <span class="muted">${k === n ? 'the' : ''} ${PARTS[n][k]}</span></span>`;
+      btn.addEventListener('click', () => { state.focusK = state.focusK === k ? null : k; renderCells(); });
+      li.appendChild(btn);
+      parts.appendChild(li);
+    }
+    $('#cellread').textContent = `${3 ** n} strings: the parts of ${SHAPE[n]}`;
+  }
+  $('#cells').addEventListener('pointerover', e => {
+    const c = e.target.closest('.cellbox');
+    if (!c) return;
+    const k = +c.dataset.k;
+    $('#cellread').innerHTML = `${spans(c.dataset.s)} <span class="muted">${k} at home: one of the ${PARTS[state.n][k]}</span>`;
+  });
+  $('#cells').addEventListener('click', e => {
+    const c = e.target.closest('.cellbox');
+    if (!c) return;
+    const k = +c.dataset.k;
+    $('#cellread').innerHTML = `${spans(c.dataset.s)} <span class="muted">${k} at home: one of the ${PARTS[state.n][k]}</span>`;
+  });
+
+  // the stand: three trits between one floor and one ceiling
+  function renderPoles() {
+    const box = $('#poles');
+    const top = { 2: 12, 0: 50, 1: 88 };
+    for (const d of [1, 0, 2]) {
+      const col = document.createElement('div'); col.className = 'pole';
+      col.innerHTML = `<span>⊤</span><div class="bar"><b class="t${d}" style="top:${top[d]}%">${d}</b></div><span>F</span>`;
+      box.appendChild(col);
+    }
+  }
+
+  // controls
+  $('#play').addEventListener('click', () => { state.playing = !state.playing; $('#play').textContent = state.playing ? 'Pause' : 'Play'; });
+  $('#play').textContent = state.playing ? 'Pause' : 'Play';
+  $('#drop').addEventListener('click', () => {
+    state.drop = !state.drop;
+    $('#drop').setAttribute('aria-pressed', String(state.drop));
+    document.body.classList.toggle('drop', state.drop);
+    $('#dropnote').hidden = !state.drop;
+    lastShown = '';
+  });
+  document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => {
+    state.mode = b.dataset.mode;
+    document.querySelectorAll('[data-mode]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    renderDialLabels();
+  }));
+  document.querySelectorAll('[data-n]').forEach(b => b.addEventListener('click', () => {
+    state.n = +b.dataset.n; state.focusK = null;
+    document.querySelectorAll('[data-n]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    renderCells();
+  }));
+
+  buildWave();
+  addEventListener('resize', () => { if (buildWave()) { lastShown = ''; renderSelection(); } });
+  buildDial();
+  renderDialLabels();
+  renderSelection();
+  renderCalc();
+  renderCells();
+  renderPoles();
+  placeRun(0);
+  requestAnimationFrame(frame);
+})();
+</script>
