@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tri</title>
+<!-- tri.html (10-31, begun again): the 729 twice, the god view and the first person's. left, the grid: two letters side by
+     side, any after any (board.md, words); rows the first letter, columns the second, each laid done then doing then could,
+     every stand high, home, low, so the hum, 000 000, sits in the middle. a cell is two of act's ink bytes
+     (at/act/close/lines.s: (done << 4) | (doing << 2) | could, a stand on two rails, home 00, low 01, high 10), twelve bits
+     with the seat in the middle: the first letter's could beside the second letter's done. the 243 chained ones are the
+     cells where those two pairs agree; the xor of the two reads the gap: 00 holds (243), 11 flips (162), 01 or 10 pays (324).
+     right, the triangle: the same cell as a walk on three corners (home left, low bottom right, high top right), its six
+     stands and five steps, each step a door of walk 7 (0 stay, 1 one on, 2 one back): a loop on the corner, or an arc along a
+     side. the first letter's two steps blue, the seat step orange and dashed, the second letter's two purple; the side
+     opposite home is the free one (the flip, green), the two sides at home are paid (yellow), a loop is free. the 243 are the
+     walks whose third step stays. the arrows walk the grid, wrapping; a click stands there; end goes back to the hum.
+     ?selftest presses the keys and clicks and prints what held. -->
+<style>
+  :root { color-scheme: light dark; --bg:#fff; --ink:#222; --grey:#8a877f; --line:#9b988f; --hold:#79b06f; --gold:#b58a12; --lay1:#f1df9f; --lay2:#f2c4a3; --flip:#cfe6c6;
+          --pay:#f1df9f; --seat:#c25a26; --a:#2f67b1; --b:#7b49b3; --lit:#dcd8cd; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg:#1a1917; --ink:#e8e6e0; --grey:#9a988f; --line:#6f6d66; --hold:#4f8a47; --gold:#e0b43a; --lay1:#5c5023; --lay2:#6b4128;
+          --flip:#2e4a2a; --pay:#5c5023; --seat:#e8874e; --a:#6f9fe6; --b:#b28ae6; --lit:#4a4843; }
+  }
+  :root[data-theme="dark"] { --bg:#1a1917; --ink:#e8e6e0; --grey:#9a988f; --line:#6f6d66; --hold:#4f8a47; --gold:#e0b43a; --lay1:#5c5023; --lay2:#6b4128; --flip:#2e4a2a;
+          --pay:#5c5023; --seat:#e8874e; --a:#6f9fe6; --b:#b28ae6; --lit:#4a4843; }
+  html, body { margin:0; background:var(--bg); color:var(--ink); }
+  body { font:15px ui-monospace, "DejaVu Sans Mono", Menlo, monospace; }
+  #app { display:flex; flex-wrap:wrap; gap:24px; padding:14px 16px; align-items:flex-start; }
+  #grid svg { display:block; width:400px; max-width:100%; height:auto; }
+  #tri svg { display:block; width:240px; max-width:100%; height:auto; }
+  .cell { stroke:var(--bg); stroke-width:1; cursor:pointer; }
+  .l0 { fill:var(--hold); } .l1 { fill:var(--lay1); } .l2 { fill:var(--lay2); }     /* the grid by its middle step */
+  .sep { stroke:var(--line); }
+  .cur { fill:none; stroke:var(--ink); stroke-width:3; pointer-events:none; }
+  .keydot { fill:var(--ink); opacity:0.55; pointer-events:none; }
+  .lab { fill:var(--grey); font:9px ui-monospace, "DejaVu Sans Mono", Menlo, monospace; }
+  .lab.on { fill:var(--ink); font-weight:bold; }
+  #side { display:flex; flex-direction:column; gap:10px; width:420px; max-width:100%; }
+  .bits { font-size:22px; letter-spacing:1px; margin:2px 0 6px; white-space:nowrap; }
+  .pa { color:var(--a); } .pb { color:var(--b); } .seat { color:var(--seat); }
+  .line { font-size:14px; margin:2px 0; white-space:nowrap; }
+  .line .dim { color:var(--grey); }
+  #test { color:var(--grey); font-size:13px; margin-top:14px; }
+  .edge { stroke-width:12; stroke-linecap:round; } .edge.free { stroke:var(--flip); } .edge.paid { stroke:var(--pay); }
+  .step { fill:none; stroke-width:2.6; stroke-linecap:round; }
+  .step.sa { stroke:var(--a); } .step.sb { stroke:var(--b); } .step.sseat { stroke:var(--seat); stroke-dasharray:7 5; }
+  .head.sa { fill:var(--a); } .head.sb { fill:var(--b); } .head.sseat { fill:var(--seat); }
+  .num { font:bold 12px ui-monospace, "DejaVu Sans Mono", Menlo, monospace; paint-order:stroke; stroke:var(--bg); stroke-width:4px; }
+  .num.sa { fill:var(--a); } .num.sb { fill:var(--b); } .num.sseat { fill:var(--seat); }
+  .corner { stroke:var(--ink); stroke-width:1.5; fill:var(--bg); } .corner.on { fill:var(--lit); }
+  #right { margin-left:auto; display:flex; flex-direction:column; gap:28px; }
+  #grow svg, #grow6 svg { display:block; width:min(calc(100vw - 500px), calc((100vh - 36px) * 0.96)); min-width:320px; max-width:100%; height:auto; }
+  .gface { fill:none; stroke:var(--line); stroke-width:0.4; opacity:0.6; } .gface.glit { fill:var(--flip); opacity:1; }
+  .gnest { fill:none; stroke:var(--seat); } .gcur { fill:var(--seat); }
+  :root { --hon:#1f8a4c; --hback:#c8323c; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --hon:#4cc27a; --hback:#ef5a5a; } }
+  :root[data-theme="dark"] { --hon:#4cc27a; --hback:#ef5a5a; }
+  .gnest.hon { stroke:var(--hon); } .gcur.hon { fill:var(--hon); } .gnest.hback { stroke:var(--hback); } .gcur.hback { fill:var(--hback); }
+  .gprev { fill:none; stroke:var(--ink); stroke-width:1.6; stroke-dasharray:3 2; }
+  #grow6 .gface.l0 { fill:var(--hold); opacity:1; } #grow6 .gface.l1 { fill:var(--lay1); opacity:1; } #grow6 .gface.l2 { fill:var(--lay2); opacity:1; }
+  .gframe { fill:none; stroke:var(--ink); stroke-width:1.6; }
+  .loc { font-size:13px; white-space:pre; margin-top:8px; line-height:1.35; } .loc .lb { color:var(--a); }
+  .maybe { margin-top:10px; color:var(--grey); } .maybe summary { cursor:pointer; font-size:13px; } .maybe[open] { color:var(--ink); }
+  .word { margin:2px 0 4px; } .wrow { display:flex; } .wrow span { width:38px; text-align:center; } .wrow .wsp { width:20px; }
+  .wt span { font-size:34px; line-height:1.1; } .wb span { font-size:13px; }
+  .legend { font-size:12px; white-space:pre; color:var(--grey); margin:0 0 10px; line-height:1.35; }
+  .what { font-size:15px; white-space:pre; margin:0 0 10px; line-height:1.45; } .what .both { color:var(--ink); font-weight:bold; }
+  .what .dim { color:var(--grey); font-size:12px; }
+  .loc .dim, .line .dim { color:var(--grey); }
+  .cname { fill:var(--grey); font:13px ui-monospace, "DejaVu Sans Mono", Menlo, monospace; }
+  .stands { fill:var(--ink); font:14px ui-monospace, "DejaVu Sans Mono", Menlo, monospace; }
+  .nflip { fill:none; stroke:var(--hon); stroke-width:2.4; } .naxis { stroke:var(--hon); stroke-width:1.2; stroke-dasharray:6 5; }
+  .nmirror { fill:none; stroke:var(--b); stroke-width:2.2; } .nshadow { fill:none; stroke:var(--b); stroke-width:2.2; stroke-dasharray:4 3; }
+  .nlevel { fill:none; stroke:var(--seat); stroke-width:1.8; stroke-dasharray:5 3; } .nturn { fill:none; stroke:var(--ink); stroke-width:1.2; opacity:0.6; }
+  .nheld { fill:var(--ink); opacity:0.32; }
+  .nlead { stroke:var(--grey); stroke-width:0.7; } .n72 { fill:var(--ink); font:11px ui-monospace, "DejaVu Sans Mono", Menlo, monospace; }
+  .layers { font-size:12px; color:var(--grey); margin-top:4px; white-space:pre; } .layers .on { color:var(--ink); }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="side">
+    <div id="read"></div>
+    <div id="grid"></div>
+    <div id="tri"></div>
+    <div id="maybe"></div>
+  </div>
+  <div id="right">
+    <div id="grow"></div>
+    <div id="grow6"></div>
+    <div id="layers" class="layers"></div>
+  </div>
+</div>
+<script>
+'use strict';
+// ---- the rules: pure, nothing here touches the page, so node runs it too (zgen/check_tri.js)
+const m3 = x => ((x % 3) + 3) % 3;
+const NAMES = ['home', 'low', 'high'];
+const ORD = [2, 0, 1];                          // the drawn order of a stand: high, home, low
+const RAIL = ['00', '01', '10'];                // a stand on two rails, as lines.s lays it: home, low, high
+const letterOf = n => [Math.floor(n / 9), Math.floor(n / 3) % 3, n % 3];   // 0 to 26 as done, doing, could
+const codeOf = l => l.join('');
+const inkByte = l => (l[0] << 4) | (l[1] << 2) | l[2];                     // lines.s: one byte a letter
+const hexOf = b => '0x' + b.toString(16).padStart(2, '0');
+const railsOf = l => l.map(v => RAIL[v]);
+// a letter's place along an edge of the grid: done the block of nine, doing the three, could the cell, each high, home, low
+const posOf = l => ORD.indexOf(l[0]) * 9 + ORD.indexOf(l[1]) * 3 + ORD.indexOf(l[2]);
+const letterAtPos = p => [ORD[Math.floor(p / 9)], ORD[Math.floor(p / 3) % 3], ORD[p % 3]];
+// a cell: the first letter a (the row), the second b (the column). its twelve bits, the seat the middle two pairs
+const stringOf = (a, b) => railsOf(a).join('') + railsOf(b).join('');
+const stepOf = (a, b) => m3(b[0] - a[2]);       // the step across the gap: 0 holds, 1 one on, 2 one back
+const kindOf = (a, b) => a[2] === b[0] ? 'hold' : (a[2] && b[0]) ? 'flip' : 'pay';
+const xorOf = (a, b) => (parseInt(RAIL[a[2]], 2) ^ parseInt(RAIL[b[0]], 2)).toString(2).padStart(2, '0');
+// the same cell as a walk on the triangle: six stands, five steps, each step a door (0 stay, 1 one on, 2 one back);
+// a step stays on its corner, runs the side opposite home (free, the flip), or runs a side at home (paid)
+const standsOf = (a, b) => [...a, ...b];
+const stepsOf = (a, b) => { const s = standsOf(a, b); return [0, 1, 2, 3, 4].map(k => m3(s[k + 1] - s[k])); };
+const stepKind = (x, y) => x === y ? 'stay' : (x && y) ? 'flip' : 'pay';
+// the two shifts, read purely (zgen/pure_keys.js, pure.html's rule). the keys' five is df, dn, cn, cf and the level, the seat
+// written once, so it lands on the cell df dn L | L cn cf: one of the 243 where the gap holds, and only those. a press steps
+// a stand by its kind (left alone dn, left while right is down df, right alone cn, right while left is down cf); every event
+// steps the level one on round the key square (both up, right down, both down, left down) or one back against it
+const keyCorner = K => K.L ? (K.R ? 2 : 3) : (K.R ? 1 : 0);
+function keyEv(f, K, key, down) {
+  if (!!K[key] === down) return null;
+  const N = { ...K, [key]: down }, other = key === 'L' ? K.R : K.L, g = [...f];
+  if (down) g[key === 'L' ? (other ? 0 : 1) : (other ? 3 : 2)] += 1;
+  g[4] += (keyCorner(N) - keyCorner(K) + 4) % 4 === 1 ? 1 : -1;
+  return [g.map(m3), N];
+}
+// the fewest key-downs from the hum at rest to every five at rest; a release costs nothing
+function keyDowns() {
+  const EVS = [['L', true], ['L', false], ['R', true], ['R', false]];
+  const id = (f, K) => f.join('') + (K.L ? 1 : 0) + (K.R ? 1 : 0), out = {};
+  const seen = new Set([id([0, 0, 0, 0, 0], { L: false, R: false })]);
+  let front = [[[0, 0, 0, 0, 0], { L: false, R: false }]];
+  for (let d = 0; front.length; d++) {
+    for (let i = 0; i < front.length; i++) {
+      const [f, K] = front[i];
+      for (const [k, dn] of EVS) if (!dn) { const r = keyEv(f, K, k, dn); if (r && !seen.has(id(...r))) { seen.add(id(...r)); front.push(r); } }
+    }
+    for (const [f, K] of front) if (!K.L && !K.R && !(f.join('') in out)) out[f.join('')] = d;
+    const next = [];
+    for (const [f, K] of front) for (const [k, dn] of EVS)
+      if (dn) { const r = keyEv(f, K, k, dn); if (r && !seen.has(id(...r))) { seen.add(id(...r)); next.push(r); } }
+    front = next;
+  }
+  return out;
+}
+const KEYDOWNS = keyDowns();
+const fiveOf = (a, b) => a[2] === b[0] ? [a[0], a[1], b[1], b[2], a[2]] : null;
+const shiftsTo = (a, b) => { const f = fiveOf(a, b); return f ? KEYDOWNS[f.join('')] : null; };
+// the grown triangle (grow.html's 2x split, his pictures 1, 4, 16, 64): a split cuts a triangle into its middle and three
+// corners. a dotted cell's five, in road order df dn L cn cf, is five splits outer first: home the middle (turned over),
+// low and high their corner faces, the return corner never. five splits make 1024 faces and the 243 are the ones whose
+// address never takes the return corner (digit 3)
+const SPLITS = 5;
+const growAddress = (a, b) => { const f = fiveOf(a, b); return f ? [f[0], f[1], f[4], f[2], f[3]] : null; };
+// where a cell sits on the grown triangle: only the dots (middle step 0) have a place yet, their five trits (df dn L cn cf,
+// L the first letter's could), home the middle face, low and high their corners. the other two middle steps are not placed.
+// face codes: 0 middle, 1 low corner, 2 high corner, 3 return corner
+const placeOf = (a, b) => stepOf(a, b) === 0 ? [a[0], a[1], a[2], b[1], b[2]] : null;
+// a cell with a gap, its jump walked: a letter between the two that holds on the first letter's could and then steps to
+// the second letter's done, so both gaps are 0. each chained pair is a dot, so the cell lights two faces, the first letter
+// with the walker and the walker with the second; a dot keeps its one face
+const walkerOf = (a, b) => [a[2], a[2], b[0]];
+const placesOf = (a, b) => stepOf(a, b) === 0 ? [placeOf(a, b)] : [placeOf(a, walkerOf(a, b)), placeOf(walkerOf(a, b), b)];
+// the god view below: the three sessions at once, on the same five splits. a cell is its five (the keys' df dn cn cf and
+// the level, as fiveOf reads them) plus its tally, the gap b0 − a2. the two shifts move the five and never the tally; the
+// third key, t, moves the tally one place round and never the five. so each tally is one session of the two shifts, the
+// same 243 from inside, and only the god view tells them apart: the tally picks the first split (0 the middle, 1 the low
+// corner, 2 the high corner, the return quarter never), and the five, read df dn L cn cf as one number 0..242 and written
+// in fours, picks the face inside it: five trits to a byte, 243 of the quarter's 256, the 13 left (3303..3333) dark
+const foursOf = n => [64, 16, 4, 1].map(p => Math.floor(n / p) % 4);
+const sessionOf = (a, b) => [[a[0], a[1], b[1], b[2], a[2]], stepOf(a, b)];
+const cellOfFive = (f, t) => [[f[0], f[1], f[4]], [m3(f[4] + t), f[2], f[3]]];
+const stOfCell = ([a, b]) => ({ r: posOf(a), c: posOf(b) });
+function keyCell(st, K, key, down) {               // a shift event: the five moves by pure.html's rule, the tally stays
+  const [f, t] = sessionOf(letterAtPos(st.r), letterAtPos(st.c)), r = keyEv(f, K, key, down);
+  return r ? [stOfCell(cellOfFive(r[0], t)), r[1]] : null;
+}
+const tickOf = st => { const b = letterAtPos(st.c); return { r: st.r, c: posOf([m3(b[0] + 1), b[1], b[2]]) }; };
+const numberOf = (a, b) => [a[0], a[1], a[2], b[1], b[2]].reduce((s, v) => s * 3 + v, 0);
+const placeGodOf = (a, b) => [stepOf(a, b), ...foursOf(numberOf(a, b))];
+// a face's location: one digit a split, outer first, and on two rails the face it takes: 00 the middle, 01 the low corner,
+// 10 the high corner, 11 the return corner, which a trit never takes. so a dotted cell's ink bits are its location, read
+// two bits a split, the seat (written twice in the twelve) counted once
+const FACECODE = ['00', '01', '10', '11'], FACENAME = ['middle', 'low', 'high', 'return'];
+// what a letter does: a map of the three chairs (home lands on its doing stand, low on its done, high on its could), and
+// on a trit every such map is one polynomial, f(x) = b + a·x + c·x² mod 3, since x³ = x. b = doing, a = could − done,
+// c = −(done + doing + could). c = a = 0 a constant (000 is f = 0, the hum), c = 0 the six, c ≠ 0 the 18 merges
+// (x² forgets the facing: 1² = 2² = 1). a cell is two letters f then g, and what it does is g(f(x)), one of the 27 again
+const polyOf = l => [l[1], m3(l[2] - l[0]), m3(-(l[0] + l[1] + l[2]))];
+const mapOf = l => [l[1], l[0], l[2]];                                       // where home, low and high land
+const letterOfMap = r => [r[1], r[0], r[2]];
+const thenOf = (f, g) => letterOfMap(mapOf(f).map(x => mapOf(g)[x]));      // the letter for g after f
+const isHold = l => { const r = mapOf(l); return r.every(x => r[x] === x); };   // doing it twice is doing it once
+function polyStr([b, a, c]) {
+  const parts = [];
+  if (c) parts.push([c === 1 ? 1 : -1, 'x²']);
+  if (a) parts.push([a === 1 ? 1 : -1, 'x']);
+  let s = parts.map(([sg, t], i) => (i ? (sg > 0 ? ' + ' : ' − ') : (sg > 0 ? '' : '−')) + t).join('');
+  if (b || !parts.length) s += parts.length ? ' + ' + b : String(b);
+  return s;
+}
+const mapStr = l => mapOf(l).map((t, x) => `${NAMES[x]}→${NAMES[t]}`).join('  ');
+const locBits = addr => addr.map(v => FACECODE[v]).join('');
+const START = () => ({ r: posOf([0, 0, 0]), c: posOf([0, 0, 0]) });
+const move = (st, key) =>
+  key === 'ArrowRight' ? { r: st.r, c: (st.c + 1) % 27 } :
+  key === 'ArrowLeft'  ? { r: st.r, c: (st.c + 26) % 27 } :
+  key === 'ArrowDown'  ? { r: (st.r + 1) % 27, c: st.c } :
+  key === 'ArrowUp'    ? { r: (st.r + 26) % 27, c: st.c } :
+  key === 'End'        ? START() : st;
+const hashOf = st => codeOf(letterAtPos(st.r)) + '.' + codeOf(letterAtPos(st.c));
+const fromHash = h => {
+  const m = /^#?([012]{3})\.([012]{3})$/.exec(h || '');
+  return m ? { r: posOf(m[1].split('').map(Number)), c: posOf(m[2].split('').map(Number)) } : START();
+};
+// the bench's notations, each a reading of a dot's five (df dn L cn cf, which is its address on the grown triangle)
+const flipFive = f => f.map(v => m3(-v));                                         // every stand flipped
+const mirrorFive = f => [...f].reverse();                                          // the five read from its far end
+const shadowFive = f => mirrorFive(flipFive(f));                                   // reversed and flipped
+const levelsFive = f => [1, 2].map(k => f.map(v => m3(v + k)));                    // the same road loaded one and two levels on
+const turnsFive = f => [1, 2, 3, 4].map(k => [...f.slice(k), ...f.slice(0, k)]);   // the five turned round as a necklace
+const heldCorners = f => f.reduce((acc, v) => acc.flatMap(p => v ? [[...p, v]] : [[...p, 1], [...p, 2]]), [[]]);   // home holds both poles
+// the 72's going rows (geometry.md): I the steps arriving, you the steps leaving read from the far end, it the bends. the two
+// lines meet at the seat, so the seat is told twice, the end of the first line and the start of the second
+const goings3 = s => ({ I: [0, m3(s[1] - s[0]), m3(s[2] - s[1])], you: [m3(s[0] - s[1]), m3(s[1] - s[2]), 0],
+  it: [m3(s[1] - s[0]), m3(s[0] + s[2] - 2 * s[1]), m3(s[1] - s[2])] });
+const rows72 = f => { const d = goings3(f.slice(0, 3)), c = goings3(f.slice(2));
+  return { I: [...d.I, ...c.I], you: [...d.you, ...c.you], it: [...d.it, ...c.it] }; };
+
+// ---- the page
+const CELL = 22, PADL = 34, PADT = 24, SIDE = 27 * CELL;
+const CORNER = { 0: [90, 250], 1: [350, 400], 2: [350, 100] };      // home left, low bottom right, high top right
+const MID = [(90 + 350 + 350) / 3, 250];
+let ST = fromHash(location.hash);
+
+const R1 = n => Math.round(n * 10) / 10;
+const unitOf = (dx, dy) => { const d = Math.hypot(dx, dy); return [dx / d, dy / d]; };
+const stepClass = k => k < 2 ? 'sa' : k === 2 ? 'sseat' : 'sb';
+
+function gridSvg(st) {
+  const W = PADL + SIDE + 2, H = PADT + SIDE + 2;
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`;
+  for (let r = 0; r < 27; r++) for (let c = 0; c < 27; c++)
+    s += `<rect class="cell l${stepOf(letterAtPos(r), letterAtPos(c))}" data-r="${r}" data-c="${c}" x="${PADL + c * CELL}" y="${PADT + r * CELL}" width="${CELL}" height="${CELL}"/>`;
+  for (let r = 0; r < 27; r++) for (let c = 0; c < 27; c++)
+    if (fiveOf(letterAtPos(r), letterAtPos(c))) s += `<circle class="keydot" cx="${PADL + c * CELL + CELL / 2}" cy="${PADT + r * CELL + CELL / 2}" r="2.4"/>`;
+  for (let i = 0; i <= 27; i += 3) {
+    const w = i % 9 === 0 ? 2 : 0.8, x = PADL + i * CELL, y = PADT + i * CELL;
+    s += `<line class="sep" x1="${x}" y1="${PADT}" x2="${x}" y2="${PADT + SIDE}" stroke-width="${w}"/>`;
+    s += `<line class="sep" x1="${PADL}" y1="${y}" x2="${PADL + SIDE}" y2="${y}" stroke-width="${w}"/>`;
+  }
+  for (let i = 0; i < 27; i++) {
+    const code = codeOf(letterAtPos(i));
+    s += `<text class="lab${i === st.r ? ' on' : ''}" x="${PADL - 4}" y="${PADT + i * CELL + 15}" text-anchor="end">${code}</text>`;
+    s += `<text class="lab${i === st.c ? ' on' : ''}" x="${PADL + i * CELL + CELL / 2}" y="${PADT - 6}" text-anchor="middle">${code}</text>`;
+  }
+  s += `<rect class="cur" x="${PADL + st.c * CELL}" y="${PADT + st.r * CELL}" width="${CELL}" height="${CELL}"/>`;
+  return s + '</svg>';
+}
+
+function arrowHead(x, y, dx, dy, cls) {
+  const [ux, uy] = unitOf(dx, dy), s = 9;
+  const p = [[x, y], [x - s * ux + s * 0.55 * uy, y - s * uy - s * 0.55 * ux], [x - s * ux - s * 0.55 * uy, y - s * uy + s * 0.55 * ux]];
+  return `<polygon class="head ${cls}" points="${p.map(q => R1(q[0]) + ',' + R1(q[1])).join(' ')}"/>`;
+}
+
+function triSvg(st) {
+  const a = letterAtPos(st.r), b = letterAtPos(st.c), s = standsOf(a, b);
+  let h = `<svg viewBox="0 0 470 500" width="470" height="500">`;
+  for (const [p, q] of [[0, 1], [0, 2], [1, 2]]) {
+    const [x1, y1] = CORNER[p], [x2, y2] = CORNER[q];
+    h += `<line class="edge ${p && q ? 'free' : 'paid'}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+  }
+  for (let k = 0; k < 5; k++) {
+    const x = s[k], y = s[k + 1], cls = stepClass(k);
+    if (x === y) {                                 // a stay: a loop on the corner, nested outward by step
+      const [cx, cy] = CORNER[x], [ux, uy] = unitOf(cx - MID[0], cy - MID[1]), r = 9 + 5 * k;
+      h += `<circle class="step loop ${cls}" cx="${R1(cx + ux * r)}" cy="${R1(cy + uy * r)}" r="${r}"/>`;
+      h += `<text class="num ${cls}" x="${R1(cx + ux * 2 * r - uy * 7)}" y="${R1(cy + uy * 2 * r + ux * 7 + 4)}" text-anchor="middle">${k + 1}</text>`;
+    } else {                                       // a move: an arc along the side, bowed by step so none coincide
+      const p = Math.min(x, y), q = Math.max(x, y), [px, py] = CORNER[p], [qx, qy] = CORNER[q];
+      const [nx, ny] = unitOf(-(qy - py), qx - px), bow = (k - 2) * 24;
+      const ccx = (px + qx) / 2 + nx * bow, ccy = (py + qy) / 2 + ny * bow;
+      const [fx, fy] = CORNER[x], [tx, ty] = CORNER[y];
+      const [u1x, u1y] = unitOf(ccx - fx, ccy - fy), [u2x, u2y] = unitOf(ccx - tx, ccy - ty);
+      const sx = fx + u1x * 15, sy = fy + u1y * 15, ex = tx + u2x * 15, ey = ty + u2y * 15;
+      h += `<path class="step ${cls}" d="M${R1(sx)},${R1(sy)} Q${R1(ccx)},${R1(ccy)} ${R1(ex)},${R1(ey)}"/>`;
+      h += arrowHead(ex, ey, ex - ccx, ey - ccy, cls);
+      const mx = 0.25 * sx + 0.5 * ccx + 0.25 * ex, my = 0.25 * sy + 0.5 * ccy + 0.25 * ey;
+      h += `<text class="num ${cls}" x="${R1(mx)}" y="${R1(my + 4)}" text-anchor="middle">${k + 1}</text>`;
+    }
+  }
+  for (const v of [0, 1, 2]) {
+    const [cx, cy] = CORNER[v], [ux, uy] = unitOf(cx - MID[0], cy - MID[1]), here = [];
+    s.forEach((w, i) => { if (w === v) here.push(i + 1); });
+    h += `<circle class="corner${here.length ? ' on' : ''}" cx="${cx}" cy="${cy}" r="12"/>`;
+    h += `<text class="cname" x="${R1(cx + ux * 76)}" y="${R1(cy + uy * 76 + 4)}" text-anchor="middle">${NAMES[v]}</text>`;
+    h += `<text class="stands" id="at-${v}" x="${R1(cx - ux * 66)}" y="${R1(cy - uy * 66 + 5)}" text-anchor="middle">${here.join(' ')}</text>`;
+  }
+  return h + '</svg>';
+}
+
+// the grown triangle: return left, low bottom right, high top right, cut SPLITS times. every face drawn faint, the 243 shaded,
+// the cell's own face and the faces that hold it, one a split, outlined from the outside in
+const GFRAME = [[60, 250], [420, 458], [420, 42]];                   // return, low, high
+const gmid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+function gsplit(t, v) {                                                // 0 middle, 1 low, 2 high, 3 the return corner
+  const [r, l, h] = t;
+  if (v === 0) return [gmid(l, h), gmid(r, l), gmid(r, h)];
+  if (v === 1) return [gmid(r, l), l, gmid(l, h)];
+  if (v === 2) return [gmid(r, h), gmid(l, h), h];
+  return [r, gmid(r, l), gmid(r, h)];
+}
+const GFACES = (() => { const out = [];
+  const go = (t, k, addr) => { if (k === SPLITS) { out.push({ t, addr }); return; } for (let v = 0; v < 4; v++) go(gsplit(t, v), k + 1, [...addr, v]); };
+  go(GFRAME, 0, []); return out; })();
+const gpts = t => t.map(p => R1(p[0]) + ',' + R1(p[1])).join(' ');
+function growSvg(st) {
+  const addr = placeOf(letterAtPos(st.r), letterAtPos(st.c));
+  let h = `<svg viewBox="0 0 480 500" width="480" height="500">`;
+  for (const f of GFACES) h += `<polygon class="gface${f.addr.includes(3) ? '' : ' glit'}" points="${gpts(f.t)}"/>`;
+  if (addr) {
+    let t = GFRAME;
+    addr.forEach((v, k) => { t = gsplit(t, v); h += `<polygon class="gnest" points="${gpts(t)}" stroke-width="${R1(3.2 - 0.5 * k)}"/>`; });
+    h += `<polygon class="gcur" id="gcur" points="${gpts(t)}"/>`;
+  }
+  h += `<polygon class="gframe" points="${gpts(GFRAME)}"/>`;
+  [['return', -26, 4], ['low', 0, 22], ['high', 0, -12]].forEach(([n, dx, dy], i) => {
+    h += `<text class="cname" x="${GFRAME[i][0] + dx}" y="${GFRAME[i][1] + dy}" text-anchor="middle">${n}</text>`; });
+  return h + '</svg>';
+}
+// the bench's fill, for now the triangle above's: the 243 faces whose address never takes the return corner, the places
+// the orange can sit. drawn once and never moved; the nest is drawn again at every move
+const G6BASE = GFACES.map(f => `<polygon class="gface${f.addr.includes(3) ? '' : ' glit'}" points="${gpts(f.t)}"/>`).join('');
+const faceAt = addr => addr.reduce((t, v) => gsplit(t, v), GFRAME);
+let PREV = null;
+// the bench's notations, keys 1 to 6 each on and off: readings of the dot's five that land on other faces, and the 72 told on
+// the nest itself, written in the return quarter (no dot ever takes it) with a line from each column to the stand it tells.
+// the flip is the fold top over bottom here, where on the grid it is the half turn
+const LAYERS = { 1: true, 2: false, 3: false, 4: false, 5: false, 6: true };
+const LAYERNAME = { 1: 'flip', 2: 'mirror and shadow', 3: 'levels', 4: 'turns', 5: 'held corners', 6: 'the 72' };
+const facePts = addr => gpts(faceAt(addr));
+const centerOfTri = t => [(t[0][0] + t[1][0] + t[2][0]) / 3, (t[0][1] + t[1][1] + t[2][1]) / 3];
+function told72(five, i) {
+  const R = rows72(five), x0 = 140, y0 = i ? 268 : 214, colX = j => x0 + 34 + j * 8 + (j >= 3 ? 6 : 0), centers = [];
+  five.reduce((t, v) => { const u = gsplit(t, v); centers.push(centerOfTri(u)); return u; }, GFRAME);
+  let h = '';
+  [0, 1, 2, 2, 3, 4].forEach((k, j) => { h += `<line class="nlead" x1="${R1(colX(j))}" y1="${y0 - 10}" x2="${R1(centers[k][0])}" y2="${R1(centers[k][1])}"/>`; });
+  [['I', R.I], ['you', R.you], ['it', R.it]].forEach(([name, row], r) => {
+    const y = y0 + r * 13;
+    h += `<text class="n72" x="${x0}" y="${y}">${name}</text>`;
+    row.forEach((v, j) => { h += `<text class="n72" x="${R1(colX(j))}" y="${y}" text-anchor="middle">${v}</text>`; });
+  });
+  return h;
+}
+function notationSvg(places) {
+  let h = '';
+  if (LAYERS[5]) { const seen = new Set();
+    places.forEach(f => heldCorners(f).forEach(c => { const k = c.join(''); if (!seen.has(k)) { seen.add(k); h += `<polygon class="nheld" points="${facePts(c)}"/>`; } })); }
+  if (LAYERS[4]) places.forEach(f => turnsFive(f).forEach(g => { h += `<polygon class="nturn" points="${facePts(g)}"/>`; }));
+  if (LAYERS[3]) places.forEach(f => levelsFive(f).forEach(g => { h += `<polygon class="nlevel" points="${facePts(g)}"/>`; }));
+  if (LAYERS[2]) places.forEach(f => { h += `<polygon class="nmirror" points="${facePts(mirrorFive(f))}"/><polygon class="nshadow" points="${facePts(shadowFive(f))}"/>`; });
+  if (LAYERS[1]) {
+    h += `<line class="naxis" x1="${GFRAME[0][0]}" y1="${GFRAME[0][1]}" x2="${GFRAME[1][0]}" y2="${GFRAME[0][1]}"/>`;
+    places.forEach((f, i) => { h += `<polygon class="nflip"${i ? '' : ' id="g6flip"'} points="${facePts(flipFive(f))}"/>`; });
+  }
+  if (LAYERS[6]) places.forEach((f, i) => { h += told72(f, i); });
+  return h;
+}
+const layersLine = () => Object.keys(LAYERNAME).map(k => `<span class="${LAYERS[k] ? 'on' : ''}">${k} ${LAYERNAME[k]}</span>`).join('   ');
+// the bench's orange: a dot's one face, as above (placeOf), or a gapped cell's two, its jump walked (placesOf); every face
+// it lights is green. the faces it came from dashed
+function grow6Svg(st) {
+  const places = placesOf(letterAtPos(st.r), letterAtPos(st.c)), prev = PREV ? placesOf(letterAtPos(PREV.r), letterAtPos(PREV.c)) : [];
+  let h = `<svg viewBox="0 0 480 500" width="480" height="500">` + G6BASE;
+  places.forEach((addr, i) => {
+    let t = GFRAME;
+    addr.forEach((v, k) => { t = gsplit(t, v); h += `<polygon class="gnest" points="${gpts(t)}" stroke-width="${R1(3.2 - 0.5 * k)}"/>`; });
+    h += `<polygon class="gcur" id="${i ? 'g6cur2' : 'g6cur'}" data-addr="${addr.join('')}" points="${gpts(t)}"/>`;
+  });
+  if (PREV && (PREV.r !== st.r || PREV.c !== st.c))
+    prev.forEach((addr, i) => { h += `<polygon class="gprev"${i ? '' : ' id="g6prev"'} points="${gpts(faceAt(addr))}"/>`; });
+  h += notationSvg(places);
+  h += `<polygon class="gframe" points="${gpts(GFRAME)}"/>`;
+  [['return', -26, 4], ['low', 0, 22], ['high', 0, -12]].forEach(([n, dx, dy], i) => {
+    h += `<text class="cname" x="${GFRAME[i][0] + dx}" y="${GFRAME[i][1] + dy}" text-anchor="middle">${n}</text>`; });
+  return h + '</svg>';
+}
+
+function readout(st) {
+  const a = letterAtPos(st.r), b = letterAtPos(st.c), ra = railsOf(a), rb = railsOf(b), k = kindOf(a, b), t = stepsOf(a, b);
+  return wordView(a, b) +
+    whatItDoes(a, b) +
+    `<div class="line" id="steps"><span class="pa">${t[0]}${t[1]}</span> <span class="seat">${t[2]}</span> <span class="pb">${t[3]}${t[4]}</span> <span class="dim">steps</span></div>` +
+    `<div class="line" id="shifts">${(([f, tl]) => { const n = KEYDOWNS[f.join('')];
+      return n + ' key-down' + (n === 1 ? '' : 's') + (tl ? `, ${tl} tick${tl > 1 ? 's' : ''}` : '') + ` <span class="dim">two shifts${tl ? ', t' : ''}</span>`; })(sessionOf(a, b))}</div>` +
+    `<div id="test"></div>`;
+}
+
+// the cell big: its six trits, each over its own two bits, the seat in the middle; then what the bits mean
+function wordView(a, b) {
+  const s = standsOf(a, b), cls = k => k < 2 ? 'pa' : k < 4 ? 'seat' : 'pb';
+  const row = (id, f) => `<div class="wrow" id="${id}">` + s.map((v, k) => (k === 3 ? '<span class="wsp"> </span>' : '') + `<span class="${cls(k)}">${f(v)}</span>`).join('') + '</div>';
+  return `<div class="word">` + row('trits', v => v).replace('class="wrow"', 'class="wrow wt"') + row('bits', v => RAIL[v]).replace('class="wrow"', 'class="wrow wb"') + '</div>' +
+    `<div class="legend" id="legend">bits  trit\n00    0     home\n01    1     low\n10    2     high\n11    never</div>`;
+}
+
+// the maybe pile: kept, folded, out of the way
+function maybePile(st) {
+  const a = letterAtPos(st.r), b = letterAtPos(st.c), ra = railsOf(a), rb = railsOf(b), k = kindOf(a, b);
+  return `<details class="maybe"><summary>maybe</summary>` + `<div class="line" id="ink">${hexOf(inkByte(a))} ${hexOf(inkByte(b))} <span class="dim">ink bytes</span></div>` + `<div class="line" id="gap">${ra[2]} xor ${rb[0]} = ${xorOf(a, b)} <span class="dim">${k === 'hold' ? 'holds' : k === 'flip' ? 'flips' : 'pays'}</span></div>` + locTable(a, b) + `</details>`;
+}
+
+// what the cell does: its two letters as polynomials, and the two together
+function whatItDoes(a, b) {
+  const both = thenOf(a, b), row = (name, l, cls) =>
+    `<div><span class="${cls}">${name} = ${polyStr(polyOf(l)).padEnd(10)}</span> <span class="dim">${mapStr(l)}</span></div>`;
+  return `<div id="what" class="what">` + row('f(x)   ', a, 'pa') + row('g(x)   ', b, 'pb') + row('g(f(x))', both, 'both') +
+    `<div class="dim">${isHold(both) ? 'a hold: twice is once' : 'not a hold'}</div></div>`;
+}
+
+// the location, split by split: which stand picks it, its trit, its two bits and the face they name
+function locTable(a, b) {
+  const addr = growAddress(a, b);
+  if (!addr) return `<div class="line" id="loc"><span class="dim">no face: the seat is written twice here</span></div>`;
+  return `<div id="loc" class="loc"><div class="dim">split trit bits face</div>` +
+    addr.map((v, k) => `<div>${k + 1}     ${v}    <span class="lb">${FACECODE[v]}</span>   ${FACENAME[v]}</div>`).join('') +
+    `<div>      <span class="lb">${locBits(addr)}</span> <span class="dim">the location</span></div></div>`;
+}
+
+function draw() {
+  document.getElementById('grid').innerHTML = gridSvg(ST);
+  document.getElementById('tri').innerHTML = triSvg(ST);
+  document.getElementById('read').innerHTML = readout(ST);
+  document.getElementById('maybe').innerHTML = maybePile(ST);
+  document.getElementById('grow').innerHTML = growSvg(ST);
+  document.getElementById('grow6').innerHTML = grow6Svg(ST);
+  document.getElementById('layers').innerHTML = layersLine();
+  history.replaceState(null, '', '#' + hashOf(ST));
+}
+
+// the keys: the two shifts walk inside the session (pure.html's rule, every press and release an event), t ticks to the
+// next session, the arrows and a click jump anywhere. KEYS is which shifts are down
+let KEYS = { L: false, R: false };
+const stepTo = next => { PREV = ST; ST = next; draw(); };
+const shiftEv = (code, down) => { const r = keyCell(ST, KEYS, code === 'ShiftLeft' ? 'L' : 'R', down); if (r) { KEYS = r[1]; stepTo(r[0]); } };
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { e.preventDefault(); if (!e.repeat) shiftEv(e.code, true); return; }
+  if (e.code === 'KeyT') { e.preventDefault(); if (!e.repeat) stepTo(tickOf(ST)); return; }
+  if (/^[1-6]$/.test(e.key)) { e.preventDefault(); LAYERS[e.key] = !LAYERS[e.key]; draw(); return; }
+  const next = move(ST, e.key);
+  if (next === ST) return;
+  e.preventDefault(); stepTo(next);
+});
+document.addEventListener('keyup', e => { if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') shiftEv(e.code, false); });
+window.addEventListener('blur', () => { if (KEYS.L) shiftEv('ShiftLeft', false); if (KEYS.R) shiftEv('ShiftRight', false); });
+document.getElementById('grid').addEventListener('click', e => {
+  const t = e.target.closest('[data-r]');
+  if (!t) return;
+  stepTo({ r: +t.dataset.r, c: +t.dataset.c });
+});
+draw();
+
+// ---- the selftest: real key and click events through the listeners above
+if (/selftest/.test(location.search)) {
+  let ok = 0, bad = 0; const fails = [];
+  const see = (what, cond) => { if (cond) ok++; else { bad++; fails.push(what); } };
+  const key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+  const text = id => document.getElementById(id).textContent;
+  const loops = () => document.querySelectorAll('#tri .loop').length, arcs = () => document.querySelectorAll('#tri path.step').length;
+  key('End');
+  see('end stands on the hum, in the middle', ST.r === 13 && ST.c === 13 && text('trits').startsWith('000 000'));
+  see('the hum reads twelve zeros and five stays', text('bits') === '000000 000000' && text('steps').startsWith('00 0 00'));
+  see('the hum on the triangle: six stands at home, five loops, no arc', text('at-0') === '1 2 3 4 5 6' && loops() === 5 && arcs() === 0);
+  key('ArrowRight');
+  see('right from the hum is 000 001, and it holds (the column moves b\'s could, not its done)', text('trits').startsWith('000 001') && text('gap').includes('holds'));
+  see('000 001 walks four stays and one step on, home to low', text('steps').startsWith('00 0 01') && loops() === 4 && arcs() === 1 && text('at-1') === '6');
+  key('ArrowDown');
+  see('down then reads 001 001: the seat 01 beside 00', text('bits') === '000001 000001' && text('gap').startsWith('01 xor 00 = 01'));
+  see('001 001 steps 01 2 01: the seat step goes back, low to home', text('steps').startsWith('01 2 01'));
+  see('the ink bytes are lines.s bytes', text('ink').startsWith('0x01 0x01'));
+  document.querySelector('[data-r="0"][data-c="0"]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  see('a click stands there: 222 222 holds, all six at high', text('trits').startsWith('222 222') && text('gap').includes('holds') && text('at-2') === '1 2 3 4 5 6');
+  see('222 222 reads all high', text('bits') === '101010 101010' && text('ink').startsWith('0x2a 0x2a'));
+  key('ArrowLeft');
+  see('left wraps to the last column, 222 111, which flips', ST.c === 26 && text('trits').startsWith('222 111') && text('gap').startsWith('10 xor 01 = 11'));
+  see('222 111 steps 00 2 00: one arc, the seat, on the free side', text('steps').startsWith('00 2 00') && arcs() === 1 && document.querySelector('#tri path.sseat') !== null);
+  see('the hash names the cell', location.hash === '#222.111');
+  see('222 111 sits two ticks from its dot, the shifts alone never reach it', text('shifts').includes(', 2 ticks'));
+  key('End');
+  see('the hum is the shifts\' rest: 0 key-downs', text('shifts').startsWith('0 key-downs'));
+  see('243 cells carry the shifts\' dot', document.querySelectorAll('#grid .keydot').length === 243);
+  key('ArrowRight');
+  see('000 001 holds, so the shifts reach it', /^[1-8] key-down/.test(text('shifts')));
+  key('ArrowDown');
+  see('001 001 is two ticks from its dot', text('shifts').includes(', 2 ticks'));
+  key('End');
+  see('no yellow on the big triangle', document.querySelectorAll('#grow .glay1, #grow .gnest1, #grow .gcur1').length === 0);
+  document.querySelector('[data-r="13"][data-c="22"]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  see('000 100 is middle step 1: no place on the triangle, no nest', text('trits').startsWith('000 100') && !document.getElementById('gcur'));
+  see('the bench carries the fill above: the same 243 green faces, the rest dark', (() => {
+    const pts = sel => [...document.querySelectorAll(sel)].map(p => p.getAttribute('points')).sort().join();
+    return document.querySelectorAll('#grow6 .gface.glit').length === 243 && pts('#grow6 .gface.glit') === pts('#grow .gface.glit'); })());
+  // the orange below moves exactly as the orange above: the same nest outlines and the same filled face, or none on both
+  const same = () => { const pts = sel => [...document.querySelectorAll(sel)].map(p => p.getAttribute('points')).join('|');
+    return pts('#grow .gnest') === pts('#grow6 .gnest') && pts('#grow .gcur') === pts('#grow6 .gcur'); };
+  const two = (x, y) => { const g = new Set([...document.querySelectorAll('#grow .gface.glit')].map(p => p.getAttribute('points')));
+    const c = document.getElementById('g6cur'), d = document.getElementById('g6cur2');
+    return !!c && !!d && c.dataset.addr === x && d.dataset.addr === y && g.has(c.getAttribute('points')) && g.has(d.getAttribute('points')); };
+  see('below, 000 100 has a gap of 1: walked by 001, it lights 00001 and 00100, both green', two('00001', '00100'));
+  key('End');
+  see('back at the hum, the orange nest', !!document.getElementById('gcur'));
+  see('below, the hum sits in the middle five times, outlines as above', document.getElementById('g6cur').dataset.addr === '00000' && same());
+  const sk = (code, down) => document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key: 'Shift', code, bubbles: true }));
+  sk('ShiftRight', true);
+  see('right shift down from the hum: the could near steps on, the level one on: 001 110, the orange below as above', text('trits').startsWith('001 110') && same());
+  sk('ShiftRight', false);
+  see('right shift up: the level back, 000 010, its five on the faces of its stands', text('trits').startsWith('000 010') && document.getElementById('g6cur').dataset.addr === '00010' && same());
+  see('below, the face it came from dashed', !!document.getElementById('g6prev'));
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 't', code: 'KeyT', bubbles: true }));
+  see('t ticks: 000 110, a gap of 1: none above, below the walked pair 00001 and 00110', text('trits').startsWith('000 110') && !document.getElementById('gcur') && two('00001', '00110'));
+  sk('ShiftLeft', true); sk('ShiftLeft', false);
+  see('the left shift down and up: the done near steps on, the tally stays 1, the walked pair 01001 and 00110', text('trits').startsWith('010 110') && stepOf(letterAtPos(ST.r), letterAtPos(ST.c)) === 1 && two('01001', '00110'));
+  sk('ShiftRight', true); sk('ShiftLeft', true); sk('ShiftRight', false); sk('ShiftLeft', false);
+  see('a roll round the key square: the level lands a step, the tally still 1', stepOf(letterAtPos(ST.r), letterAtPos(ST.c)) === 1 && !KEYS.L && !KEYS.R);
+  key('End');
+  see('end comes home', text('trits').startsWith('000 000') && location.hash === '#000.000');
+  see('at the hum both letters are f = 0, the check, and a hold', text('what').includes('f(x)    = 0') && text('what').includes('a hold'));
+  key('ArrowRight');
+  see('000 001: g(x) = −x² + x, home→home low→home high→low', text('what').includes('g(x)    = −x² + x') && text('what').includes('high→low'));
+  key('End');
+  see('the hum\'s location is the middle five times, 0000000000', text('loc').includes('0000000000') && (text('loc').match(/middle/g) || []).length === 5);
+  // the bench's notations
+  const ptsOf = el => el.getAttribute('points').split(' ').map(p => p.split(',').map(Number));
+  const sameSet = (P, Q) => { const k = A => A.map(([x, y]) => x.toFixed(1) + ',' + y.toFixed(1)).sort().join(' '); return k(P) === k(Q); };
+  key('End');
+  see('at the hum the flip lands on its own face', sameSet(ptsOf(document.getElementById('g6flip')), ptsOf(document.getElementById('g6cur'))));
+  see('at the hum the 72 on the nest reads 0 in all 18 places', (() => { const d = [...document.querySelectorAll('#grow6 .n72')].filter(t => /^[012]$/.test(t.textContent));
+    return d.length === 18 && d.every(t => t.textContent === '0'); })());
+  sk('ShiftRight', true); sk('ShiftRight', false);
+  see('000 010: the flip is the fold top over bottom', sameSet(ptsOf(document.getElementById('g6flip')), ptsOf(document.getElementById('g6cur')).map(([x, y]) => [x, 500 - y])));
+  see('000 010: six columns lead to the nest, two of them to the seat', document.querySelectorAll('#grow6 .nlead').length === 6);
+  key('5');
+  see('5 lights the corners 00010 holds: four home stands, 16', document.querySelectorAll('#grow6 .nheld').length === 16);
+  key('5'); key('2');
+  see('2 draws the mirror and the shadow', !!document.querySelector('#grow6 .nmirror') && !!document.querySelector('#grow6 .nshadow'));
+  key('2'); key('6');
+  see('6 takes the 72 off the triangle', !document.querySelector('#grow6 .n72') && !text('layers').includes('undefined'));
+  key('6'); key('End');
+  key('3');
+  see('3 at the hum: its road one and two levels on, 11111 and 22222', document.querySelectorAll('#grow6 .nlevel').length === 2);
+  key('3');
+  document.getElementById('test').textContent = `selftest ${ok} ok, ${bad} FAIL` + (fails.length ? ': ' + fails.join('; ') : '');
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,684 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>the walker and the check</title>
+<!-- check.html: the walker and the check. the machine's one live rule: write next the oldest of the last six trits less
+     each of the others (SEED.walkerStep). from the seed 000001 (one window off the hum, the fall first) it walks all 728
+     nonzero windows in one lap and holds the hum 000000; 364 on, every window is its own flip. the boot: one lap of the
+     729-entry table from the seed must come home in exactly 728, then one read from the hum must give 0: every entry read
+     once. a single wrong entry is caught by the lap in 1,456 of the 1,458 cases, the hum's own 2 by the read. the check: a
+     word folded through t^6 + t^5 + t^4 + t^3 + t^2 + t - 1 (SEED.checkFold); over 364 trits each single wrong trit leaves
+     its own difference, which names its place and its sign.
+     tabs: the register (six cells, oldest left, each tapping one subtractor on a chain to the new cell; below, the hum in
+     the same wiring, holding). the lap (the 728 windows as a necklace, bead i the first trit of window i, on three tracks,
+     2 out, 0 on the ring, 1 in; the window ringed, its flip dashed opposite through the hum, the seed marked; right, the
+     window and its flip large). the boot (the table as 27 x 27, rows the first three trits, columns the last three, both
+     2 0 1, the hum in the middle, each entry its window's new trit; right, the lap run again from the seed as a ring of the
+     entries it reads: the step that goes wrong lit, a chord to where it lands, the beads it never reaches faded, the hum's
+     read in the middle; the breaks caught, counted). mend (a word of 364 trits, the lap's first half; its true fold, the
+     fold now, their difference; an arrow from the difference to the trit it names, coloured by the sign).
+     keys: [ and ] the tabs, end the start of the tab. register: space or right steps, left steps back, r runs and pauses.
+     lap: right and left, space, r, f the flip (364 on), a click on a bead. boot: arrows move the cursor, x breaks its entry
+     (one on, then one back, then mended), a tries all 1,458, a click on an entry or a bead. mend: arrows move the cursor,
+     x or space makes its trit wrong (one on, one back, right), m mends by the named difference, a click on a trit.
+     the hash holds the tab, the step, the cursor, the break, the breaks tried, the place and the wrong trit.
+     rules: seed.js (walkerStep, checkFold, ORD, M); counts held by zgen/check_check.js; ?selftest drives every key. -->
+<link rel="stylesheet" href="seed.css">
+<style>
+  main { padding-top: 10px; padding-bottom: 6px; }
+  .panel { gap: 4px; }
+  #pic { display: block; max-width: 100%; height: auto; }
+  #pic .lab { font-size: 14px; fill: var(--grey); }
+  #pic .tiny { font-size: 12px; fill: var(--grey); }
+  #pic .num { font-size: 52px; fill: var(--ink); }
+  #pic .mid { font-size: 34px; fill: var(--ink); }
+  #pic .say { font-size: 16px; fill: var(--ink); }
+  #pic .dig { fill: var(--bg); text-anchor: middle; dominant-baseline: central; font-weight: 600; pointer-events: none; }
+  #pic .sign { font-size: 22px; fill: var(--ink); text-anchor: middle; dominant-baseline: central; }
+  #pic .wire { fill: none; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+  #pic .thin { fill: none; stroke: var(--grey); stroke-width: 1.5; }
+  #pic .frame { fill: none; stroke: var(--grey); stroke-width: 1.5; stroke-dasharray: 6 5; }
+  #pic .guide { stroke: var(--bg); stroke-opacity: 0.4; stroke-width: 1; }
+  #pic .node { stroke: var(--grey); stroke-width: 1.2; }
+  #pic .bead { stroke-width: 2.3; }
+  #pic .faded { opacity: 0.15; }
+  #pic .dash { stroke-dasharray: 7 5; stroke-width: 2.4; }
+  #pic .hit { stroke: transparent; fill: none; pointer-events: stroke; cursor: pointer; }
+  #pic [data-cell], #pic [data-j] { cursor: pointer; }
+  #pic .halo { fill: none; stroke: var(--bg); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
+  #pic .greyfill { fill: var(--grey); stroke: none; }
+  #pic .hifill { fill: var(--hi); stroke: none; }
+  #pic .hiline { stroke: var(--hi); fill: none; stroke-width: 2.5; }
+  #pic .nopoint { pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="bar"><a class="home" href="index.html">seed</a><h1>the walker and the check</h1><div class="tabs"><button class="tab">the register</button><button class="tab">the lap</button><button class="tab">the boot</button><button class="tab">mend</button></div><span class="keys"></span></div>
+<main></main>
+<div id="test"></div>
+<script src="seed.js"></script>
+<script>
+'use strict';
+// ---- rules
+// every count stands on seed.js: the walker is SEED.walkerStep, the check SEED.checkFold, the order SEED.ORD (2 0 1)
+const { str, neg, ORD, walkerStep, checkFold } = SEED;
+const m3 = SEED.M;
+const LAPLEN = 728, HALF = 364;
+const SEEDW = [0, 0, 0, 0, 0, 1], HUMW = [0, 0, 0, 0, 0, 0];   // the seed: one window off the hum, the fall first
+const mod = (n, k) => ((n % k) + k) % k;
+const flipW = w => w.map(neg);
+
+// the lap: the windows from the seed, a step at a time, until the seed comes back
+const LAP = (() => {
+  const out = []; let w = SEEDW.slice();
+  do { out.push(w); w = walkerStep(w); } while (str(w) !== str(SEEDW) && out.length < 1000);
+  return out;
+})();
+const windowAt = n => LAP[mod(n, LAP.length)];
+// the register's chain: the oldest, then each tap takes its cell off the running value; the last value is the new trit
+const chain = w => w.reduce((run, v, k) => (run.push(k === 0 ? v : m3(run[k - 1] - v)), run), []);
+// the necklace: bead i is window i's first trit, so window n is beads n to n + 5 (round), and bead i + 364 is bead i flipped
+const BEADS = LAP.map(w => w[0]);
+
+// the table: 729 entries, each the new trit its window writes. on screen rows are the first three trits and columns the
+// last three, both read 2 0 1 (high first), so the hum sits in the middle and a window's flip is the half turn round it
+const pos3 = l => ORD.indexOf(l[0]) * 9 + ORD.indexOf(l[1]) * 3 + ORD.indexOf(l[2]);
+const at3 = p => [ORD[Math.floor(p / 9)], ORD[Math.floor(p / 3) % 3], ORD[p % 3]];
+const cellOf = w => pos3(w.slice(0, 3)) * 27 + pos3(w.slice(3, 6));
+const windowOfCell = c => [...at3(Math.floor(c / 27)), ...at3(c % 27)];
+const TABLE = [...Array(729)].map((_, c) => walkerStep(windowOfCell(c))[5]);
+const NEXT = [...Array(729)].map((_, c) => cellOf(walkerStep(windowOfCell(c))));
+const SEEDCELL = cellOf(SEEDW), HUMCELL = cellOf(HUMW);
+const LAPCELL = LAP.map(cellOf);                                // the cell the lap reads at each step
+const LAPOF = (() => { const a = Array(729).fill(-1); LAPCELL.forEach((c, n) => { a[c] = n; }); return a; })();   // -1: the hum
+
+// the boot. bad: null, or { cell, d }: that one entry moved d on (1 one on, 2 one back). the lap runs from the seed on the
+// table as it stands. wrong is the lap step whose entry it read wrong (the step lit), land the lap step it was thrown to
+// (-1 the hum); it ends home (in steps), in a loop that never reaches the seed, or on the hum, which holds it. then one
+// read from the hum must give 0
+const entryOf = (c, bad) => m3(TABLE[c] + (bad && bad.cell === c ? bad.d : 0));
+const succOf = (c, bad) => (bad && bad.cell === c ? cellOf([...windowOfCell(c).slice(1), entryOf(c, bad)]) : NEXT[c]);
+function bootRun(bad) {
+  const seen = Array(729).fill(-1), path = [SEEDCELL];
+  let c = SEEDCELL, wrong = -1, land = -1;
+  seen[c] = 0;
+  for (let s = 1; s <= 729; s++) {
+    const nx = succOf(c, bad);
+    if (bad && c === bad.cell && wrong < 0) { wrong = LAPOF[c]; land = LAPOF[nx]; }
+    c = nx;
+    if (c === SEEDCELL) return { end: 'home', steps: s, wrong, land, path };
+    if (c === HUMCELL) return { end: 'hum', steps: s, wrong, land, path };
+    if (seen[c] >= 0) return { end: 'loop', steps: s, loop: s - seen[c], wrong, land, path };
+    seen[c] = s; path.push(c);
+  }
+  return { end: 'lost', steps: 729, wrong, land, path };
+}
+const lapHolds = run => run.end === 'home' && run.steps === LAPLEN;
+const humRead = bad => entryOf(HUMCELL, bad);
+const catcherOf = bad => (!lapHolds(bootRun(bad)) ? 'lap' : humRead(bad) !== 0 ? 'read' : 'none');
+const BREAKS = 1458;                                            // 729 entries, each wrong two ways
+const breakOf = code => ({ cell: code >> 1, d: (code & 1) + 1 });
+const codeOf = bad => bad.cell * 2 + bad.d - 1;
+const CATCH = [];                                               // who catches each break, kept once asked
+const catchOf = code => CATCH[code] || (CATCH[code] = catcherOf(breakOf(code)));
+function tally(codes) { const t = { lap: 0, read: 0, none: 0 }; for (const k of codes) t[catchOf(k)]++; return t; }
+
+// the check: a word folded to six trits. one trit at place j moved d on moves the fold by the fold of the word that is d
+// at j and home elsewhere; over 364 trits those are 728 different nonzero sixes, so the difference names place and sign
+const WORDLEN = HALF, COLS = 26;
+const WORD = BEADS.slice(0, WORDLEN);                           // the fixed word: the lap's first half (the second is its flip)
+const TRUEFOLD = checkFold(WORD);
+const diff6 = (a, b) => a.map((v, k) => m3(v - b[k]));
+const wordWith = wr => WORD.map((v, j) => (wr && j === wr.j ? m3(v + wr.d) : v));
+const NAMED = new Map();
+for (let j = 0; j < WORDLEN; j++) for (const d of [1, 2]) {
+  const u = Array(WORDLEN).fill(0); u[j] = d; NAMED.set(str(checkFold(u)), { j, d });
+}
+const named = diff => NAMED.get(str(diff)) || null;            // null for 000000, and only for it
+const mendOf = (word, nm) => word.map((v, j) => (nm && j === nm.j ? m3(v - nm.d) : v));
+
+// the state, and the hash that holds it whole
+const TABS = ['register', 'lap', 'boot', 'mend'];
+const freshState = () => ({ tab: 0, n: 0, at: SEEDCELL, bad: null, tried: new Set(), pl: 0, wr: null });
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+const encTried = set => (set.size === BREAKS ? 'all' : [...set].sort((a, b) => a - b).map(k => B64[k >> 6] + B64[k & 63]).join(''));
+function decTried(s) {
+  if (s === 'all') return new Set([...Array(BREAKS).keys()]);
+  const out = new Set();
+  for (let i = 0; i + 1 < s.length; i += 2) {
+    const hi = B64.indexOf(s[i]), lo = B64.indexOf(s[i + 1]);
+    if (hi >= 0 && lo >= 0 && hi * 64 + lo < BREAKS) out.add(hi * 64 + lo);
+  }
+  return out;
+}
+const wcode = c => str(windowOfCell(c));
+const cellOfCode = s => (/^[012]{6}$/.test(s) ? cellOf(s.split('').map(Number)) : -1);
+function hashOf(st) {
+  const parts = [TABS[st.tab], 'n=' + st.n, 'at=' + wcode(st.at)];
+  if (st.bad) parts.push('bad=' + wcode(st.bad.cell) + '.' + st.bad.d);
+  if (st.tried.size) parts.push('tried=' + encTried(st.tried));
+  parts.push('pl=' + st.pl);
+  if (st.wr) parts.push('wr=' + st.wr.j + '.' + st.wr.d);
+  return '#' + parts.join('&');
+}
+function fromHash(h) {
+  const st = freshState(), parts = String(h || '').replace(/^#/, '').split('&');
+  if (TABS.includes(parts[0])) st.tab = TABS.indexOf(parts[0]);
+  for (const p of parts.slice(1)) {
+    const [k, v = ''] = p.split('=');
+    let m;
+    if (k === 'n' && /^-?\d{1,9}$/.test(v)) st.n = +v;
+    if (k === 'at' && cellOfCode(v) >= 0) st.at = cellOfCode(v);
+    if (k === 'bad' && (m = /^([012]{6})\.([12])$/.exec(v))) st.bad = { cell: cellOfCode(m[1]), d: +m[2] };
+    if (k === 'tried') st.tried = decTried(v);
+    if (k === 'pl' && /^\d{1,3}$/.test(v) && +v < WORDLEN) st.pl = +v;
+    if (k === 'wr' && (m = /^(\d{1,3})\.([12])$/.exec(v)) && +m[1] < WORDLEN) st.wr = { j: +m[1], d: +m[2] };
+  }
+  return st;
+}
+// ---- the page
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, at, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in at) e.setAttribute(k, typeof at[k] === 'number' ? +at[k].toFixed(1) : at[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const txt = (parent, x, y, s, at = {}) => { const e = el('text', Object.assign({ x, y }, at), parent); e.textContent = s; return e; };
+const pt = (x, y) => x.toFixed(1) + ',' + y.toFixed(1);
+const polar = (cx, cy, r, a) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+const fmt = k => String(k).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+const VW = 1360, VH = 720;
+const NOTES = [
+  'next = the oldest less each of the others',
+  '728 windows a lap; 364 on, each its own flip',
+  'the lap home in 728, then one read from the hum',
+  'the difference names the place and the sign',
+];
+const KEYS = [
+  'space step · ← → · r run · [ ] · end',
+  '← → step · r run · f flip · click · [ ] · end',
+  'arrows · x break · a all · click · [ ] · end',
+  'arrows · x wrong · m mend · click · [ ] · end',
+];
+let ST = fromHash(location.hash), RUN = null, SAVE = null;
+
+// ---- drawing helpers
+// a trit in its cell: the cell tinted by the digit, the point at its height (2 top, 0 middle, 1 bottom)
+function trit(g, x, y, w, h, v, at = {}, r = 0) {
+  const c = el('g', at, g);
+  el('rect', { x, y, width: w, height: h, rx: Math.min(6, w / 6), class: 'd' + v }, c);
+  if (h >= 60) for (let s = 1; s < 3; s++) el('line', { x1: x + 4, x2: x + w - 4, y1: y + h * s / 3, y2: y + h * s / 3, class: 'guide' }, c);
+  const cy = y + h * (ORD.indexOf(v) + 0.5) / 3, rr = r || Math.max(2, Math.min(w * 0.3, h * 0.12));
+  el('circle', { cx: x + w / 2, cy, r: rr, class: 'p' + v }, c);
+  if (rr >= 12) txt(c, x + w / 2, cy + 1, String(v), { class: 'dig', 'font-size': Math.round(rr * 1.15) });
+  return c;
+}
+function head(g, x, y, a, cls, size = 11) {
+  const b = t => pt(x + size * Math.cos(a + Math.PI + t), y + size * Math.sin(a + Math.PI + t));
+  return el('polygon', { points: `${pt(x, y)} ${b(-0.42)} ${b(0.42)}`, class: cls + ' nopoint' }, g);
+}
+const angOf = i => -Math.PI / 2 + 2 * Math.PI * i / LAPLEN;
+const trackR = (o, v) => o.R + o.tr * (1 - ORD.indexOf(v));   // 2 outside, 0 on the ring, 1 inside
+function sector(o, r1, r2, i1, i2) {
+  const a1 = angOf(i1), a2 = angOf(i2), p = (r, a) => pt(...polar(o.cx, o.cy, r, a));
+  return `M${p(r2, a1)} A${r2},${r2} 0 0 1 ${p(r2, a2)} L${p(r1, a2)} A${r1},${r1} 0 0 0 ${p(r1, a1)} Z`;
+}
+// the 728 beads round a ring, each a short bar on its track; a wide clear line under each takes the click
+function beadsRing(g, o, valOf, clsOf = () => '') {
+  for (let i = 0; i < LAPLEN; i++) {
+    const v = valOf(i), a = angOf(i), r = trackR(o, v), b = el('g', { 'data-bead': i, 'data-v': v, class: clsOf(i) }, g);
+    const [h1x, h1y] = polar(o.cx, o.cy, o.R - o.tr - o.bl - 6, a), [h2x, h2y] = polar(o.cx, o.cy, o.R + o.tr + o.bl + 6, a);
+    el('line', { x1: h1x, y1: h1y, x2: h2x, y2: h2y, class: 'hit', 'stroke-width': o.hit }, b);
+    const [x1, y1] = polar(o.cx, o.cy, r - o.bl, a), [x2, y2] = polar(o.cx, o.cy, r + o.bl, a);
+    el('line', { x1, y1, x2, y2, class: 'bead nopoint p' + v }, b);
+  }
+}
+// a small triangle outside a ring at bead i, pointing in
+function pointer(g, o, i, out, cls, at = {}) {
+  const a = angOf(i), ux = Math.cos(a), uy = Math.sin(a);
+  const [tx, ty] = polar(o.cx, o.cy, o.R + o.tr + o.bl + out, a), bx = tx + ux * 12, by = ty + uy * 12;
+  el('polygon', Object.assign({ points: `${pt(tx, ty)} ${pt(bx - uy * 5.5, by + ux * 5.5)} ${pt(bx + uy * 5.5, by - ux * 5.5)}`, class: cls + ' nopoint' }, at), g);
+  return [bx, by];
+}
+function seedMark(g, o, i) {
+  const [bx, by] = pointer(g, o, i, 9, 'greyfill', { 'data-seed': 1 });
+  txt(g, bx + 12, by + 4, 'seed', { class: 'tiny' });
+}
+// the hum in the middle of a ring: its point the digit its entry gives; a loop back to itself while it holds
+function humMark(g, x, y, v, caught) {
+  const m = el('g', { 'data-hum': v }, g);
+  el('circle', { cx: x, cy: y, r: 9, class: 'p' + v }, m);
+  if (caught) el('circle', { cx: x, cy: y, r: 16, class: 'cur' }, m);
+  else {
+    const r = 19, a1 = -Math.PI * 0.36, a2 = Math.PI * 1.36, [x1, y1] = polar(x, y, r, a1), [x2, y2] = polar(x, y, r, a2);
+    el('path', { d: `M${pt(x1, y1)} A${r},${r} 0 1 1 ${pt(x2, y2)}`, class: 'thin' }, m);
+    head(m, x2, y2, a2 + Math.PI / 2, 'greyfill', 8);
+  }
+  txt(m, x, y + 42, '000000', { class: 'tiny', 'text-anchor': 'middle' });
+}
+
+// ---- a: the register
+const RG = { x0: 212, pitch: 122, cw: 106, ch: 171 };
+function circuit(svg, y0, w, who, name) {
+  const g = el('g', { 'data-circuit': who }, svg);
+  const { x0, pitch, cw, ch } = RG, cy = y0 + 34, by = cy + ch + 58, run = chain(w), nw = run[5];
+  const nx = x0 + 6 * pitch + 30, ncx = nx + cw / 2;
+  txt(g, 16, cy + ch / 2 + 5, name, { class: 'lab' });
+  // the shift: every cell one to the left, the oldest out at the left, the new trit in at the right
+  el('line', { x1: ncx, y1: cy - 14, x2: x0 - 40, y2: cy - 14, class: 'thin' }, g);
+  head(g, x0 - 46, cy - 14, Math.PI, 'greyfill', 9);
+  txt(g, x0 - 54, cy - 9, 'out', { class: 'tiny', 'text-anchor': 'end' });
+  txt(g, ncx, cy - 22, 'new', { class: 'tiny', 'text-anchor': 'middle' });
+  for (let i = 0; i < 6; i++) {
+    const x = x0 + i * pitch, mx = x + cw / 2;
+    trit(g, x, cy, cw, ch, w[i], { 'data-reg': i, 'data-v': w[i] });
+    el('line', { x1: mx, y1: cy + ch, x2: mx, y2: by - 19, class: 'wire p' + w[i] }, g);                       // the tap
+    if (i < 5) el('line', { x1: mx + 19, y1: by, x2: mx + pitch - 19, y2: by, class: 'wire p' + run[i] }, g);  // the running value
+    el('circle', { cx: mx, cy: by, r: 19, class: 'node d' + run[i], 'data-node': i, 'data-v': run[i] }, g);
+    txt(g, mx, by + 1, i === 0 ? '+' : '−', { class: 'sign' });
+  }
+  txt(g, x0 + cw / 2, by + 44, 'oldest', { class: 'tiny', 'text-anchor': 'middle' });
+  const lx = x0 + 5 * pitch + cw / 2;
+  el('polyline', { points: `${pt(lx + 19, by)} ${pt(ncx, by)} ${pt(ncx, cy + ch + 12)}`, class: 'wire p' + nw }, g);
+  head(g, ncx, cy + ch + 3, -Math.PI / 2, 'p' + nw, 13);
+  el('rect', { x: nx - 6, y: cy - 6, width: cw + 12, height: ch + 12, rx: 9, class: 'frame' }, g);
+  trit(g, nx, cy, cw, ch, nw, { 'data-new': who, 'data-v': nw });
+  const kx = nx + cw + 64;
+  txt(g, kx, cy + 52, 'step', { class: 'lab' });
+  txt(g, kx, cy + 110, String(ST.n), { class: 'num', 'data-count': who });
+  if (who === 'walker' && ST.n !== 0 && mod(ST.n, LAPLEN) === 0) txt(g, kx, cy + 144, 'home', { class: 'lab', 'data-home': 1 });
+  if (who === 'hum') txt(g, kx, cy + 144, 'holds', { class: 'lab' });
+}
+function drawRegister(svg) {
+  circuit(svg, 10, windowAt(ST.n), 'walker', 'from 000001');
+  circuit(svg, 376, HUMW, 'hum', 'the hum');
+}
+
+// ---- b: the lap
+const RING = { cx: 380, cy: 370, R: 316, tr: 17, bl: 6, hit: 3.2 };
+function drawLap(svg) {
+  const o = RING, g = el('g', {}, svg), n = mod(ST.n, LAPLEN), f = mod(n + HALF, LAPLEN);
+  const [ax, ay] = polar(o.cx, o.cy, o.R - o.tr - 16, angOf(n + 2.5)), [fx, fy] = polar(o.cx, o.cy, o.R - o.tr - 16, angOf(f + 2.5));
+  el('line', { x1: ax, y1: ay, x2: fx, y2: fy, class: 'thin nopoint', 'stroke-opacity': 0.6 }, g);   // through the hum
+  beadsRing(g, o, i => BEADS[i]);
+  humMark(g, o.cx, o.cy, 0, false);
+  seedMark(g, o, 2.5);
+  const r1 = o.R - o.tr - o.bl - 5, r2 = o.R + o.tr + o.bl + 5;
+  el('path', { d: sector(o, r1, r2, n - 0.5, n + 5.5), class: 'cur', 'data-window': n }, g);
+  el('path', { d: sector(o, r1, r2, f - 0.5, f + 5.5), class: 'cur dash', 'data-flip': f }, g);
+  // right: the window and its flip, large; the flip reads as the window turned over
+  const px = 806, cw = 78, pitch = 88, ch = 200, wy = o.cy - 80 - ch, fy2 = o.cy + 80;
+  txt(g, px, wy - 22, 'window', { class: 'lab' });
+  txt(g, px + 96, wy - 16, String(ST.n), { class: 'mid', 'data-count': 'lap' });
+  const ws = el('g', { 'data-strip': 'window' }, g);
+  windowAt(n).forEach((v, k) => trit(ws, px + k * pitch, wy, cw, ch, v, { 'data-v': v }));
+  el('rect', { x: px - 7, y: wy - 7, width: 5 * pitch + cw + 14, height: ch + 14, rx: 9, class: 'cur' }, g);
+  txt(g, px, fy2 + ch + 40, 'its flip', { class: 'lab' });
+  txt(g, px + 96, fy2 + ch + 46, String(ST.n + HALF), { class: 'mid' });
+  const fs = el('g', { 'data-strip': 'flip' }, g);
+  windowAt(n + HALF).forEach((v, k) => trit(fs, px + k * pitch, fy2, cw, ch, v, { 'data-v': v }));
+  el('rect', { x: px - 7, y: fy2 - 7, width: 5 * pitch + cw + 14, height: ch + 14, rx: 9, class: 'cur dash' }, g);
+}
+
+// ---- c: the boot
+const GRID = { x: 44, y: 26, p: 25, s: 24 };
+const gpos = i => GRID.p * i + Math.floor(i / 3) * 2 + Math.floor(i / 9) * 3;
+const BOOTRING = { cx: 1066, cy: 280, R: 196, tr: 12, bl: 4, hit: 2.4 };
+function drawBoot(svg) {
+  const g = el('g', {}, svg), bad = ST.bad, run = bootRun(bad), read = humRead(bad);
+  for (let b = 0; b < 3; b++) {
+    const mid = gpos(b * 9 + 4) + GRID.s / 2;
+    txt(g, GRID.x + mid, GRID.y - 9, String(ORD[b]), { class: 'tiny', 'text-anchor': 'middle' });
+    txt(g, GRID.x - 10, GRID.y + mid + 4, String(ORD[b]), { class: 'tiny', 'text-anchor': 'end' });
+  }
+  for (let c = 0; c < 729; c++) {
+    const x = GRID.x + gpos(c % 27), y = GRID.y + gpos(Math.floor(c / 27)), v = entryOf(c, bad), isBad = !!bad && bad.cell === c;
+    el('rect', { x, y, width: GRID.s, height: GRID.s, rx: 2, class: 'd' + v, 'data-cell': c, 'data-w': wcode(c), 'data-v': v }, g);
+    el('circle', { cx: x + GRID.s / 2, cy: y + GRID.s * (ORD.indexOf(v) + 0.5) / 3, r: 3.2, class: 'nopoint p' + v }, g);
+    if (isBad) el('rect', { x: x + 3, y: y + 3, width: GRID.s - 6, height: GRID.s - 6, rx: 2, class: 'hiline nopoint', 'stroke-width': 2, 'data-broken': c }, g);
+  }
+  const ax = GRID.x + gpos(ST.at % 27), ay = GRID.y + gpos(Math.floor(ST.at / 27));
+  el('rect', { x: ax - 2.5, y: ay - 2.5, width: GRID.s + 5, height: GRID.s + 5, rx: 3, class: 'cur', 'data-cursor': ST.at }, g);
+  // the lap run again from the seed: a bead the entry read at that step; the beads it never reaches faded
+  const o = BOOTRING, reached = new Set(run.path.map(c => LAPOF[c]));
+  beadsRing(g, o, j => entryOf(LAPCELL[j], bad), j => (reached.has(j) ? '' : 'faded'));
+  seedMark(g, o, 0);
+  humMark(g, o.cx, o.cy, read, read !== 0);
+  if (ST.at === HUMCELL) el('rect', { x: o.cx - 25, y: o.cy - 25, width: 50, height: 50, rx: 4, class: 'cur', 'data-ringcur': 'hum' }, g);
+  else pointer(g, o, LAPOF[ST.at], 27, 'hifill', { 'data-ringcur': LAPOF[ST.at] });
+  if (run.wrong >= 0) {
+    const j = run.wrong, [x1, y1] = polar(o.cx, o.cy, trackR(o, entryOf(LAPCELL[j], bad)), angOf(j));
+    el('circle', { cx: x1, cy: y1, r: 7, class: 'cur', 'data-wrong': j }, g);
+    const [x2, y2] = run.land >= 0 ? polar(o.cx, o.cy, trackR(o, entryOf(LAPCELL[run.land], bad)), angOf(run.land)) : [o.cx, o.cy];
+    const d = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / d, uy = (y2 - y1) / d, stop = run.land >= 0 ? 5 : 13;
+    el('line', { x1: x1 + ux * 8, y1: y1 + uy * 8, x2: x2 - ux * (stop + 4), y2: y2 - uy * (stop + 4), class: 'hiline nopoint' }, g);
+    head(g, x2 - ux * stop, y2 - uy * stop, Math.atan2(uy, ux), 'hifill', 11);
+  }
+  // what the boot says, and the breaks caught so far
+  const tx = 838, vx = 902, ty = 572, at = run.wrong >= 0 ? `wrong at step ${run.wrong + 1}, ` : '';
+  const lapSay = run.end === 'home' ? (run.steps === LAPLEN ? 'home in 728' : `${at}home in ${run.steps}, not 728`)
+    : run.end === 'loop' ? `${at}a loop of ${run.loop}: never home` : `${at}then the hum: never home`;
+  const lapKey = run.end === 'home' ? 'home ' + run.steps : run.end === 'loop' ? 'loop ' + run.loop : run.end;
+  txt(g, tx, ty, 'lap', { class: 'lab' });
+  txt(g, vx, ty, lapSay, { class: 'say', 'data-lap': lapKey });
+  txt(g, tx, ty + 30, 'read', { class: 'lab' });
+  txt(g, vx, ty + 30, read === 0 ? 'the hum gives 0: holds' : `the hum gives ${read}: caught`, { class: 'say', 'data-read': read });
+  const t = tally(ST.tried), caught = t.lap + t.read;
+  txt(g, tx, ty + 78, 'caught', { class: 'lab' });
+  txt(g, vx, ty + 78, `${fmt(caught)} of ${fmt(ST.tried.size)} breaks tried`, { class: 'say', 'data-caught': `${caught} ${ST.tried.size} ${t.lap} ${t.read}` });
+  txt(g, vx, ty + 104, `by the lap ${fmt(t.lap)} of 1,456 · by the read ${fmt(t.read)} of 2`, { class: 'lab' });
+}
+
+// ---- d: mend
+const WG = { x: 30, y: 28, s: 32, px: 34, py: 46 };
+const FOLDX = 990, FOLDY = [64, 234, 404];
+function strip(g, y, trits, name, label) {
+  const s = el('g', { 'data-strip': name }, g);
+  txt(s, FOLDX, y - 12, label, { class: 'lab' });
+  trits.forEach((v, k) => trit(s, FOLDX + k * 58, y, 50, 96, v, { 'data-v': v }, 13));
+}
+function drawMend(svg) {
+  const g = el('g', {}, svg), word = wordWith(ST.wr), now = checkFold(word), diff = diff6(now, TRUEFOLD), nm = named(diff);
+  for (let j = 0; j < WORDLEN; j++) {
+    const x = WG.x + (j % COLS) * WG.px, y = WG.y + Math.floor(j / COLS) * WG.py, v = word[j];
+    const c = el('g', { 'data-j': j, 'data-v': v }, g);
+    el('rect', { x, y, width: WG.s, height: WG.s, rx: 3, class: 'd' + v }, c);
+    el('circle', { cx: x + WG.s / 2, cy: y + WG.s * (ORD.indexOf(v) + 0.5) / 3, r: 4.5, class: 'p' + v }, c);
+  }
+  const cx = WG.x + (ST.pl % COLS) * WG.px, cy = WG.y + Math.floor(ST.pl / COLS) * WG.py;
+  el('rect', { x: cx - 3, y: cy - 3, width: WG.s + 6, height: WG.s + 6, rx: 4, class: 'cur', 'data-cursor': ST.pl }, g);
+  strip(g, FOLDY[0], TRUEFOLD, 'true', 'true fold');
+  strip(g, FOLDY[1], now, 'now', 'fold now');
+  strip(g, FOLDY[2], diff, 'diff', 'now − true');
+  if (nm) {
+    // from the difference, down the gutter right of the word, along the gutter under the named row, up into the trit
+    const col = nm.j % COLS, row = Math.floor(nm.j / COLS), tx = WG.x + col * WG.px + WG.s / 2;
+    const bottom = WG.y + row * WG.py + WG.s, gy = bottom + (WG.py - WG.s) / 2, vx = WG.x + (COLS - 1) * WG.px + WG.s + 38;
+    const sy = FOLDY[2] + 48, pts = `${pt(FOLDX - 8, sy)} ${pt(vx, sy)} ${pt(vx, gy)} ${pt(tx, gy)} ${pt(tx, bottom + 12)}`;
+    el('polyline', { points: pts, class: 'halo nopoint' }, g);
+    el('polyline', { points: pts, class: 'wire nopoint p' + nm.d, 'stroke-width': 3.5, 'data-arrow': 1, 'data-to': nm.j, 'data-d': nm.d }, g);
+    head(g, tx, bottom + 2, -Math.PI / 2, 'p' + nm.d, 13);
+    txt(g, FOLDX, FOLDY[2] + 140, `place ${nm.j}, ${nm.d === 1 ? 'one on' : 'one back'}`, { class: 'say', 'data-named': nm.j + '.' + nm.d });
+  }
+}
+
+// ---- state changes
+function stopRun() { if (RUN) { clearInterval(RUN); RUN = null; } }
+function toggleRun() { if (RUN) stopRun(); else RUN = setInterval(() => { ST.n++; draw(); }, 50); }
+function setTab(i) { ST.tab = mod(i, TABS.length); if (ST.tab > 1) stopRun(); }
+function resetTab() {
+  const f = freshState();
+  if (ST.tab <= 1) { stopRun(); ST.n = f.n; }
+  if (ST.tab === 2) { ST.at = f.at; ST.bad = null; ST.tried = new Set(); }
+  if (ST.tab === 3) { ST.pl = f.pl; ST.wr = null; }
+}
+function breakHere() {
+  const c = ST.at;
+  ST.bad = ST.bad && ST.bad.cell === c ? (ST.bad.d === 1 ? { cell: c, d: 2 } : null) : { cell: c, d: 1 };
+  if (ST.bad) ST.tried.add(codeOf(ST.bad));
+}
+function wrongAt(j) {
+  ST.pl = j;
+  ST.wr = ST.wr && ST.wr.j === j ? (ST.wr.d === 1 ? { j, d: 2 } : null) : { j, d: 1 };
+}
+function mendNow() {
+  const word = wordWith(ST.wr), nm = named(diff6(checkFold(word), TRUEFOLD));
+  if (nm && str(mendOf(word, nm)) === str(WORD)) ST.wr = null;
+}
+const ACT = [
+  k => {
+    if (k === ' ' || k === 'ArrowRight') ST.n++;
+    else if (k === 'ArrowLeft') ST.n--;
+    else if (k === 'r') toggleRun();
+    else return false;
+    return true;
+  },
+  k => {
+    if (k === ' ' || k === 'ArrowRight') ST.n++;
+    else if (k === 'ArrowLeft') ST.n--;
+    else if (k === 'r') toggleRun();
+    else if (k === 'f') ST.n += HALF;
+    else return false;
+    return true;
+  },
+  k => {
+    const mv = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[k];
+    if (mv) ST.at = mod(Math.floor(ST.at / 27) + mv[0], 27) * 27 + mod(ST.at % 27 + mv[1], 27);
+    else if (k === 'x') breakHere();
+    else if (k === 'a') ST.tried = new Set([...Array(BREAKS).keys()]);
+    else return false;
+    return true;
+  },
+  k => {
+    const mv = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -COLS, ArrowDown: COLS }[k];
+    if (mv) ST.pl = mod(ST.pl + mv, WORDLEN);
+    else if (k === 'x' || k === ' ') wrongAt(ST.pl);
+    else if (k === 'm') mendNow();
+    else return false;
+    return true;
+  },
+];
+
+function draw() {
+  document.querySelectorAll('#bar .tab').forEach((b, i) => b.classList.toggle('on', i === ST.tab));
+  document.querySelector('#bar .keys').textContent = KEYS[ST.tab];
+  const main = document.querySelector('main'), panel = document.createElement('div'), note = document.createElement('div');
+  main.textContent = '';
+  panel.className = 'panel'; note.className = 'note'; note.textContent = NOTES[ST.tab];
+  const svg = el('svg', { id: 'pic', viewBox: `0 0 ${VW} ${VH}`, width: VW, height: VH });
+  panel.append(note, svg); main.appendChild(panel);
+  [drawRegister, drawLap, drawBoot, drawMend][ST.tab](svg);
+  if (!SAVE) SAVE = setTimeout(() => {   // the hash follows the state, written at most every 150 ms, so a run or a burst keeps it
+    SAVE = null;
+    try { history.replaceState(null, '', hashOf(ST)); } catch (e) { /* refused in a burst */ }
+  }, 150);
+}
+function restore(h) { stopRun(); ST = fromHash(h); draw(); }
+
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key;
+  if (k === '[' || k === ']') setTab(ST.tab + (k === ']' ? 1 : -1));
+  else if (k === 'End') resetTab();
+  else if (!ACT[ST.tab](k)) return;
+  e.preventDefault(); draw();
+});
+document.querySelectorAll('#bar .tab').forEach((b, i) => b.addEventListener('click', () => { setTab(i); draw(); b.blur(); }));
+document.querySelector('main').addEventListener('click', e => {
+  const t = e.target.closest('[data-bead],[data-cell],[data-j]');
+  if (!t) return;
+  if (ST.tab === 1 && t.dataset.bead !== undefined) ST.n = +t.dataset.bead;
+  else if (ST.tab === 2 && t.dataset.cell !== undefined) ST.at = +t.dataset.cell;
+  else if (ST.tab === 2 && t.dataset.bead !== undefined) ST.at = LAPCELL[+t.dataset.bead];
+  else if (ST.tab === 3 && t.dataset.j !== undefined) wrongAt(+t.dataset.j);
+  else return;
+  draw();
+});
+window.addEventListener('hashchange', () => restore(location.hash));
+restore(location.hash);
+
+// ---- the selftest: real key and click events through the listeners above, then a look at what was drawn
+if (/selftest/.test(location.search)) {
+  const start = location.hash, out = [];
+  let nok = 0, nbad = 0;
+  const see = (name, v) => { out.push((v ? 'ok   ' : 'FAIL ') + name); if (v) nok++; else nbad++; };
+  const key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+  const click = node => { if (node) node.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); };
+  const q = s => document.querySelector(s), qa = s => [...document.querySelectorAll(s)];
+  const vals = s => qa(s).map(e => e.getAttribute('data-v')).join('');
+  const attr = (s, a) => { const e = q(s); return e ? e.getAttribute(a) : null; };
+  const goTab = t => { for (let i = 0; i < 4 && ST.tab !== t; i++) key(']'); };
+  try {
+    goTab(0);
+    key(']'); const t1 = ST.tab; key('['); const t0 = ST.tab; key('['); const t3 = ST.tab; key(']');
+    see('] and [ step the tabs, round', t1 === 1 && t0 === 0 && t3 === 3 && ST.tab === 0 && q('#bar .tab.on') === qa('#bar .tab')[0]);
+    click(qa('#bar .tab')[2]);
+    see('a tab button opens its tab', ST.tab === 2 && q('#bar .tab.on') === qa('#bar .tab')[2]);
+    goTab(0);
+
+    // a: the register
+    const reg = who => vals(`[data-circuit=${who}] [data-reg]`), nodes = who => vals(`[data-circuit=${who}] [data-node]`);
+    const nw = who => attr(`[data-new=${who}]`, 'data-v'), count = who => (q(`[data-count=${who}]`) || {}).textContent;
+    key('End');
+    see('register: end stands on the seed 000001 at step 0', reg('walker') === '000001' && count('walker') === '0');
+    see('register: the chain runs 0 0 0 0 0 2 and writes 2', nodes('walker') === '000002' && nw('walker') === '2');
+    key(' ');
+    see('register: space steps: 000012 at step 1', reg('walker') === '000012' && count('walker') === '1');
+    key('ArrowRight');
+    see('register: right steps on: 000120', reg('walker') === '000120' && count('walker') === '2');
+    key('ArrowLeft');
+    see('register: left steps back: 000012', reg('walker') === '000012' && count('walker') === '1');
+    let chainOk = true;
+    for (let i = 0; i < 40; i++) {
+      const c = reg('walker').split('').map(Number), r = nodes('walker').split('').map(Number);
+      if (!(r[0] === c[0] && r.every((v, k) => k === 0 || v === m3(r[k - 1] - c[k])) && +nw('walker') === r[5])) chainOk = false;
+      key(' ');
+    }
+    see('register: each subtractor takes its cell off the running value, the last writes the new trit (40 steps)', chainOk);
+    key('r'); const ran = RUN !== null; key('r');
+    see('register: r runs and r again pauses', ran && RUN === null);
+    for (let i = 0; i < LAPLEN && ST.n < HALF; i++) key(' ');
+    see('register: 364 steps on, the seed flipped: 000002', reg('walker') === '000002' && count('walker') === '364');
+    let shifted = true, prev = reg('walker');
+    for (let i = 0; i < LAPLEN && ST.n < LAPLEN; i++) {
+      const writes = nw('walker'); key(' ');
+      if (reg('walker') !== prev.slice(1) + writes) shifted = false;
+      prev = reg('walker');
+    }
+    see('register: every step the oldest falls out and the new trit comes in at the right', shifted);
+    see('register: 728 steps: home at the seed, the count 728', reg('walker') === '000001' && count('walker') === '728' && !!q('[data-home]'));
+    see('register: the hum held all the way: 000000 writes 0', reg('hum') === '000000' && nodes('hum') === '000000' && nw('hum') === '0' && count('hum') === '728');
+    key('End');
+    see('register: end, step 0', ST.n === 0 && count('walker') === '0');
+
+    // b: the lap
+    key(']');
+    const beads = qa('[data-bead]'), bv = beads.map(b => +b.getAttribute('data-v'));
+    see('lap: 728 beads', beads.length === LAPLEN);
+    see('lap: 242 home, 243 low, 243 high', [0, 1, 2].map(d => bv.filter(v => v === d).length).join() === '242,243,243');
+    see('lap: every bead faces its flip, 364 on', bv.every((v, i) => bv[(i + HALF) % LAPLEN] === neg(v)));
+    see('lap: every six beads round are a different window, never the hum', (() => {
+      const s = new Set(); for (let i = 0; i < LAPLEN; i++) s.add([0, 1, 2, 3, 4, 5].map(k => bv[(i + k) % LAPLEN]).join(''));
+      return s.size === LAPLEN && !s.has('000000');
+    })());
+    see('lap: at the start the window ringed at 0, its flip dashed at 364, the seed marked',
+      attr('[data-window]', 'data-window') === '0' && attr('[data-flip]', 'data-flip') === '364' && !!q('[data-seed]'));
+    see('lap: the window reads 000001, its flip 000002', vals('[data-strip=window] [data-v]') === '000001' && vals('[data-strip=flip] [data-v]') === '000002');
+    click(q('[data-bead="100"] .hit'));
+    see('lap: a click on bead 100 stands there, its flip at 464',
+      ST.n === 100 && attr('[data-window]', 'data-window') === '100' && attr('[data-flip]', 'data-flip') === '464' &&
+      vals('[data-strip=window] [data-v]') === str(LAP[100]) && vals('[data-strip=flip] [data-v]') === str(flipW(LAP[100])));
+    see('lap: the window ringed is the six beads from it', qa('[data-bead]').slice(100, 106).map(b => b.getAttribute('data-v')).join('') === str(LAP[100]));
+    key('f');
+    see('lap: f goes 364 on, to the flip', mod(ST.n, LAPLEN) === 464 && vals('[data-strip=window] [data-v]') === str(flipW(LAP[100])));
+    key('ArrowLeft');
+    see('lap: left steps back', mod(ST.n, LAPLEN) === 463 && attr('[data-window]', 'data-window') === '463');
+    key('End');
+    see('lap: end, the seed', ST.n === 0 && attr('[data-window]', 'data-window') === '0');
+
+    // c: the boot
+    key(']');
+    const cells = qa('[data-cell]'), cw = c => c.getAttribute('data-w');
+    see('boot: 729 entries, 243 of each digit', cells.length === 729 &&
+      [0, 1, 2].map(d => cells.filter(c => c.getAttribute('data-v') === String(d)).length).join() === '243,243,243');
+    see('boot: each entry is the new trit its window writes', cells.every(c => +c.getAttribute('data-v') === walkerStep(cw(c).split('').map(Number))[5]));
+    see('boot: rows and columns 2 0 1, the hum in the middle', cw(cells[0]) === '222222' && cw(cells[364]) === '000000' && cw(cells[728]) === '111111');
+    see('boot: a window\'s flip is the half turn round the hum', cells.every((c, i) => cw(cells[728 - i]) === str(flipW(cw(c).split('').map(Number)))));
+    key('End');
+    see('boot: end, the cursor on the seed\'s entry; the lap home in 728, the read 0',
+      ST.at === SEEDCELL && attr('[data-cursor]', 'data-cursor') === String(SEEDCELL) && attr('[data-lap]', 'data-lap') === 'home 728' && attr('[data-read]', 'data-read') === '0');
+    see('boot: unbroken, every bead reached and none lit', qa('[data-bead].faded').length === 0 && !q('[data-wrong]'));
+    key('x');
+    see('boot: x breaks the seed\'s entry one on: wrong at the first step, home in 358',
+      attr('[data-wrong]', 'data-wrong') === '0' && attr('[data-lap]', 'data-lap') === 'home 358' && attr('[data-broken]', 'data-broken') === String(SEEDCELL));
+    see('boot: the 370 beads the short lap skips are faded', qa('[data-bead].faded').length === 370);
+    key('x');
+    see('boot: x again, one back: home in 194', attr('[data-lap]', 'data-lap') === 'home 194');
+    key('x');
+    see('boot: x a third time mends it: home in 728', attr('[data-lap]', 'data-lap') === 'home 728' && !q('[data-wrong]') && !q('[data-broken]'));
+    key('ArrowLeft');
+    see('boot: left moves the cursor onto the hum', ST.at === HUMCELL && attr('[data-ringcur]', 'data-ringcur') === 'hum');
+    key('x');
+    see('boot: the hum\'s entry one on: the lap never reads it, home in 728; the read gives 1, caught',
+      attr('[data-lap]', 'data-lap') === 'home 728' && !q('[data-wrong]') && attr('[data-read]', 'data-read') === '1');
+    key('x');
+    see('boot: one back: the read gives 2', attr('[data-read]', 'data-read') === '2');
+    key('x');
+    click(q('[data-w="100000"]'));
+    see('boot: a click moves the cursor', wcode(ST.at) === '100000' && attr('[data-ringcur]', 'data-ringcur') === '727');
+    key('x');
+    see('boot: 100000 one on: wrong at step 728, thrown back into a loop of 364, never home',
+      attr('[data-wrong]', 'data-wrong') === '727' && attr('[data-lap]', 'data-lap') === 'loop 364' && qa('[data-bead].faded').length === 0);
+    key('x');
+    see('boot: 100000 one back: the lap falls to the hum and stays', attr('[data-lap]', 'data-lap') === 'hum');
+    see('boot: caught 6 of 6 breaks, 4 by the lap, 2 by the read', attr('[data-caught]', 'data-caught') === '6 6 4 2');
+    click(q('[data-bead="5"] .hit'));
+    see('boot: a click on a bead moves the cursor to the entry read there', ST.at === LAPCELL[5] && attr('[data-ringcur]', 'data-ringcur') === '5');
+    key('ArrowUp'); key('ArrowDown'); key('ArrowRight'); key('ArrowLeft');
+    see('boot: the arrows come back where they began', ST.at === LAPCELL[5]);
+    key('a');
+    see('boot: a tries all 1,458 breaks: every one caught, 1,456 by the lap, 2 by the read', attr('[data-caught]', 'data-caught') === '1458 1458 1456 2');
+    key('End');
+    see('boot: end mends and clears the count', !ST.bad && ST.tried.size === 0 && attr('[data-caught]', 'data-caught') === '0 0 0 0');
+
+    // d: mend
+    key(']');
+    see('mend: 364 trits, the word as fixed', qa('[data-j]').length === WORDLEN && vals('[data-j]') === str(WORD));
+    see('mend: the word stands: the true fold, the fold now alike, the difference 000000, no arrow',
+      vals('[data-strip=true] [data-v]') === str(TRUEFOLD) && vals('[data-strip=now] [data-v]') === str(TRUEFOLD) &&
+      vals('[data-strip=diff] [data-v]') === '000000' && !q('[data-arrow]'));
+    let every = true; const diffs = new Set();
+    for (let j = 0; j < WORDLEN && every; j++) {
+      for (const d of [1, 2]) {
+        click(q(`[data-j="${j}"]`));
+        const a = q('[data-arrow]');
+        if (!(a && a.getAttribute('data-to') === String(j) && a.getAttribute('data-d') === String(d) && ST.pl === j)) every = false;
+        if (q(`[data-j="${j}"]`).getAttribute('data-v') !== String(m3(WORD[j] + d))) every = false;
+        diffs.add(vals('[data-strip=diff] [data-v]'));
+      }
+      key('m');
+      if (q('[data-arrow]') || vals('[data-strip=diff] [data-v]') !== '000000' || vals('[data-j]') !== str(WORD)) every = false;
+    }
+    see('mend: each of the 728 single wrong trits, clicked, draws its arrow to itself with its sign; m mends', every);
+    see('mend: the 728 differences drawn are distinct and none is 000000', diffs.size === 2 * WORDLEN && !diffs.has('000000'));
+    key('End'); key('ArrowRight'); key('ArrowRight'); key('ArrowDown'); key('x');
+    see('mend: arrows move the cursor, x makes its trit wrong: the arrow names place 28, one on',
+      ST.pl === 28 && attr('[data-arrow]', 'data-to') === '28' && attr('[data-arrow]', 'data-d') === '1' && attr('[data-named]', 'data-named') === '28.1');
+    key('x');
+    see('mend: x again, one back', attr('[data-arrow]', 'data-d') === '2');
+    key('x');
+    see('mend: x a third time puts it right', !q('[data-arrow]'));
+    key('ArrowUp'); key('ArrowUp');
+    see('mend: up from the top row comes round from the bottom', ST.pl === 28 - 2 * COLS + WORDLEN);
+    key('End');
+    see('mend: end, the cursor at place 0', ST.pl === 0 && !ST.wr);
+
+    // the hash: every tab drawn from a full state, the hash taken, the state reset, the hash read back the way a load reads it
+    let round = true;
+    for (let t = 0; t < 4; t++) {
+      ST = { tab: t, n: 1000 + t, at: cellOf([2, 1, 0, 1, 0, 2]), bad: { cell: cellOf([2, 1, 0, 1, 0, 2]), d: 2 },
+        tried: new Set([0, 5, 77, 728, 1457]), pl: 200, wr: { j: 200, d: 2 } };
+      draw();
+      const h = hashOf(ST), pic = q('#pic').outerHTML;
+      key('End');
+      restore(h);
+      if (hashOf(ST) !== h || q('#pic').outerHTML !== pic) round = false;
+    }
+    see('hash: each tab\'s whole state round trips, and the picture comes back the same', round);
+    restore('#boot&n=5&tried=all');
+    see('hash: all 1,458 breaks tried write as one word', hashOf(ST).includes('tried=all') && ST.tried.size === BREAKS);
+    restore('#nonsense&n=x&at=9');
+    see('hash: a hash it cannot read is the start', hashOf(ST) === hashOf(freshState()));
+  } catch (err) {
+    see('the selftest ran to its end (' + err.message + ')', false);
+  }
+  stopRun();
+  restore(start);
+  document.getElementById('test').textContent = out.join('\n') + `\n${nok} ok, ${nbad} FAIL`;
+}
+</script>
+</body>
+</html>

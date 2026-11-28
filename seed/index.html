@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>seed</title>
+<!-- index.html: the front door of the seed set. every idea of the work once, a page each, in the order they
+     stand on each other, after the synthesis (together: connections): the trit, the six, the letter, the
+     string, the view; then the board (roads, tellings,
+     the ring, their 87); then the hand (two shifts, the cross); then programs (clocks, the factory, the walker,
+     growth); then the machine (kwel). above the cards, the thread: the question and the answer so far. each entry
+     a small glyph and one line. keys: arrows move, enter opens, end back to the first. -->
+<link rel="stylesheet" href="seed.css">
+<style>
+  #pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; padding: 18px; }
+  .card { display: flex; gap: 14px; align-items: center; padding: 12px; border: 1px solid var(--faint); border-radius: 8px;
+          text-decoration: none; color: var(--ink); background: var(--off); }
+  .card.on { outline: 2px solid var(--hi); outline-offset: 1px; }
+  .card svg { flex: none; width: 72px; height: 72px; }
+  .card .name { font: 600 15px var(--sans); }
+  .card .line { font: 12px var(--mono); color: var(--grey); margin-top: 4px; line-height: 1.4; }
+  .group { grid-column: 1 / -1; font: 12px var(--mono); color: var(--grey); margin-top: 6px; }
+  #thread { font: 13px var(--mono); color: var(--grey); line-height: 1.7; padding: 16px 18px 0; max-width: 1000px; }
+  #thread b { color: var(--ink); font-weight: 600; }
+  #thread a { color: var(--ink); }
+</style>
+</head>
+<body>
+<div id="bar"><a class="home" href="index.html">seed</a><h1>every idea once</h1><span class="keys">arrows, enter, end</span></div>
+<div id="thread"><b>the question:</b> a format for strings of trits.
+<br><b>the answer so far:</b> a string says its shape first, and only then do its digits mean anything (11 is six
+things). the tape of steps is the one stored string; stands, lines and roads are readings of it, taken now. a
+letter's jet sorts the shapes: a noun is a where, a verb adds a going, a merge bends. reversing time keeps the
+where and the bend and turns the going round, for a letter and for a road alike.
+<br><a href="connections.html">what the pieces say together</a>: eleven links between the pages, each drawn live.</div>
+<div id="pages"></div>
+<div id="test"></div>
+<script src="seed.js"></script>
+<script>
+// ---- rules
+const PAGES = [
+  ['together', [
+    ['connections', 'what the pieces say together', 'eleven links the work never drew, each live: the jet, 11, corner-on, the tape, the kinds, time, never 15'],
+  ]],
+  ['the trit', [
+    ['trit', 'one trit', 'three values, the bits as its poles, one pair of bits read six ways'],
+    ['six', 'the six and the nine', 'x → a·x + b: six that undo, three that collapse, in every costume'],
+    ['letter', 'the letter', 'stands, table, jet: where, going, bend at the now; noun, verb, merge'],
+    ['strings', 'string shapes', 'one row read as stands, steps, bends; what moves under each change'],
+    ['corner', 'corner-on', 'the square seen down its diagonal forgets the level: the relative view'],
+  ]],
+  ['the board', [
+    ['roads', 'the 81 roads', 'one seat, four stands: star, fan, grid, bow tie; with the level 243'],
+    ['tellings', 'told by three', 'the 24, the 72, the board of fours 51 63 73 81, the set-card deck'],
+    ['ring', 'the ring of five', 'a road closed turns; two roads draw a star whose area says if order matters'],
+    ['semibase', 'their 87', 'their six-element tables cut by the walk, beside our 6 + 72 + 9: a pick, never a match'],
+  ]],
+  ['the hand', [
+    ['keys', 'two shifts', 'four press kinds 81, the roll 243, the tick 729; the tape'],
+    ['cross', 'the cross', 'the selector, its string and hexagon, kept as a tape of steps'],
+  ]],
+  ['programs', [
+    ['clocks', 'programs as clocks', 'a word of moves compiles to one map; periods, never 15; gears lock or jam'],
+    ['factory', 'the map is code', 'trits ride a floor of tiles a cell a tick; seven machines; a line of steps folds to one'],
+    ['check', 'the walker and the check', 'the one live rule, its lap of 728, the boot, a wrong trit named'],
+    ['growth', 'growing out', 'points trits, lines bits; 3^n of 4^n; hexagons folded ring by ring'],
+  ]],
+  ['the machine', [
+    ['machine', 'kwel', 'keyboard, walker, walks, display: a ring of eight at every seat; own clocks or one lap'],
+  ]],
+];
+// ---- the page
+const NS = 'http://www.w3.org/2000/svg';
+const mk = (tag, at) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); return e; };
+const dig = d => 'p' + d;
+function glyph(name) {
+  const g = mk('svg', { viewBox: '0 0 72 72' });
+  const dot = (x, y, d, r = 6) => g.appendChild(mk('circle', { cx: x, cy: y, r, class: dig(d) }));
+  const line = (x1, y1, x2, y2, d, w = 3) => g.appendChild(mk('line', { x1, y1, x2, y2, class: dig(d), 'stroke-width': w }));
+  const hex = (cx, cy, r) => [...Array(6)].map((_, k) => [cx + r * Math.cos(Math.PI / 3 * k), cy + r * Math.sin(Math.PI / 3 * k)]);
+  if (name === 'trit') { [2, 0, 1].forEach((d, i) => dot(36, 14 + i * 22, d, 8)); }
+  if (name === 'six') {
+    const p = hex(36, 36, 28);
+    p.forEach((a, k) => { const b = p[(k + 1) % 6]; g.appendChild(mk('polygon', { points: `36,36 ${a} ${b}`, class: 'd' + (k % 2 ? 1 : 2), stroke: 'var(--bg)', 'stroke-width': 2 })); });
+    dot(36, 36, 0, 4);
+  }
+  if (name === 'letter') {
+    const l = [1, 0, 2], y = v => [12, 36, 60][SEED.ORD.indexOf(v)];
+    l.forEach((v, k) => { if (k) line(14 + (k - 1) * 22, y(l[k - 1]), 14 + k * 22, y(v), SEED.M(v - l[k - 1]), 2); });
+    l.forEach((v, k) => dot(14 + k * 22, y(v), v, 6));
+  }
+  if (name === 'strings') {
+    const st = [0, 2, 2, 1, 0], a = SEED.arrivals(st), b = SEED.bends(st);
+    st.forEach((v, k) => dot(8 + k * 14, 14, v, 5)); a.forEach((v, k) => dot(15 + k * 14, 36, v, 4)); b.forEach((v, k) => dot(22 + k * 14, 58, v, 3));
+  }
+  if (name === 'corner') {
+    const p = hex(36, 36, 26);
+    p.forEach((a, k) => line(36, 36, a[0], a[1], k % 2 ? 1 : 2, 2));
+    p.forEach((a, k) => dot(a[0], a[1], k % 2 ? 1 : 2, 5)); dot(36, 36, 0, 7);
+  }
+  if (name === 'roads') {
+    const P = (r, deg) => [36 + r * Math.cos(deg * Math.PI / 180), 36 + r * Math.sin(deg * Math.PI / 180)];
+    const seg = (a, b, dash) => g.appendChild(mk('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], style: 'stroke:var(--grey);stroke-width:1.2' + (dash ? ';stroke-dasharray:2 2' : '') }));
+    const pts = [];
+    [[-150, -90, -30], [150, 90, 30]].forEach((side, s) => side.forEach((a, i) => {
+      const n = P(15, a); seg([36, 36], n, s === 0);
+      [-20, 0, 20].forEach((o, j) => { const f = P(31, a + o); seg(n, f, s === 0); pts.push([f, (s ? [1, 0, 2] : [2, 0, 1])[j], 2.6]); });
+      pts.push([n, [2, 0, 1][i], 3.8]);
+    }));
+    pts.forEach(([p, d, r]) => dot(p[0], p[1], d, r)); dot(36, 36, 0, 5);
+  }
+  if (name === 'semibase') {
+    const arc = (r, a0, a1, col, w) => g.appendChild(mk('path', { d: `M ${36 + r * Math.cos(a0)} ${36 + r * Math.sin(a0)} A ${r} ${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${36 + r * Math.cos(a1)} ${36 + r * Math.sin(a1)}`, style: `fill:none;stroke:${col};stroke-width:${w}` }));
+    let a = -Math.PI / 2;
+    [[44, 'var(--grey)'], [22, '#8ba6fd'], [12, '#28d6df'], [6, '#9154b9'], [2, '#f695ee'], [1, '#c0434c']].forEach(([n, col]) => { const b = a + 2 * Math.PI * n / 87; arc(27, a + 0.03, b - 0.03, col, 9); a = b; });
+    a = -Math.PI / 2;
+    [[1, 'var(--hi)'], [43, 'var(--grey)'], [37, 'var(--faint)'], [6, 'var(--grey)']].forEach(([n, col]) => { const b = a + 2 * Math.PI * n / 87; arc(15, a + 0.04, b - 0.04, col, 6); a = b; });
+  }
+  if (name === 'machine') {
+    for (let k = 0; k < 8; k++) { const t = 2 * Math.PI * k / 8; g.appendChild(mk('circle', { cx: 36 + 22 * Math.sin(t), cy: 40 - 22 * Math.cos(t), r: 5, class: k === 1 || k === 2 ? 'p' + (k === 1 ? 0 : 1) : '', style: k === 1 || k === 2 ? '' : 'fill:var(--bg);stroke:var(--grey);stroke-width:1.2' })); }
+    g.appendChild(mk('polygon', { points: '36,7 31,0 41,0', transform: 'translate(0,3)', class: 'p2' }));
+    g.appendChild(mk('circle', { cx: 36, cy: 40, r: 8, style: 'fill:none;stroke:var(--grey);stroke-width:1.2' }));
+  }
+  if (name === 'factory') {
+    [2, 0, 1].forEach((d, k) => dot(6 + 4.5 * k, k === 1 ? 24 : 32, d, 2.6));
+    const chev = x => g.appendChild(mk('polyline', { points: `${x - 2},24 ${x + 2},28 ${x - 2},32`, style: 'fill:none;stroke:var(--grey);stroke-width:1.4' }));
+    chev(22); chev(46);
+    g.appendChild(mk('rect', { x: 27, y: 21, width: 13, height: 13, rx: 2, class: 'd1' }));
+    g.appendChild(mk('rect', { x: 51, y: 21, width: 13, height: 13, rx: 2, class: 'd2' }));
+    g.appendChild(mk('rect', { x: 52, y: 42, width: 13, height: 13, rx: 2, style: 'fill:none;stroke:var(--grey);stroke-width:1.4' }));
+    [1, 2, 0, 1, 2, 0].forEach((d, k) => dot(8 + 7.5 * k, 48.5, d, 2.6));
+  }
+  if (name === 'connections') {
+    const L = [[0, 2], [1, 0], [2, 3], [3, 1]], ly = k => 12 + k * 16;
+    L.forEach(([a, b]) => g.appendChild(mk('line', { x1: 14, y1: ly(a), x2: 58, y2: ly(b), style: 'stroke:var(--grey);stroke-width:1.4' })));
+    [2, 0, 1, 2].forEach((d, k) => dot(14, ly(k), d, 4.5));
+    [1, 2, 0, 1].forEach((d, k) => dot(58, ly(k), d, 4.5));
+  }
+  if (name === 'tellings') {
+    [1, 0, 2].forEach((d, r) => [0, 1, 2, 3, 4, 5].forEach(c => g.appendChild(mk('rect', { x: 6 + c * 10.5, y: 14 + r * 16, width: 8.5, height: 12, rx: 1.5, class: 'd' + ((d + c) % 3) }))));
+  }
+  if (name === 'ring') {
+    const p = [...Array(5)].map((_, k) => [36 + 26 * Math.sin(2 * Math.PI * k / 5), 38 - 26 * Math.cos(2 * Math.PI * k / 5)]);
+    p.forEach((a, k) => { const b = p[(k + 2) % 5]; line(a[0], a[1], b[0], b[1], 0, 1.5); });
+    p.forEach((a, k) => dot(a[0], a[1], [0, 1, 2, 2, 1][k], 5.5));
+  }
+  if (name === 'clocks') {
+    g.appendChild(mk('circle', { cx: 24, cy: 36, r: 16, class: 'p1', style: 'fill:none;stroke-width:2' }));
+    g.appendChild(mk('circle', { cx: 52, cy: 36, r: 16, class: 'p2', style: 'fill:none;stroke-width:2' }));
+    [0, 1, 2].forEach(k => dot(24 + 16 * Math.sin(2 * Math.PI * k / 3), 36 - 16 * Math.cos(2 * Math.PI * k / 3), 1, 3));
+    [0, 1, 2, 3, 4].forEach(k => dot(52 + 16 * Math.sin(2 * Math.PI * k / 5), 36 - 16 * Math.cos(2 * Math.PI * k / 5), 2, 3));
+  }
+  if (name === 'check') {
+    for (let k = 0; k < 36; k++) { const t = 2 * Math.PI * k / 36; dot(36 + 27 * Math.sin(t), 36 - 27 * Math.cos(t), (k * 7) % 3, k === 9 ? 4.5 : 2.4); }
+    dot(36, 36, 0, 4);
+  }
+  if (name === 'growth') {
+    const tri = (x, y, s, n) => { if (!n) { g.appendChild(mk('polygon', { points: `${x},${y} ${x + s},${y} ${x + s / 2},${y - s * 0.866}`, class: 'p' + ((x + y) % 3 | 0) })); return; } tri(x, y, s / 2, n - 1); tri(x + s / 2, y, s / 2, n - 1); tri(x + s / 4, y - s * 0.433, s / 2, n - 1); };
+    tri(6, 64, 60, 3);
+  }
+  if (name === 'keys') {
+    [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([x, y], k) => g.appendChild(mk('rect', { x: 6 + x * 16, y: 20 + y * 16, width: 14, height: 14, rx: 2, class: k === 2 ? 'd1' : 'd0' })));
+    [[54, 18], [44, 52], [66, 52]].forEach(([x, y], k) => dot(x, y, [2, 1, 0][k], 6));
+  }
+  if (name === 'cross') {
+    const v = [0, 2, 1, 0, 0, 0, 1, 2, 0];
+    v.forEach((d, i) => { g.appendChild(mk('rect', { x: 3 + i * 7.4, y: 32, width: 6.4, height: 6.4, class: 'd' + d })); g.appendChild(mk('rect', { x: 32, y: 3 + i * 7.4, width: 6.4, height: 6.4, class: 'd' + d })); });
+    g.appendChild(mk('rect', { x: 31, y: 31, width: 8.4, height: 8.4, class: 'cur', 'stroke-width': 1.6 }));
+  }
+  return g;
+}
+let cards = [], at = 0;
+function draw() {
+  const box = document.getElementById('pages'); box.textContent = ''; cards = [];
+  for (const [group, list] of PAGES) {
+    const h = document.createElement('div'); h.className = 'group'; h.textContent = group; box.appendChild(h);
+    for (const [file, name, line] of list) {
+      const a = document.createElement('a'); a.className = 'card'; a.href = file + '.html';
+      a.appendChild(glyph(file));
+      const t = document.createElement('div'); t.innerHTML = `<div class="name"></div><div class="line"></div>`;
+      t.querySelector('.name').textContent = name; t.querySelector('.line').textContent = line;
+      a.appendChild(t); box.appendChild(a); cards.push(a);
+    }
+  }
+  mark();
+}
+function mark() { cards.forEach((c, i) => c.classList.toggle('on', i === at)); }
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { at = (at + 1) % cards.length; mark(); e.preventDefault(); }
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { at = (at + cards.length - 1) % cards.length; mark(); e.preventDefault(); }
+  else if (e.key === 'Enter') location.href = cards[at].href;
+  else if (e.key === 'End') { at = 0; mark(); }
+});
+draw();
+if (location.search.includes('selftest')) {
+  const out = []; const n = PAGES.reduce((s, g) => s + g[1].length, 0);
+  out.push((cards.length === n ? 'ok   ' : 'FAIL ') + n + ' cards');
+  out.push((cards.every(c => c.querySelector('svg').childNodes.length > 0) ? 'ok   ' : 'FAIL ') + 'every glyph drawn');
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+  out.push((at === 1 ? 'ok   ' : 'FAIL ') + 'arrow moves');
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'End' }));
+  out.push((at === 0 ? 'ok   ' : 'FAIL ') + 'end returns');
+  document.getElementById('test').textContent = out.join('\n') + '\n' + out.filter(s => s.startsWith('ok')).length + ' ok';
+}
+</script>
+</body>
+</html>

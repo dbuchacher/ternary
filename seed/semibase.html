@@ -1,0 +1,886 @@
+<!doctype html>
+<!-- semibase.html: their 87. semibase (github.com/nasqret/semibase-order6) lists every six-element table whose grouping
+     never matters, (a.b).c = a.(b.c): 15,973 pages, 505 families, 87 maximal. the 87 cut by the walk x, x², x³ (a tail of
+     landings, then a lap): the hub 15646 (every element a hold), 43 land then hold, 37 land then turn, 6 only turn (14897 a
+     flip, 15903 a three-turn, 9503 and 9504 quarter-turns, 15960 a five-turn, 4337 S₃, the trit's six movements). the
+     reading that held: a family is a reader of walks; a law is two walks a table cannot tell apart; their tables read, our
+     walks get read; they list, we reach. the bridge, one of their 81 to one of our roads, was never found: a reader cannot
+     see home, so any pairing is a pick.
+     tabs. a the 87: blah.md's tree as a sunburst (87; 81 and 6; the hub and 80; 43 and 37), each leaf its page, tinted by
+       the biggest turn it holds (none, a flip, a three-turn, a quarter-turn, a five-turn, S₃); beside it the chosen leaf's
+       facts as blah.md writes them, each element's own walk in the page's table, and the tints counted.
+     b a reader: the chosen page's 6x6 table, row x by column y holding x.y, its six elements a to f in six tones; two words,
+       the active one's product walked as a path through the table (a word of one letter walks x, x², x³ down its column
+       until a power comes back: its tail and lap); the reader says same or different: whether the two words land on one
+       element for every filling of their letters (every filling tried, up to three letters).
+     c our side: maxi's 87 = 6 + 72 + 9 as rings of road glyphs: the 9 roads the mirror holds (the hub, then the lap of the
+       nine, done far by done near, each four from its flip), the six movements (x -> a.x + b, a not 0) round a hexagon, and
+       the 72 roads the mirror moves in 12 kinds of six, each kind the six applied to its base, placed as the six are; his
+       counts beside it (87 = 6 + 72 + 9, 72 / 6 = 12, 87 - 72 = 15, 51 = 45 + 6) and their cut beside ours, signed a pick.
+     keys: [ ] step the tabs; end puts the tab back to its start. a: ← → walk the leaves, ↑ ↓ jump the cuts, enter reads the
+       page's law in b. b: a to f write a letter, backspace takes one back, ↑ ↓ pick the word, ← → step the page, end writes the
+       page's own law. c: ← → walk the 87, ↑ ↓ step the rings, 1 to 4 light a count (again, or 0, clears). clicks pick a
+       leaf, a word, a glyph, a count or a tab; a click on a table cell writes its row's element.
+       the hash holds the whole state; a refresh restores it.
+     rules: their side is data: blah.md's facts and sb87.json's tables (zgen/sb87.py cuts them from the catalogue) inline in
+       the rules block, every walk, group and reading computed from the tables. our side through seed.js (nineMap, nineName,
+       ROADS, mirror, EIGHT.flip, roadCode, stands5, ORD). the pure rules sit in one block ahead of the page part.
+       ?selftest drives the keys and clicks and prints ok or FAIL; zgen/check_semibase.js runs the rules under node. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>their 87</title>
+<link rel="stylesheet" href="seed.css">
+<style>
+  /* six element tones (b) and five turn tones (a), none of them a digit's: checked apart on the dark ground */
+  :root { --e0: #28d6df; --e1: #0a819d; --e2: #8ba6fd; --e3: #9154b9; --e4: #f695ee; --e5: #c0434c;
+          --u1: #8ba6fd; --u2: #28d6df; --u3: #9154b9; --u4: #f695ee; --u5: #c0434c; }
+  svg { display: block; }
+  .row { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; }
+  svg text.p0, svg text.p1, svg text.p2, svg tspan.p0, svg tspan.p1, svg tspan.p2 { stroke: none; }
+  svg .tiny { font-size: 12px; fill: var(--grey); }
+  svg .grey { fill: var(--grey); }
+  svg .dim { opacity: 0.2; }
+  svg .onTone { fill: var(--dark); font-weight: 600; }
+  .e0 { fill: var(--e0); } .e1 { fill: var(--e1); } .e2 { fill: var(--e2); } .e3 { fill: var(--e3); } .e4 { fill: var(--e4); } .e5 { fill: var(--e5); }
+  .soft { fill-opacity: 0.55; }
+  .tint0 { fill: var(--off); } .tone0 { fill: var(--faint); }
+  .tint1 { fill: var(--u1); fill-opacity: 0.26; } .tone1 { fill: var(--u1); }
+  .tint2 { fill: var(--u2); fill-opacity: 0.26; } .tone2 { fill: var(--u2); }
+  .tint3 { fill: var(--u3); fill-opacity: 0.30; } .tone3 { fill: var(--u3); }
+  .tint4 { fill: var(--u4); fill-opacity: 0.26; } .tone4 { fill: var(--u4); }
+  .tint5 { fill: var(--u5); fill-opacity: 0.34; } .tone5 { fill: var(--u5); }
+  .node { fill: var(--off); stroke: var(--bg); stroke-width: 2; }
+  .node.on { fill: var(--faint); }
+  .leaf { stroke: var(--bg); stroke-width: 1.2; }
+  .chip { fill: var(--off); stroke: var(--faint); }
+  .chip.lap { stroke: var(--grey); }
+  .wire { fill: none; stroke: var(--grey); stroke-width: 1.2; }
+  .box { fill: transparent; stroke: var(--faint); }
+  .ringline { fill: none; stroke: var(--faint); stroke-dasharray: 3 5; }
+  .seg { fill: var(--off); stroke: var(--grey); }
+  .sign { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+  .way { fill: none; stroke: var(--hi); stroke-width: 2; }
+  .wayhead { fill: var(--hi); }
+  .back { fill: none; stroke: var(--grey); stroke-width: 1.5; }
+  .backhead { fill: var(--grey); }
+  .caret { fill: var(--hi); }
+  svg .step { font-size: 11px; fill: var(--hi); }
+  [data-click] { cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="bar"><a class="home" href="index.html">seed</a><h1>their 87</h1><div class="tabs"><button class="tab" data-tab="a" data-click="tab:a">a the 87</button><button class="tab" data-tab="b" data-click="tab:b">b a reader</button><button class="tab" data-tab="c" data-click="tab:c">c our side</button></div><span class="keys" id="keys"></span></div>
+<main id="main"></main>
+<div id="test"></div>
+<script src="seed.js"></script>
+<script>
+'use strict';
+// ---- rules
+// their side: blah.md's 87 in its order (the site's, the largest first under each cut), one line a leaf: the page; the cut
+// (h the hub, l land then hold, t land then turn, o only turn); the turns it holds (- none, 2 3 4 5 the cyclic, S S₃); o its
+// own mirror or p a mirror pair; idempotents; i a pass or -; tail; lap; tables inside; its table (36 digits, row x by column
+// y is x.y, elements 1 to 6 written a to f; cut from the catalogue by zgen/sb87.py into zgen/sb87.json); its shortest law.
+// zgen/check_semibase.js holds every field to blah.md, to sb87.json and to the table itself
+const ORD = SEED.ORD;
+const LEAF_TEXT = `
+15646 h - p 6 i 1 1 875 111111121256333333123456126556666666 x ≈ x²
+9739 l - p 4 - 3 1 9848 111111111122112133444444123456123456 x³ ≈ x⁴
+12776 l - p 5 i 2 1 7820 111111111112113153444444113155123456 x² ≈ x³
+9726 l - p 4 i 3 1 7292 111111111112112143444444555555123456 x³ ≈ x⁴
+13357 l - p 5 i 2 1 7211 111111111122123123444444111155123456 x² ≈ x³
+5690 l - p 3 i 4 1 7205 111111111312111113131214555555123456 x²y ≈ xyx
+13562 l - p 5 i 2 1 7169 111111111123333333123441123456666666 x² ≈ x³
+8496 l - p 4 i 2 1 6886 111111111123111333123444123456123666 x² ≈ x³
+5661 l - p 3 - 3 1 6804 111111111122111112111244123455123466 x³ ≈ x⁴
+13755 l - p 5 - 2 1 6494 111111111223333333123456123456666666 x² ≈ x³
+13527 l - p 5 - 2 1 6405 111111111122333333444444121456124456 x² ≈ x³
+5581 l - p 3 - 3 1 5698 111111111111111211111211123356666666 x²yz ≈ xyz
+5626 l - p 3 - 3 1 5296 111111111112111113111214113153121416 x³ ≈ x⁴
+5647 l - p 3 i 3 1 5080 111111111112111213111214123355123456 x³ ≈ x⁴
+5654 l - p 3 i 3 1 5069 111111111112111233111234123455123456 xyx ≈ yx²
+12953 l - p 5 - 2 1 4878 111111111112123151444444123152111416 x² ≈ x³
+5595 l - p 3 - 3 1 4840 111111111111111213111213123355123456 x³y ≈ x²y
+2778 l - o 2 - 3 1 4733 111111111112111113112121112123121446 x²yx ≈ xyx
+2808 l - p 2 - 4 1 4724 111111111132111113111111131125123456 xyz ≈ yxz
+13560 l - p 5 - 2 1 4504 111111111123333333123423111156666666 x² ≈ x³
+9777 l - p 4 - 3 1 4071 111156111156112156444456555556666656 x²y ≈ xy²
+5580 l - p 3 - 3 1 3776 111111111111111211111211123356123356 x²yz ≈ xyz
+5526 l - p 3 - 3 1 3745 111111111111111111111211113156113356 xyx ≈ yx²
+5441 l - p 2 - 3 1 3660 111111111111111212111212123355123355 x²yz ≈ xyz
+13413 l - p 5 i 2 1 3248 111111111122123413123424111155123456 x² ≈ x³
+9643 l - p 3 - 3 1 3235 111446111446112446444446555446666446 x²y ≈ yxy
+13185 l - p 5 - 2 1 3228 111111111113333333123451123453666666 x² ≈ x³
+5686 l - p 3 - 4 1 3060 111111111311111111131215555555666666 xyx ≈ xy²
+7672 l - o 4 - 2 1 3012 111111111111111134113434111156115656 x² ≈ x³
+5369 l - p 2 - 5 1 3004 111111111111111121111231112341666666 xyz ≈ xzy
+9727 l - p 4 - 3 1 2926 111111111114112145444444555555666666 xyx ≈ xy²
+6171 l - p 3 - 2 1 2606 111111111111111121123446123446666666 x² ≈ x³
+7987 l - p 4 - 2 1 2530 111111111112111113113454133454113456 x² ≈ x³
+6432 l - p 3 - 2 1 2283 111111111112111121123444123445123446 x² ≈ x³
+3842 l - p 3 - 2 1 2230 111111111112111113112141113151122446 x² ≈ x³
+6183 l - p 3 - 2 1 1930 111111111111111123123444123444123456 x² ≈ x³
+6447 l - p 3 i 2 1 1930 111111111112111123123444123445123456 x² ≈ x³
+5370 l - o 2 i 5 1 1083 111111111112111123111234112345123456 xy ≈ yx
+6169 l - p 3 - 2 1 956 111111111111111121123446123446123446 x² ≈ x³
+14272 l - p 5 - 2 1 870 111156111356333356444456555556666656 xy ≈ xy²
+14467 l - p 5 - 2 1 759 111456111456333456444456446456666456 x²y ≈ xy
+14465 l - p 5 - 2 1 714 111456111456333456444456444456454456 x²y ≈ xy
+10348 l - p 4 - 2 1 654 111111111111123356123356123356123556 x²y ≈ xy
+2582 l - o 1 - 6 1 206 111111111113111111111132111324131245 xy ≈ yx
+11395 t 2 p 4 i 2 2 9066 111111112211123456124365125555126666 x² ≈ x⁴
+9597 t 2 p 3 i 3 2 8648 111111111221112331123456123546666666 x²y ≈ xyx
+2856 t 2 p 2 - 3 2 6072 111411111412111411444144111425123456 xyz ≈ yxz
+2854 t 2 p 2 - 3 2 5854 111411111411111423444144111423123456 xyz ≈ yxz
+11312 t 2 p 4 - 2 2 5764 111111112211113416664361122251666666 x² ≈ x⁴
+9535 t 2 p 3 - 3 2 5660 111111111111112111111456666541666666 x³y ≈ xyx²
+11552 t 2 p 4 i 2 2 5135 111111112215123456124356555555666666 x² ≈ x⁴
+4091 t 2 p 3 - 2 2 5067 111411111413111433444144123455123466 x² ≈ x⁴
+9386 t 2 p 2 i 3 2 4898 111111111122112233112244123456124365 x²y ≈ yx²
+2852 t 2 p 2 - 3 2 4615 111411111411111421444144111421123436 x³yz ≈ xyz
+8874 t 2 o 4 i 2 2 4354 113111113122331333123424113155123456 x² ≈ x⁴
+11165 t 2 p 4 - 2 2 3910 111111111115123451124351555555666666 x² ≈ x⁴
+5747 t 2 p 3 - 3 2 3905 113156113156331356113256556556665656 x²yx ≈ yx³
+14923 t 3 p 3 i 2 3 3765 111111111222333333123456123564123645 x²y ≈ xyx
+8924 t 2 p 4 i 2 2 3683 113156113256331356123456556556665656 x² ≈ x⁴
+910 t 2 p 1 - 4 2 3032 111151111153111151111151555515131352 xyz ≈ xzy
+5763 t 3 p 1 - 3 3 2690 111156111156111156112256555561666615 xyz ≈ yxz
+8864 t 2 p 4 - 2 2 2467 113111113112331333123451123452113116 x² ≈ x⁴
+14910 t 3 p 3 - 2 3 2337 111111111111123456444444125463126435 x⁴y ≈ xy
+14916 t 3 p 3 i 2 3 2042 111111111211123356123456125563126635 xyx ≈ yx²
+4103 t 2 o 3 - 2 2 1999 111411115412161431444144121451113416 x² ≈ x⁴
+2863 t 2 o 2 i 4 2 1956 111411111432111413444144131425123456 xy ≈ yx
+3079 t 2 p 2 - 2 2 1528 111411111411111412444144123455123455 x² ≈ x⁴
+14915 t 3 p 3 - 2 3 1411 111111111211123256111411125263126235 x² ≈ x⁵
+9114 t 23 o 2 i 2 6 1363 113111113222331333123456123564123645 xy ≈ yx
+5326 t 4 o 2 i 2 4 1274 121451212542121453454214545125123456 xy ≈ yx
+9113 t 23 p 2 - 2 6 1237 113111113111331333123456123564123645 xyz ≈ yxz
+5325 t 4 p 2 - 2 4 1163 121451212542121451454214545125123456 xyx ≈ yx²
+9801 t 3 o 2 i 3 3 1113 111111111222112333123456123564123645 xy ≈ yx
+14934 t 3 p 3 - 2 3 718 111156111156123456123456555561666615 xyz ≈ yxz
+14988 t 23 p 2 - 2 6 610 123455213455333455444533555344665344 xyz ≈ xzy
+9062 t 2 p 4 - 2 2 578 122156211256211356122456566556655656 xy ≈ xy³
+9404 t 4 p 2 - 2 4 548 123455214355342155431255555555666655 xyz ≈ xzy
+2583 t 2 o 1 - 5 2 305 111411111411111412444144111423112435 xy ≈ yx
+5113 t 4 o 1 - 3 4 253 121451212542121451454214545125121453 xy ≈ yx
+5765 t 3 o 1 - 4 3 221 111156111356111156131256555561666615 xy ≈ yx
+14999 t 5 o 1 - 2 5 3 113456113456334615446531551364665143 xy ≈ yx
+14897 o 2 o 5 i 1 2 1257 123456214365353355464466533355644466 x ≈ x³
+9503 o 4 p 3 i 1 4 957 123456214356342156431256555555666666 x ≈ x⁵
+15903 o 3 p 4 i 1 3 672 111111123456333333444444354162461325 x ≈ x⁴
+9504 o 4 p 3 i 1 4 201 123456214356342156431256556656665556 x ≈ x⁵
+15960 o 5 o 2 i 1 5 55 111111123456134625146532152364165243 xy ≈ yx
+4337 o S o 1 i 1 6 2 123456215634361542456123542361634215 x ≈ x⁷
+`;
+const LETTERS = 'abcdef';
+const SIX_IDS = [0, 1, 2, 3, 4, 5];
+const LEAVES = LEAF_TEXT.trim().split('\n').map((ln, i) => {
+  const f = ln.trim().split(/\s+/), d = f[9];
+  return { i, page: +f[0], cut: f[1], holds: f[2] === '-' ? [] : f[2].split(''), own: f[3] === 'o', idem: +f[4],
+    pass: f[5] === 'i', tail: +f[6], lap: +f[7], inside: +f[8], law: f.slice(10).join(' '),
+    table: SIX_IDS.map(x => SIX_IDS.map(y => +d[6 * x + y] - 1)) };
+});
+const NL = LEAVES.length;
+// the cuts, and blah.md's tree over them: each node the run of leaves under it
+const CUTS = [
+  { key: 'h', name: 'the hub', path: ['87', '81', '1'] },
+  { key: 'l', name: 'land then hold', path: ['87', '81', '80', '43'] },
+  { key: 't', name: 'land then turn', path: ['87', '81', '80', '37'] },
+  { key: 'o', name: 'only turn', path: ['87', '6'] }];
+const cutOf = lf => CUTS.findIndex(c => c.key === lf.cut);
+const CUT_FIRST = CUTS.map(c => LEAVES.findIndex(l => l.cut === c.key));
+const NODES = [
+  ['87', 'maximal', 'hlto'], ['81', '80 and the hub', 'hlt'], ['1', 'the hub', 'h'], ['80', 'land first', 'lt'],
+  ['43', 'land then hold', 'l'], ['37', 'land then turn', 't'], ['6', 'only turn', 'o']].map(([id, say, cuts]) => {
+  const run = LEAVES.filter(l => cuts.includes(l.cut)).map(l => l.i);
+  return { id, say, i0: run[0], n: run.length, run };
+});
+// the turns a page holds: its groups (each idempotent's own), named as blah.md names them; a leaf is tinted by its biggest
+const TURNS = [
+  { code: '-', name: 'no turn', group: '' }, { code: '2', name: 'a flip', group: 'C2' },
+  { code: '3', name: 'a three-turn', group: 'C3' }, { code: '4', name: 'a quarter-turn', group: 'C4' },
+  { code: '5', name: 'a five-turn', group: 'C5' }, { code: 'S', name: 'the six permutations', group: 'S₃' }];
+const turnOf = lf => lf.holds.reduce((m, c) => Math.max(m, TURNS.findIndex(q => q.code === c)), 0);
+const holdsSay = lf => (lf.holds.length ? lf.holds.map(c => { const q = TURNS.find(u => u.code === c); return 'holds ' + q.name + ' (' + q.group + ')'; }) : ['holds no turn']);
+const thousands = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+// a leaf's facts, line by line as blah.md writes them under it
+const factLines = lf => [...holdsSay(lf), lf.own ? 'own: reads the same from both ends' : 'a mirror pair',
+  lf.idem + (lf.idem === 1 ? ' idempotent' : ' idempotents'), ...(lf.pass ? ['has a pass (identity)'] : []),
+  'tail ' + lf.tail + ', lap ' + lf.lap, 'law ' + lf.law + ' …', thousands(lf.inside) + ' tables inside'];
+
+// the walk of x: x, x², x³, … until a power comes back. tail m: x^m the first on the lap; lap r: its length (1 none)
+function walkOf(t, x) {
+  const seq = [x];
+  for (;;) {
+    const nx = t[seq[seq.length - 1]][x], k = seq.indexOf(nx);
+    if (k >= 0) return { seq, tail: k + 1, lap: seq.length - k };
+    seq.push(nx);
+  }
+}
+const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+// a table's walk: the longest tail and the clock every lap keeps (their lcm). tail 1 lap 1 the hub, a tail and no lap land
+// then hold, both land then turn, a lap and no tail only turn
+function walkCut(t) {
+  let tail = 1, lap = 1;
+  for (const x of SIX_IDS) { const w = walkOf(t, x); tail = Math.max(tail, w.tail); lap = lap * w.lap / gcd(lap, w.lap); }
+  return { tail, lap, cut: tail === 1 ? (lap === 1 ? 'h' : 'o') : (lap === 1 ? 'l' : 't') };
+}
+const isAssoc = t => SIX_IDS.every(a => SIX_IDS.every(b => SIX_IDS.every(c => t[t[a][b]][c] === t[a][t[b][c]])));
+const idempotents = t => SIX_IDS.filter(e => t[e][e] === e);
+const passOf = t => SIX_IDS.find(e => SIX_IDS.every(x => t[e][x] === x && t[x][e] === x));
+// the groups: for each idempotent e, the x with x.e = e.x = x and a power at e; cyclic of order n named n, S₃ named S
+function groupsHeld(t) {
+  const out = new Set();
+  for (const e of idempotents(t)) {
+    const hx = SIX_IDS.filter(x => t[x][e] === x && t[e][x] === x && walkOf(t, x).seq.includes(e));
+    if (hx.length < 2) continue;
+    const cyclic = hx.some(x => walkOf(t, x).lap === hx.length);
+    const abelian = hx.every(x => hx.every(y => t[x][y] === t[y][x]));
+    out.add(cyclic ? String(hx.length) : hx.length === 6 && !abelian ? 'S' : '?' + hx.length);
+  }
+  return [...out].sort();
+}
+// its own mirror: some renaming s turns the table into its transpose, s(x.y) = s(y).s(x)
+const PERMS6 = (function gen(p, rest) { return rest.length ? rest.flatMap((v, i) => gen(p.concat([v]), rest.filter((_, j) => j !== i))) : [p]; })([], SIX_IDS);
+const ownMirror = t => PERMS6.some(s => SIX_IDS.every(a => SIX_IDS.every(b => s[t[a][b]] === t[s[b]][s[a]])));
+
+// the reader. a word is letters a to f; read as typed each letter is its own element, and its product runs left to right.
+// as a law its letters are holes: two words are the same when every filling of their letters lands both on one element
+const MAXW = 12, MAXLETTERS = 3;
+const SUPS = { '²': 2, '³': 3, '⁴': 4, '⁵': 5, '⁶': 6, '⁷': 7, '⁸': 8, '⁹': 9 };
+const SUP_OF = ['', '', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'];
+const lawWords = law => law.split('≈').map(side => {
+  let w = '';
+  for (const ch of side.trim()) { if (SUPS[ch]) w += w.slice(-1).repeat(SUPS[ch] - 1); else if ('xyz'.includes(ch)) w += LETTERS['xyz'.indexOf(ch)]; }
+  return w;
+});
+const elementOf = c => LETTERS.indexOf(c);
+const productOf = (t, w, fill) => { let p = -1; for (const c of w) { const v = fill ? fill(c) : elementOf(c); p = p < 0 ? v : t[p][v]; } return p; };
+const partialsOf = (t, w) => { const out = []; let p = -1; for (const c of w) { p = p < 0 ? elementOf(c) : t[p][elementOf(c)]; out.push(p); } return out; };
+// the path through the table: a cell a step, its row the product so far, its column the letter written next. a word of one
+// letter x walks x, x², x³ instead, every step in column x, until a power comes back (back: the cell the last step lands on)
+function pathOf(t, w) {
+  if (!w.length) return { single: false, cells: [], seq: [], back: -1 };
+  if (w.length === 1) {
+    const x = elementOf(w), wk = walkOf(t, x);
+    return { single: true, x, seq: wk.seq, tail: wk.tail, lap: wk.lap, cells: wk.seq.map(p => [p, x]), back: wk.tail - 1 };
+  }
+  const ps = partialsOf(t, w);
+  return { single: false, seq: ps, cells: w.slice(1).split('').map((c, k) => [ps[k], elementOf(c)]), back: -1 };
+}
+// same or different: the filling as typed first (the path shows it), then every filling of the letters in order
+function readerOf(t, u, v) {
+  if (!u.length || !v.length) return { verdict: 'empty' };
+  const letters = [...new Set(u + v)].sort();
+  if (letters.length > MAXLETTERS) return { verdict: 'over', letters };
+  const n = 6 ** letters.length, fills = [letters.map(elementOf)];
+  for (let f = 0; f < n; f++) fills.push(letters.map((_, k) => Math.floor(f / 6 ** (letters.length - 1 - k)) % 6));
+  for (const fl of fills) {
+    const fill = c => fl[letters.indexOf(c)], pu = productOf(t, u, fill), pv = productOf(t, v, fill);
+    if (pu !== pv) return { verdict: 'different', letters, of: n, fill: fl, typed: fl === fills[0], pu, pv };
+  }
+  return { verdict: 'same', letters, of: n };
+}
+
+// our side, through seed.js. the six movements x -> a.x + b (nineMap, a not 0) round a hexagon, keep and flip alternating,
+// each keep across from the flip with its b. on a road they move every stand (a.p + b.1111). the 81 roads under the mirror:
+// the 9 it holds, the 72 it moves; the six move the 72 with none held, in 12 kinds of six, a kind named by its letters (x
+// the first value met, y the second, z the third), two values first, then three; its base takes x y z to 0 1 2
+const SIXM = [[1, 0], [2, 2], [1, 1], [2, 0], [1, 2], [2, 1]].map(([a, b]) => ({ a, b, map: SEED.nineMap(a, b), name: SEED.nineName(a, b) }));
+const moveRoad = (m, p) => p.map(v => m.map[v]);
+const rc = p => SEED.roadCode(p);
+const HELD = SEED.ROADS.filter(p => rc(SEED.mirror(p)) === rc(p));
+const MOVED = SEED.ROADS.filter(p => rc(SEED.mirror(p)) !== rc(p));
+const patternOf = p => { const seen = []; return p.map(v => { if (!seen.includes(v)) seen.push(v); return 'xyz'[seen.indexOf(v)]; }).join(''); };
+const KINDS = [...new Set(MOVED.map(patternOf))].sort((s, q) => new Set(s).size - new Set(q).size || (s < q ? -1 : 1));
+const baseOf = kind => kind.split('').map(c => 'xyz'.indexOf(c));
+// the nine round the lap: the 3 x 3 of done far (rows) by done near (columns) in house order, clockwise from the middle left
+const LAP_CELLS = [[1, 0], [0, 0], [0, 1], [0, 2], [1, 2], [2, 2], [2, 1], [2, 0]];
+const NINE_RING = [[0, 0, 0, 0], ...LAP_CELLS.map(([r, c]) => [ORD[r], ORD[c], ORD[c], ORD[r]])];
+// the 87 glyphs ring by ring, 6 + 72 + 9: ring 0 the six; rings 1 to 12 the kinds, place k the six's k-th applied to the
+// kind's base; ring 13 the nine, the hub then the lap
+const RINGS = [SIXM.map(m => ({ kind: 'six', move: m })),
+  ...KINDS.map(kd => SIXM.map(m => ({ kind: 'moved', pattern: kd, road: moveRoad(m, baseOf(kd)) }))),
+  NINE_RING.map(p => ({ kind: 'held', road: p }))];
+const GLYPHS = RINGS.flatMap((ring, r) => ring.map((g, k) => Object.assign(g, { ring: r, k })));
+const glyphAt = (r, k) => GLYPHS.findIndex(g => g.ring === r && g.k === k);
+const GLYPH_OF = new Map(GLYPHS.map((g, i) => [g.road ? rc(g.road) : 'm' + g.k, i]));
+const glyphOfRoad = p => GLYPH_OF.get(rc(p));
+// what a chosen glyph lights: a movement its 12 roads, one a kind; a moved road its mirror; a held road its flip
+function partnersOf(i) {
+  const g = GLYPHS[i];
+  if (g.kind === 'six') return GLYPHS.map((h, j) => (h.kind === 'moved' && h.k === g.k ? j : -1)).filter(j => j >= 0);
+  if (g.kind === 'moved') return [glyphOfRoad(SEED.mirror(g.road))];
+  const f = glyphOfRoad(SEED.EIGHT.flip(g.road));
+  return f === i ? [] : [f];
+}
+// maxi's counts, each a count beside a count, each lighting what it counts (45: the roads up to the mirror, a pair once)
+const COUNTS = [
+  { text: '87 = 6 + 72 + 9', say: 'all of it', lit: g => true },
+  { text: '72 / 6 = 12', say: 'the moved, kinds of six', lit: g => g.kind === 'moved' },
+  { text: '87 − 72 = 15', say: 'the six and the held', lit: g => g.kind !== 'moved' },
+  { text: '51 = 45 + 6', say: 'roads up to the mirror, the six', lit: g => g.kind !== 'moved' || rc(g.road) < rc(SEED.mirror(g.road)) }];
+const litOf = n => GLYPHS.map((g, i) => (n === 0 || COUNTS[n - 1].lit(g) ? i : -1)).filter(i => i >= 0);
+const THEIRS = CUTS.map(c => ({ n: LEAVES.filter(l => l.cut === c.key).length, say: c.name }));
+const OURS = [{ n: HELD.length, say: 'held' }, { n: MOVED.length, say: 'the mirror moves' }, { n: SIXM.length, say: 'the six' }];
+
+// the state: the tab, the leaf (shared by a and b), b's two words and the active one, c's glyph and lit count (0 none)
+const TABS = ['a', 'b', 'c'];
+const startState = () => ({ tab: 'a', leaf: 0, w: lawWords(LEAVES[0].law), line: 0, c: { at: 0, count: 0 } });
+const withLeaf = (s, leaf) => Object.assign({}, s, { leaf });
+function pressA(s, key) {
+  if (key === 'ArrowRight') return withLeaf(s, (s.leaf + 1) % NL);
+  if (key === 'ArrowLeft') return withLeaf(s, (s.leaf + NL - 1) % NL);
+  if (key === 'ArrowDown' || key === 'ArrowUp') return withLeaf(s, CUT_FIRST[(cutOf(LEAVES[s.leaf]) + (key === 'ArrowDown' ? 1 : CUTS.length - 1)) % CUTS.length]);
+  if (key === 'Enter') return Object.assign({}, s, { tab: 'b', w: lawWords(LEAVES[s.leaf].law), line: 0 });
+  if (key === 'End') return withLeaf(s, 0);
+  return s;
+}
+const writeTo = (s, f) => { const w = s.w.slice(); w[s.line] = f(w[s.line]); return Object.assign({}, s, { w }); };
+function pressB(s, key) {
+  if (/^[a-f]$/.test(key)) return s.w[s.line].length >= MAXW ? s : writeTo(s, x => x + key);
+  if (key === 'Backspace') return writeTo(s, x => x.slice(0, -1));
+  if (key === 'ArrowUp' || key === 'ArrowDown') return Object.assign({}, s, { line: key === 'ArrowUp' ? 0 : 1 });
+  if (key === 'ArrowRight') return withLeaf(s, (s.leaf + 1) % NL);
+  if (key === 'ArrowLeft') return withLeaf(s, (s.leaf + NL - 1) % NL);
+  if (key === 'End') return Object.assign({}, s, { w: lawWords(LEAVES[s.leaf].law), line: 0 });
+  return s;
+}
+const clickRow = (s, x) => pressB(s, LETTERS[x]);
+function pressC(s, key) {
+  const c = s.c, g = GLYPHS[c.at], put = o => Object.assign({}, s, { c: Object.assign({}, c, o) });
+  if (key === 'ArrowRight') return put({ at: (c.at + 1) % GLYPHS.length });
+  if (key === 'ArrowLeft') return put({ at: (c.at + GLYPHS.length - 1) % GLYPHS.length });
+  if (key === 'ArrowDown' || key === 'ArrowUp') {
+    const r = (g.ring + (key === 'ArrowDown' ? 1 : RINGS.length - 1)) % RINGS.length;
+    return put({ at: glyphAt(r, Math.min(g.k, RINGS[r].length - 1)) });
+  }
+  if (/^[0-4]$/.test(key)) return put({ count: +key === c.count ? 0 : +key });
+  if (key === 'End') return put({ at: 0, count: 0 });
+  return s;
+}
+// the hash: tab / page / word.word.line / glyph.count
+const hashOf = s => [s.tab, LEAVES[s.leaf].page, s.w[0] + '.' + s.w[1] + '.' + s.line, s.c.at + '.' + s.c.count].join('/');
+function fromHash(h) {
+  const s = startState(), parts = String(h || '').replace(/^#/, '').split('/');
+  if (TABS.includes(parts[0])) s.tab = parts[0];
+  const li = LEAVES.findIndex(l => String(l.page) === parts[1]);
+  if (li >= 0) { s.leaf = li; s.w = lawWords(LEAVES[li].law); }
+  let m = /^([a-f]{0,12})\.([a-f]{0,12})\.([01])$/.exec(parts[2] || '');
+  if (m) { s.w = [m[1], m[2]]; s.line = +m[3]; }
+  m = /^(\d{1,2})\.([0-4])$/.exec(parts[3] || '');
+  if (m && +m[1] < GLYPHS.length) s.c = { at: +m[1], count: +m[2] };
+  return s;
+}
+// ---- the page
+const NS = 'http://www.w3.org/2000/svg';
+const f1 = v => String(Math.round(v * 10) / 10);
+const pt = q => f1(q[0]) + ',' + f1(q[1]);
+function mk(tag, at, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in at) if (at[k] !== undefined && at[k] !== null) e.setAttribute(k, at[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function say(parent, x, y, s, at) { const e = mk('text', Object.assign({ x: f1(x), y: f1(y) }, at || {}), parent); e.textContent = s; return e; }
+function digits(parent, x, y, ds, size, anchor) {
+  const e = mk('text', { x: f1(x), y: f1(y), 'font-size': size, 'text-anchor': anchor || 'middle' }, parent);
+  ds.forEach(v => { mk('tspan', { class: 'p' + v }, e).textContent = String(v); });
+  return e;
+}
+const svgOf = (parent, w, h) => mk('svg', { width: w, height: h, viewBox: `0 0 ${w} ${h}` }, parent);
+const polar = (cx, cy, r, a) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+function sector(cx, cy, r0, r1, a0, a1) {
+  const big = a1 - a0 > Math.PI ? 1 : 0, p0 = polar(cx, cy, r1, a0), p1 = polar(cx, cy, r1, a1), p2 = polar(cx, cy, r0, a1), p3 = polar(cx, cy, r0, a0);
+  return `M${pt(p0)} A${r1},${r1} 0 ${big} 1 ${pt(p1)} L${pt(p2)} A${r0},${r0} 0 ${big} 0 ${pt(p3)} Z`;
+}
+// text along a radius from r outward, turned over on the left half so it never reads upside down
+function radial(g, cx, cy, r, a, s, at) {
+  const [x, y] = polar(cx, cy, r, a), deg = a * 180 / Math.PI, flip = Math.cos(a) < -1e-9;
+  return say(g, x, y, s, Object.assign({ transform: `rotate(${f1(flip ? deg + 180 : deg)} ${f1(x)} ${f1(y)})`,
+    'text-anchor': flip ? 'end' : 'start', 'dominant-baseline': 'central' }, at || {}));
+}
+function head(g, from, tip, cls) {
+  const dx = tip[0] - from[0], dy = tip[1] - from[1], l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, b = [tip[0] - ux * 10, tip[1] - uy * 10];
+  mk('polygon', { points: [tip, [b[0] - uy * 5, b[1] + ux * 5], [b[0] + uy * 5, b[1] - ux * 5]].map(pt).join(' '), class: cls }, g);
+}
+// an arrow from P to Q, cut back c0 at its tail and c1 at its head, bowed to its left by bend (up, going leftward)
+function arrow(g, P, Q, c0, c1, bend, cls) {
+  const line = cls || 'way', tipc = line === 'way' ? 'wayhead' : 'backhead';
+  const dx = Q[0] - P[0], dy = Q[1] - P[1], l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l;
+  const a = [P[0] + ux * c0, P[1] + uy * c0], b = [Q[0] - ux * c1, Q[1] - uy * c1];
+  if (!bend) { mk('line', { x1: f1(a[0]), y1: f1(a[1]), x2: f1(b[0]), y2: f1(b[1]), class: line }, g); head(g, a, b, tipc); return; }
+  const K = [(a[0] + b[0]) / 2 - uy * bend, (a[1] + b[1]) / 2 + ux * bend];
+  mk('path', { d: `M${pt(a)} Q${pt(K)} ${pt(b)}`, class: line }, g);
+  head(g, K, b, tipc);
+}
+// a step that lands where it stands: a loop over the top right of a box centred at x, its top edge at top, half-width h
+function loop(g, x, top, h, cls) {
+  const line = cls || 'way', a = [x + h * 0.25, top], b = [x + h, top + Math.min(8, h * 0.5)];
+  const c1 = [x + h * 0.25, top - 18], c2 = [x + h + 16, top - 14];
+  mk('path', { d: `M${pt(a)} C${pt(c1)} ${pt(c2)} ${pt(b)}`, class: line }, g);
+  head(g, c2, b, line === 'way' ? 'wayhead' : 'backhead');
+}
+// a road: its five stands (df dn seat cn cf) as dots at their heights, 2 on top, 1 at the bottom, on a chip
+const GLW = 36, GLH = 24;
+function roadGlyph(parent, p, x, y, sc) {
+  const g = mk('g', { transform: `translate(${f1(x)},${f1(y)}) scale(${sc || 1})`, 'data-road': rc(p) }, parent);
+  mk('rect', { x: -GLW / 2, y: -GLH / 2, width: GLW, height: GLH, rx: 5, class: 'chip' }, g);
+  const s5 = SEED.stands5(p), hy = v => (ORD.indexOf(v) - 1) * 7;
+  mk('polyline', { points: s5.map((v, k) => `${(k - 2) * 7},${hy(v)}`).join(' '), class: 'wire' }, g);
+  s5.forEach((v, k) => mk('circle', { cx: (k - 2) * 7, cy: hy(v), r: 2.8, class: 'p' + v }, g));
+  return g;
+}
+// a movement: where 2, 0, 1 land, top to bottom
+function moveGlyph(parent, m, x, y, sc) {
+  const g = mk('g', { transform: `translate(${f1(x)},${f1(y)}) scale(${sc || 1})`, 'data-move': m.name }, parent);
+  mk('rect', { x: -12, y: -26, width: 24, height: 52, rx: 5, class: 'chip' }, g);
+  ORD.forEach((v, r) => mk('rect', { x: -7, y: -21 + r * 14.5, width: 14, height: 13, rx: 2, class: 'p' + m.map[v] }, g));
+  return g;
+}
+
+let st = fromHash(location.hash);
+const KEYS = {
+  a: '← → leaves · ↑ ↓ cuts · enter reads its law · [ ] tabs · end start',
+  b: 'a to f write · backspace · ↑ ↓ word · ← → page · end its law · [ ] tabs',
+  c: '← → glyphs · ↑ ↓ rings · 1 to 4 counts · [ ] tabs · end start' };
+const NOTES = {
+  a: 'their 87 maximal families, cut by the walk x, x², x³: a tail of landings, then a lap',
+  b: 'a family reads walks: a law is two words its table cannot tell apart, whatever fills their letters',
+  c: "maxi's 87 = 6 + 72 + 9 on our roads: a pick, a count beside their count, never a match" };
+
+// a: the 87
+const RN = { '87': [0, 52], '81': [56, 104], '1': [108, 258], '80': [108, 156], '43': [160, 258], '37': [160, 258], '6': [56, 258] };
+const RL = [262, 330], RIM = 10;
+const leafAng = i => -Math.PI / 2 + 2 * Math.PI * i / NL;
+function drawA(row) {
+  const leaf = LEAVES[st.leaf], cut = CUTS[cutOf(leaf)], cx = 360, cy = 360, svg = svgOf(row, 720, 720);
+  const groups = NODES.map(nd => {
+    const [r0, r1] = RN[nd.id], on = cut.path.includes(nd.id), g = mk('g', { 'data-node': nd.id, 'data-n': nd.n, 'data-click': 'leaf:' + nd.i0 }, svg);
+    if (r0 === 0) mk('circle', { cx, cy, r: r1, class: 'node' + (on ? ' on' : '') }, g);
+    else mk('path', { d: sector(cx, cy, r0, r1, leafAng(nd.i0), leafAng(nd.i0 + nd.n)), class: 'node' + (on ? ' on' : '') }, g);
+    return g;
+  });
+  NODES.forEach((nd, k) => {     // the words after every sector, so none is drawn over
+    const [r0, r1] = RN[nd.id], g = mk('g', { 'data-click': groups[k].getAttribute('data-click') }, svg), ink = cut.path.includes(nd.id) ? null : 'grey';
+    const a0 = leafAng(nd.i0), a1 = leafAng(nd.i0 + nd.n), am = (a0 + a1) / 2, rm = (r0 + r1) / 2;
+    if (r0 === 0) {
+      say(g, cx, cy + 6, nd.id, { 'text-anchor': 'middle', 'font-size': 30 });
+      say(g, cx, cy + 24, nd.say, { 'text-anchor': 'middle', class: 'tiny', 'font-size': 11 });
+    } else if ((a1 - a0) * rm < 90) radial(g, cx, cy, r0 + 9, am, nd.id + ' ' + nd.say, { 'font-size': 13, class: ink });
+    else {
+      const [x, y] = polar(cx, cy, rm, am);
+      say(g, x, y - 3, nd.id, { 'text-anchor': 'middle', 'font-size': 18, class: ink });
+      say(g, x, y + 12, nd.say, { 'text-anchor': 'middle', class: 'tiny', 'font-size': 11 });
+    }
+  });
+  LEAVES.forEach((lf, i) => {
+    const a0 = leafAng(i), a1 = leafAng(i + 1), tn = turnOf(lf);
+    const g = mk('g', { 'data-leaf': lf.page, 'data-cut': lf.cut, 'data-turn': tn, 'data-click': 'leaf:' + i }, svg);
+    mk('path', { d: sector(cx, cy, RL[0], RL[1], a0, a1), class: 'leaf tint' + tn }, g);
+    mk('path', { d: sector(cx, cy, RL[1] - RIM, RL[1], a0, a1), class: 'leaf tone' + tn }, g);
+    radial(g, cx, cy, RL[0] + 7, (a0 + a1) / 2, String(lf.page), { 'font-size': 12.5, class: i === st.leaf ? null : 'grey' });
+  });
+  mk('path', { d: sector(cx, cy, RL[0], RL[1], leafAng(st.leaf), leafAng(st.leaf + 1)), class: 'cur', 'data-cursor': leaf.page }, svg);
+  factsA(row);
+}
+function factsA(row) {
+  const leaf = LEAVES[st.leaf], t = leaf.table, cut = CUTS[cutOf(leaf)], tn = turnOf(leaf), lines = factLines(leaf);
+  const svg = svgOf(row, 560, 720), g = mk('g', { transform: 'translate(8,0)', 'data-facts': leaf.page, 'data-lines': lines.join('|') }, svg);
+  say(g, 0, 46, String(leaf.page), { 'font-size': 42 });
+  say(g, 0, 74, '[6, ' + leaf.page + ']   ' + cut.path.join(' › ') + '   ' + cut.name, { class: 'tiny', 'font-size': 13 });
+  lines.forEach((s, k) => {
+    const y = 120 + k * 24, held = k < leaf.holds.length || (k === 0 && !leaf.holds.length);
+    if (held) mk('rect', { x: 0, y: y - 12, width: 13, height: 13, rx: 3, class: 'tone' + (leaf.holds.length ? TURNS.findIndex(q => q.code === leaf.holds[k]) : 0) }, g);
+    say(g, held ? 22 : 0, y, s, { 'font-size': 15 });
+  });
+  // each element walked in the page's table
+  const WY = 340, CW = 30, nMax = Math.max(...SIX_IDS.map(x => walkOf(t, x).seq.length));
+  say(g, 0, WY - 18, 'each element walked: x, x², x³, … then its lap', { class: 'tiny' });
+  SIX_IDS.forEach(x => {
+    const wk = walkOf(t, x), y = WY + x * 33, n = wk.seq.length, cx0 = k => 26 + k * CW;
+    const r = mk('g', { 'data-walk': LETTERS[x], 'data-tail': wk.tail, 'data-lap': wk.lap }, g);
+    say(r, 0, y + 16, LETTERS[x], { 'font-size': 15, class: 'grey' });
+    wk.seq.forEach((p, k) => {
+      mk('rect', { x: cx0(k), y, width: 24, height: 22, rx: 4, class: k >= wk.tail - 1 ? 'chip lap' : 'chip' }, r);
+      say(r, cx0(k) + 12, y + 16, LETTERS[p], { 'text-anchor': 'middle', 'font-size': 14 });
+    });
+    if (n === wk.tail) loop(r, cx0(n - 1) + 12, y, 12, 'back');
+    else arrow(r, [cx0(n - 1) + 12, y - 1], [cx0(wk.tail - 1) + 12, y - 1], 1, 1, 12 + 3 * (n - wk.tail), 'back');
+    say(r, cx0(nMax) + 22, y + 16, 'tail ' + wk.tail + ', lap ' + wk.lap, { class: 'tiny' });
+  });
+  // the tints counted
+  const LY = 584;
+  say(g, 0, LY - 20, 'tinted by the biggest turn held', { class: 'tiny' });
+  TURNS.forEach((q, k) => {
+    const y = LY + k * 23, n = LEAVES.filter(l => turnOf(l) === k).length, lg = mk('g', { 'data-legend': k, 'data-count': n }, g);
+    mk('rect', { x: 0, y: y - 12, width: 13, height: 13, rx: 3, class: 'tone' + k }, lg);
+    if (k === tn) mk('rect', { x: -4, y: y - 16, width: 21, height: 21, rx: 4, class: 'cur', 'stroke-width': 2 }, lg);
+    say(lg, 24, y, q.name + (q.group ? ' (' + q.group + ')' : ''), { 'font-size': 14 });
+    say(lg, 300, y, String(n), { 'font-size': 14, 'text-anchor': 'end' });
+  });
+}
+
+// b: a reader
+const GX = 74, GY = 96, CS = 60, WX = 524, CH = 38, XL = j => WX + 40 + j * (CH + 6);
+function drawB(row) {
+  const leaf = LEAVES[st.leaf], t = leaf.table, svg = svgOf(row, 1330, 600);
+  say(svg, 26, 34, String(leaf.page), { 'font-size': 26 });
+  say(svg, 120, 34, CUTS[cutOf(leaf)].name + '  ·  law ' + leaf.law + '  ·  row x, column y: the cell is x·y', { class: 'tiny', 'font-size': 13 });
+  SIX_IDS.forEach(y => {
+    mk('rect', { x: GX + y * CS + 8, y: GY - 34, width: CS - 16, height: 24, rx: 4, class: 'e' + y }, svg);
+    say(svg, GX + y * CS + CS / 2, GY - 16, LETTERS[y], { 'text-anchor': 'middle', 'font-size': 15, class: 'onTone' });
+  });
+  SIX_IDS.forEach(x => {
+    const hg = mk('g', { 'data-click': 'row:' + x, 'data-rowhead': x }, svg);
+    mk('rect', { x: GX - 40, y: GY + x * CS + 8, width: 30, height: CS - 16, rx: 4, class: 'e' + x }, hg);
+    say(hg, GX - 25, GY + x * CS + CS / 2 + 5, LETTERS[x], { 'text-anchor': 'middle', 'font-size': 15, class: 'onTone' });
+    SIX_IDS.forEach(y => {
+      const v = t[x][y], cg = mk('g', { 'data-click': 'row:' + x, 'data-cell': '' + x + y, 'data-v': LETTERS[v] }, svg);
+      mk('rect', { x: GX + y * CS + 2, y: GY + x * CS + 2, width: CS - 4, height: CS - 4, rx: 5, class: 'e' + v + ' soft' }, cg);
+      say(cg, GX + y * CS + CS / 2, GY + x * CS + CS / 2 + 7, LETTERS[v], { 'text-anchor': 'middle', 'font-size': 20 });
+    });
+  });
+  drawPath(svg, t, st.w[st.line]);
+  [0, 1].forEach(k => drawWord(svg, t, k));
+  const rd = readerOf(t, st.w[0], st.w[1]), vg = mk('g', { 'data-verdict': rd.verdict }, svg), VY = 470;
+  say(vg, WX, VY, { same: 'same', different: 'different', over: 'not tried', empty: 'two words' }[rd.verdict], { 'font-size': 30 });
+  let more = '';
+  if (rd.verdict === 'same') more = 'all ' + rd.of + ' fillings of ' + rd.letters.join(' ') + ' land both on one element: ' + st.w[0] + ' ≈ ' + st.w[1] + ' holds on ' + leaf.page;
+  else if (rd.verdict === 'different') more = (rd.typed ? 'as written' : rd.letters.map((c, k) => c + ' as ' + LETTERS[rd.fill[k]]).join(', ')) + ': ' + LETTERS[rd.pu] + ' against ' + LETTERS[rd.pv] + ', the table tells them apart';
+  else if (rd.verdict === 'over') more = rd.letters.length + ' letters: fillings are tried up to three';
+  else more = 'a word on each line';
+  say(vg, WX, VY + 30, more, { 'font-size': 14, class: 'grey' });
+}
+// the active word's way through the table, from its first letter's row
+function drawPath(svg, t, w) {
+  const p = pathOf(t, w), g = mk('g', { 'data-path': w, 'data-cells': p.cells.map(c => LETTERS[c[0]] + LETTERS[c[1]]).join(' '),
+    'data-tail': p.single ? p.tail : '', 'data-lap': p.single ? p.lap : '' }, svg);
+  if (!w.length) return;
+  const at = ([x, y]) => [GX + y * CS + CS / 2, GY + x * CS + CS / 2], x0 = elementOf(w[0]);
+  mk('rect', { x: GX - 43, y: GY + x0 * CS + 5, width: 36, height: CS - 10, rx: 5, class: 'cur', 'stroke-width': 2, 'data-start': LETTERS[x0] }, g);
+  if (!p.cells.length) return;
+  const seen = {}, top = c => at(c)[1] - CS / 2 + 3, half = CS / 2 - 3;
+  p.cells.forEach((c, k) => {
+    const [cx, cy] = at(c), key = c.join(''), n = seen[key] = (seen[key] || 0) + 1;
+    if (n === 1) mk('rect', { x: cx - half, y: cy - half, width: 2 * half, height: 2 * half, rx: 6, class: 'cur', 'stroke-width': 2 }, g);
+    say(g, cx - CS / 2 + 7 + (n - 1) * 13, cy - CS / 2 + 16, String(k + 1), { class: 'step' });
+    if (k + 1 < p.cells.length) {
+      const nx = p.cells[k + 1];
+      if (nx.join('') === key) loop(g, cx, top(c), half);
+      else arrow(g, [cx, cy], at(nx), 17, 19, 0);
+    }
+  });
+  if (p.single) {
+    const lc = p.cells[p.cells.length - 1], last = at(lc), to = at(p.cells[p.back]);
+    if (p.back === p.cells.length - 1) loop(g, last[0], top(lc), half);
+    else arrow(g, last, to, 17, 19, 22 + Math.abs(last[1] - to[1]) / 8);
+  }
+}
+// a word: its letters, its product, and under it the product so far at each letter (one letter: its walk, tail and lap)
+function drawWord(svg, t, k) {
+  const w = st.w[k], y0 = 66 + k * 180, act = k === st.line, g = mk('g', { 'data-word': k, 'data-text': w, 'data-click': 'line:' + k }, svg);
+  mk('rect', { x: WX - 14, y: y0 - 16, width: 790, height: 156, rx: 8, class: 'box', style: act ? 'stroke:var(--grey)' : null }, g);
+  say(g, WX, y0 + 27, String(k + 1), { 'font-size': 18, class: act ? null : 'grey' });
+  [...w].forEach((c, j) => {
+    mk('rect', { x: XL(j), y: y0, width: CH, height: CH, rx: 5, class: 'e' + elementOf(c) }, g);
+    say(g, XL(j) + CH / 2, y0 + 26, c, { 'text-anchor': 'middle', 'font-size': 20, class: 'onTone' });
+  });
+  if (act) mk('rect', { x: XL(w.length) - 4, y: y0 - 3, width: 3, height: CH + 6, class: 'caret', 'data-caret': k }, g);
+  if (!w.length) return;
+  const pv = productOf(t, w), px = XL(MAXW) + 30;
+  g.setAttribute('data-product', LETTERS[pv]);
+  say(g, px - 18, y0 + 27, '=', { 'font-size': 22, class: 'grey', 'text-anchor': 'middle' });
+  mk('rect', { x: px, y: y0 - 4, width: CH + 8, height: CH + 8, rx: 6, class: 'e' + pv }, g);
+  say(g, px + (CH + 8) / 2, y0 + 28, LETTERS[pv], { 'text-anchor': 'middle', 'font-size': 24, class: 'onTone' });
+  const sy = y0 + CH + 18, SZ = 28, mid = j => XL(j) + CH / 2;
+  if (w.length === 1) {
+    const wk = walkOf(t, elementOf(w)), n = wk.seq.length;
+    say(g, WX, sy + 19, 'walk', { class: 'tiny' });
+    wk.seq.forEach((p, j) => {
+      mk('rect', { x: mid(j) - SZ / 2, y: sy, width: SZ, height: SZ, rx: 4, class: 'e' + p + ' soft' }, g);
+      say(g, mid(j), sy + 20, LETTERS[p], { 'text-anchor': 'middle', 'font-size': 16 });
+      say(g, mid(j), sy + SZ + 16, 'x' + SUP_OF[j + 1], { 'text-anchor': 'middle', class: 'tiny' });
+    });
+    if (n === wk.tail) loop(g, mid(n - 1), sy, SZ / 2, 'back');
+    else arrow(g, [mid(n - 1), sy - 1], [mid(wk.tail - 1), sy - 1], 1, 1, 12 + 4 * (n - wk.tail), 'back');
+    const bx0 = mid(wk.tail - 1) - SZ / 2, bx1 = mid(n - 1) + SZ / 2, by = sy + SZ + 24;
+    mk('path', { d: `M${f1(bx0)},${f1(by - 4)} V${f1(by)} H${f1(bx1)} V${f1(by - 4)}`, class: 'back' }, g);
+    say(g, mid(n - 1) + SZ / 2 + 22, sy + 19, 'tail ' + wk.tail + ', lap ' + wk.lap, { 'font-size': 14, 'data-walk': wk.tail + '.' + wk.lap });
+    say(g, (bx0 + bx1) / 2, by + 14, 'lap', { 'text-anchor': 'middle', class: 'tiny' });
+  } else {
+    say(g, WX, sy + 19, 'so far', { class: 'tiny' });
+    partialsOf(t, w).forEach((p, j) => {
+      mk('rect', { x: mid(j) - SZ / 2, y: sy, width: SZ, height: SZ, rx: 4, class: 'e' + p + ' soft' }, g);
+      say(g, mid(j), sy + 20, LETTERS[p], { 'text-anchor': 'middle', 'font-size': 16 });
+    });
+  }
+}
+
+// c: our side
+const CC = { cx: 382, cy: 374, lapR: 74, sixR: 156, kindR: 288, hexR: 50 };
+const hexAng = k => -Math.PI / 2 + k * Math.PI / 3;
+const kindAng = j => -Math.PI / 2 + Math.PI / 12 + j * Math.PI / 6;
+const kindXY = j => polar(CC.cx, CC.cy, CC.kindR, kindAng(j));
+function glyphXY(g) {
+  if (g.kind === 'six') return polar(CC.cx, CC.cy, CC.sixR, hexAng(g.k));
+  if (g.kind === 'moved') { const [kx, ky] = kindXY(g.ring - 1); return polar(kx, ky, CC.hexR, hexAng(g.k)); }
+  return g.k === 0 ? [CC.cx, CC.cy] : polar(CC.cx, CC.cy, CC.lapR, Math.PI + (g.k - 1) * Math.PI / 4);
+}
+function frameOf(svg, g, partner) {
+  const [x, y] = glyphXY(g), [w, h] = g.kind === 'six' ? [32, 60] : [48, 34];
+  mk('rect', { x: f1(x - w / 2), y: f1(y - h / 2), width: w, height: h, rx: 7, class: 'cur', 'stroke-width': partner ? 2 : 3,
+    'stroke-dasharray': partner ? '5 4' : null, 'data-frame': partner ? 'partner' : 'chosen' }, svg);
+}
+function drawC(row) {
+  const svg = svgOf(row, 1330, 748), lit = new Set(litOf(st.c.count)), gs = GLYPHS[st.c.at], partners = partnersOf(st.c.at);
+  mk('circle', { cx: CC.cx, cy: CC.cy, r: CC.lapR, class: 'ringline' }, svg);
+  mk('polygon', { points: SIX_IDS.map(k => pt(polar(CC.cx, CC.cy, CC.sixR, hexAng(k)))).join(' '), class: 'ringline' }, svg);
+  mk('circle', { cx: CC.cx, cy: CC.cy, r: CC.kindR, class: 'ringline' }, svg);
+  KINDS.forEach((kd, j) => {
+    const [kx, ky] = kindXY(j), kg = mk('g', { 'data-kind': kd, 'data-n': RINGS[j + 1].length }, svg);
+    mk('polygon', { points: SIX_IDS.map(k => pt(polar(kx, ky, CC.hexR, hexAng(k)))).join(' '), class: 'ringline' }, kg);
+    say(kg, kx, ky + 4, kd, { 'text-anchor': 'middle', class: 'tiny', 'font-size': 11 });
+  });
+  [[polar(CC.cx, CC.cy, CC.lapR, -Math.PI / 2 - Math.PI / 8), '9'], [polar(CC.cx, CC.cy, CC.sixR - 6, -Math.PI / 3), '6'],
+    [polar(CC.cx, CC.cy, CC.kindR, -Math.PI / 2), '72']].forEach(([[x, y], s]) => say(svg, x, y + 4, s, { 'text-anchor': 'middle', class: 'tiny' }));
+  GLYPHS.forEach((g, i) => {
+    const [x, y] = glyphXY(g), gg = mk('g', { 'data-click': 'glyph:' + i, 'data-glyph': i, 'data-group': g.kind, class: lit.has(i) ? null : 'dim' }, svg);
+    if (g.kind === 'six') {
+      moveGlyph(gg, g.move, x, y);
+      say(gg, x, y + 42, g.move.name, { 'text-anchor': 'middle', class: 'tiny', 'font-size': 11 });
+    } else roadGlyph(gg, g.road, x, y, 1.12);
+  });
+  partners.forEach(j => frameOf(svg, GLYPHS[j], true));
+  frameOf(svg, gs, false);
+  detailC(svg, gs, partners);
+  countsC(svg);
+  barsC(svg);
+}
+const formulaOf = m => 'x → ' + (m.a === 1 ? 'x' : '2x') + (m.b ? ' + ' + m.b : '');
+function detailC(svg, gs, partners) {
+  const DX = 790, g = mk('g', { 'data-detail': gs.kind, 'data-partners': partners.map(j => (GLYPHS[j].road ? rc(GLYPHS[j].road) : '')).join(' ') }, svg);
+  const lines = [];
+  if (gs.kind === 'six') {
+    const m = gs.move;
+    ORD.forEach((v, r) => {
+      const y = 40 + r * 44;
+      mk('rect', { x: DX, y, width: 34, height: 34, rx: 4, class: 'd' + v }, g);
+      say(g, DX + 17, y + 24, String(v), { 'text-anchor': 'middle', 'font-size': 20, class: 'p' + v });
+      arrow(g, [DX + 34, y + 17], [DX + 92, y + 17], 4, 2, 0, 'back');
+      mk('rect', { x: DX + 96, y, width: 34, height: 34, rx: 4, class: 'd' + m.map[v] }, g);
+      say(g, DX + 113, y + 24, String(m.map[v]), { 'text-anchor': 'middle', 'font-size': 20, class: 'p' + m.map[v] });
+    });
+    say(g, DX + 160, 62, m.name, { 'font-size': 20 });
+    lines.push(formulaOf(m) + ', on a road every stand', m.a === 1 && m.b === 0 ? 'holds every road' : 'moves all 72, holds none',
+      'lit: its road in each of the 12 kinds');
+  } else {
+    roadGlyph(g, gs.road, DX + 52, 66, 2.6);
+    digits(g, DX + 124, 78, gs.road, 32, 'start');
+    if (gs.kind === 'moved') {
+      const mr = SEED.mirror(gs.road);
+      lines.push('kind ' + gs.pattern + ': the six on ' + rc(baseOf(gs.pattern)), SIXM[gs.k].name + ' takes ' + rc(baseOf(gs.pattern)) + ' to it',
+        'the mirror moves it to ' + rc(mr) + ', kind ' + patternOf(mr));
+    } else {
+      const fl = SEED.EIGHT.flip(gs.road);
+      lines.push('the mirror holds it', gs.k === 0 ? 'the hub, its own flip' : 'its flip ' + rc(fl) + ', four round the lap',
+        'done far ' + gs.road[0] + ', done near ' + gs.road[1]);
+    }
+  }
+  lines.forEach((s, k) => say(g, gs.kind === 'six' ? DX + 160 : DX, (gs.kind === 'six' ? 92 : 138) + k * 24, s, { 'font-size': 14, class: k ? 'grey' : null }));
+}
+function countsC(svg) {
+  const DX = 790, Y0 = 268;
+  say(svg, DX, Y0 - 32, "maxi's counts", { class: 'tiny' });
+  COUNTS.forEach((cn, k) => {
+    const y = Y0 + k * 34, on = st.c.count === k + 1, cg = mk('g', { 'data-click': 'count:' + (k + 1), 'data-count': k + 1, 'data-lit': litOf(k + 1).length }, svg);
+    mk('rect', { x: DX - 8, y: y - 22, width: 500, height: 30, rx: 5, class: on ? 'cur' : 'box', 'stroke-width': on ? 2 : 1 }, cg);
+    say(cg, DX + 4, y, String(k + 1), { class: 'tiny' });
+    say(cg, DX + 28, y, cn.text, { 'font-size': 17, class: on ? null : 'grey' });
+    say(cg, DX + 214, y, cn.say, { class: 'tiny' });
+  });
+}
+function barsC(svg) {
+  const DX = 790, U = 5.6;
+  [['theirs, the walk cut: they list', THEIRS, 450], ['ours, the mirror on the roads: we reach', OURS, 534]].forEach(([lab, segs, y]) => {
+    say(svg, DX, y - 12, lab, { class: 'tiny' });
+    let x = DX;
+    segs.forEach(sg => {
+      const w = sg.n * U, bg = mk('g', { 'data-bar': sg.n }, svg);
+      mk('rect', { x: f1(x), y, width: f1(w - 2), height: 28, rx: 3, class: 'seg' }, bg);
+      if (w > 120) say(bg, x + 8, y + 19, sg.n + ' ' + sg.say, { 'font-size': 13 });
+      else say(bg, x + (w - 2) / 2, w > 20 ? y + 19 : y + 44, String(sg.n), { 'font-size': 13, 'text-anchor': 'middle' });
+      x += w;
+    });
+  });
+  const x81 = DX + 81 * U - 1;
+  mk('line', { x1: f1(x81), y1: 432, x2: f1(x81), y2: 580, class: 'ringline' }, svg);
+  say(svg, x81 - 6, 590, 'both 81 + 6', { class: 'tiny', 'text-anchor': 'end' });
+  const sg = mk('g', { 'data-sign': 'pick' }, svg);
+  mk('rect', { x: DX - 8, y: 626, width: 500, height: 66, rx: 6, class: 'sign' }, sg);
+  say(sg, DX + 8, 654, 'a pick, never a match', { 'font-size': 19 });
+  say(sg, DX + 8, 678, 'a reader cannot see home: their 81 to our roads stays open', { class: 'tiny' });
+}
+
+function render() {
+  const main = document.getElementById('main');
+  main.textContent = '';
+  document.querySelectorAll('#bar .tab').forEach(b => b.classList.toggle('on', b.dataset.tab === st.tab));
+  document.getElementById('keys').textContent = KEYS[st.tab];
+  const panel = document.createElement('div');
+  panel.className = 'panel';
+  main.appendChild(panel);
+  const note = document.createElement('div');
+  note.className = 'note';
+  note.style.maxWidth = 'none';
+  note.textContent = NOTES[st.tab];
+  panel.appendChild(note);
+  const row = document.createElement('div');
+  row.className = 'row';
+  panel.appendChild(row);
+  ({ a: drawA, b: drawB, c: drawC })[st.tab](row);
+  const h = hashOf(st);
+  if (location.hash.slice(1) !== h) { try { history.replaceState(null, '', '#' + h); } catch (err) { location.hash = h; } }
+}
+function go(next) { if (hashOf(next) !== hashOf(st)) { st = next; render(); } }
+document.addEventListener('keydown', ev => {
+  if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  const k = ev.key;
+  if (k === '[' || k === ']') go(Object.assign({}, st, { tab: TABS[(TABS.indexOf(st.tab) + (k === ']' ? 1 : TABS.length - 1)) % TABS.length] }));
+  else go(({ a: pressA, b: pressB, c: pressC })[st.tab](st, k));
+  if (['Backspace', 'Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'End', '[', ']', ' '].includes(k)) ev.preventDefault();
+});
+document.addEventListener('click', ev => {
+  const t = ev.target && ev.target.closest ? ev.target.closest('[data-click]') : null;
+  if (!t) return;
+  const [kind, u] = t.getAttribute('data-click').split(':');
+  if (kind === 'tab') { if (t.blur) t.blur(); go(Object.assign({}, st, { tab: u })); }
+  else if (kind === 'leaf') go(withLeaf(st, +u));
+  else if (kind === 'row') go(clickRow(st, +u));
+  else if (kind === 'line') go(Object.assign({}, st, { line: +u }));
+  else if (kind === 'glyph') go(Object.assign({}, st, { c: Object.assign({}, st.c, { at: +u }) }));
+  else if (kind === 'count') go(pressC(st, u));
+});
+window.addEventListener('hashchange', () => go(fromHash(location.hash)));
+
+// ?selftest: the page presses its own keys and clicks through the real listeners and checks what it drew
+function selftest() {
+  const lines = [];
+  let nOk = 0, nBad = 0;
+  const check = (c, m) => { if (c) nOk++; else nBad++; lines.push((c ? 'ok ' : 'FAIL ') + m); };
+  const key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+  const keys = ks => ks.forEach(key);
+  const one = q => document.querySelector(q), all = q => [...document.querySelectorAll(q)];
+  const click = q => { const e = one(q); if (e) e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); return !!e; };
+  const kept = () => location.hash.slice(1) === hashOf(st) && hashOf(fromHash(location.hash)) === hashOf(st);
+  const verdict = () => one('[data-verdict]').dataset.verdict;
+  const saved = location.hash;
+  try {
+    // the bar
+    check(click('#bar .tab[data-tab="c"]') && st.tab === 'c' && one('#bar .tab.on').dataset.tab === 'c', 'bar: a click on tab c opens it');
+    key(']'); check(st.tab === 'a', 'bar: ] wraps round to a');
+    key('['); check(st.tab === 'c', 'bar: [ steps back to c');
+    keys(['[', '[']); check(st.tab === 'a', 'bar: [ [ back to a');
+    // a
+    key('End');
+    check(all('[data-leaf]').length === 87 && st.leaf === 0 && one('[data-cursor]').dataset.cursor === '15646', 'a: 87 leaves, end on the hub 15646');
+    const byCut = CUTS.map(c => all(`[data-leaf][data-cut="${c.key}"]`).length).join(' ');
+    check(byCut === '1 43 37 6', 'a: by the walk cut ' + byCut);
+    const byTurn = TURNS.map((q, k) => all(`[data-leaf][data-turn="${k}"]`).length).join(' ');
+    check(byTurn === '44 22 12 6 2 1' && TURNS.every((q, k) => one(`[data-legend="${k}"]`).dataset.count === byTurn.split(' ')[k]), 'a: tinted by the biggest turn held, legend agreeing: ' + byTurn);
+    check(NODES.every(nd => one(`[data-node="${nd.id}"]`).dataset.n === nd.id), 'a: each cut holds its count: ' + NODES.map(nd => nd.id).join(' '));
+    const seen = [];
+    let shown = 0;
+    for (let i = 0; i < NL; i++) {
+      const f = one('[data-facts]'), lf = LEAVES[st.leaf];
+      seen.push(+f.dataset.facts);
+      const walks = all('[data-walk][data-tail]').map(e => [+e.dataset.tail, +e.dataset.lap]);
+      const tail = Math.max(...walks.map(q => q[0])), lap = walks.reduce((m, q) => m * q[1] / gcd(m, q[1]), 1);
+      if (one('[data-cursor]').dataset.cursor === f.dataset.facts && f.dataset.lines === factLines(lf).join('|') && walks.length === 6 && tail === lf.tail && lap === lf.lap) shown++;
+      key('ArrowRight');
+    }
+    check(seen.join() === LEAVES.map(l => l.page).join() && st.leaf === 0, 'a: → walks all 87 leaves in blah.md\'s order and comes round');
+    check(shown === 87, 'a: at each leaf blah.md\'s facts, and its six walks give its tail and lap (' + shown + ')');
+    const firsts = [];
+    for (let k = 0; k < 4; k++) { key('ArrowDown'); firsts.push(LEAVES[st.leaf].page); }
+    check(firsts.join(' ') === '9739 11395 14897 15646', 'a: ↓ jumps the cuts: ' + firsts.join(' '));
+    key('ArrowUp'); check(LEAVES[st.leaf].page === 14897, 'a: ↑ jumps back to the six');
+    click('[data-leaf="4337"]');
+    check(LEAVES[st.leaf].page === 4337 && one('[data-facts]').dataset.lines.includes('law x ≈ x⁷ …') && one('[data-legend="5"] .cur'), 'a: a click picks 4337: law x ≈ x⁷, S₃ in the legend');
+    click('[data-node="43"]'); check(LEAVES[st.leaf].page === 9739, 'a: a click on 43 goes to its first leaf');
+    check(kept(), 'a: the hash holds the leaf');
+    // b
+    click('[data-leaf="4337"]'); key('Enter');
+    check(st.tab === 'b' && LEAVES[st.leaf].page === 4337 && st.w.join(' ') === 'a aaaaaaa' && verdict() === 'same', 'b: enter on 4337 reads its law, a ≈ aaaaaaa: same');
+    keys(['ArrowDown', 'b', 'End']);
+    check(st.w.join(' ') === 'a aaaaaaa' && st.line === 0 && verdict() === 'same', 'b: end writes the law back, the first word active');
+    key('Backspace'); check(st.w[0] === '' && verdict() === 'empty', 'b: backspace takes the letter back: no verdict');
+    keys(['c']);
+    const wc = walkOf(LEAVES[st.leaf].table, 2), pth = one('[data-path]');
+    check(pth.dataset.tail === String(wc.tail) && pth.dataset.lap === String(wc.lap) && all('[data-path] rect.cur').length === wc.seq.length + 1
+      && pth.dataset.cells === wc.seq.map(p => LETTERS[p] + 'c').join(' '), 'b: one letter c walks c, c², … down its column: tail ' + wc.tail + ', lap ' + wc.lap);
+    check(verdict() === 'different', 'b: c against aaaaaaa: different');
+    let laws = 0;
+    for (let i = 0; i < NL; i++) { key('End'); if (verdict() === 'same' && st.w.join(' ') === lawWords(LEAVES[st.leaf].law).join(' ')) laws++; key('ArrowRight'); }
+    check(laws === 87 && LEAVES[st.leaf].page === 4337, 'b: ← → step the pages, end writes each one\'s law: same on all ' + laws);
+    keys(['ArrowRight', 'End']);
+    check(LEAVES[st.leaf].page === 15646 && st.w.join(' ') === 'a aa' && verdict() === 'same', 'b: on the hub a ≈ aa: same');
+    keys(['b', 'ArrowDown', 'b', 'a']);
+    check(st.w.join(' ') === 'ab aaba' && st.line === 1 && one('[data-caret="1"]'), 'b: ↓ moves the writing to the second word');
+    key('Backspace'); keys(['Backspace', 'Backspace', 'b', 'a']);
+    check(st.w[1] === 'aba' && verdict() === 'different', 'b: ab against aba on the hub: different');
+    click('[data-cell="35"]');
+    check(st.w[1] === 'abad', 'b: a click on a cell in row d writes d');
+    click('[data-word="0"]'); check(st.line === 0, 'b: a click on the first word makes it the one written');
+    const cells = one('[data-path]').dataset.cells.split(' '), ps = partialsOf(LEAVES[st.leaf].table, st.w[0]);
+    check(cells.length === st.w[0].length - 1 && cells.every((c, k) => c === LETTERS[ps[k]] + st.w[0][k + 1]) && one('[data-word="0"]').dataset.product === LETTERS[ps[ps.length - 1]], 'b: the path runs row the product so far, column the next letter');
+    keys(['c', 'd']); check(verdict() === 'over', 'b: four letters: not tried');
+    for (let i = 0; i < 20; i++) key('a');
+    check(st.w[0].length === MAXW, 'b: a word stops at ' + MAXW + ' letters');
+    key('ArrowLeft');
+    check(LEAVES[st.leaf].page === 4337 && st.w[0].length === MAXW, 'b: ← steps the page and keeps the words');
+    check(kept(), 'b: the hash holds the page, the words and the line');
+    key('End'); check(st.w.join(' ') === 'a aaaaaaa' && st.line === 0, 'b: end writes the page\'s law again');
+    // c
+    key(']'); key('End');
+    check(st.tab === 'c' && all('[data-glyph]').length === 87, 'c: 87 glyphs');
+    const grp = ['six', 'moved', 'held'].map(k => all(`[data-group="${k}"]`).length).join(' + ');
+    check(grp === '6 + 72 + 9', 'c: ' + grp);
+    check(all('[data-kind]').length === 12 && all('[data-kind]').every(e => e.dataset.n === '6'), 'c: the 72 in 12 kinds of six');
+    const seenC = new Set();
+    for (let i = 0; i < 87; i++) { seenC.add(st.c.at); key('ArrowRight'); }
+    check(seenC.size === 87 && st.c.at === 0, 'c: → walks all 87 and comes round');
+    const p6 = one('[data-detail]').dataset.partners.split(' ');
+    check(one('[data-detail]').dataset.detail === 'six' && p6.length === 12 && new Set(p6.map(c => patternOf(c.split('').map(Number)))).size === 12, 'c: the pass lights one road in each kind');
+    key('ArrowDown');
+    const g1 = GLYPHS[st.c.at], pm = one('[data-detail]').dataset.partners;
+    check(g1.kind === 'moved' && g1.ring === 1 && pm === rc(SEED.mirror(g1.road)) && all('[data-frame="partner"]').length === 1, 'c: ↓ to the first kind, its mirror lit: ' + rc(g1.road) + ' to ' + pm);
+    keys(['ArrowUp', 'ArrowUp']);
+    const g9 = GLYPHS[st.c.at];
+    check(g9.kind === 'held' && g9.k === 0 && rc(g9.road) === '0000' && one('[data-detail]').dataset.partners === '' && !one('[data-frame="partner"]'), 'c: ↑ ↑ round to the nine\'s hub, its own flip');
+    let across = 0;
+    for (let k = 1; k <= 8; k++) {
+      click(`[data-glyph="${glyphAt(13, k)}"]`);
+      const fl = glyphOfRoad(SEED.EIGHT.flip(GLYPHS[st.c.at].road));
+      if (GLYPHS[fl].k === (k + 3) % 8 + 1 && one('[data-frame="partner"]')) across++;
+    }
+    check(across === 8, 'c: each of the eight round the hub has its flip four along (' + across + ')');
+    const litN = [1, 2, 3, 4].map(n => { key(String(n)); return 87 - all('[data-glyph].dim').length; });
+    check(litN.join(' ') === '87 72 15 51', 'c: 1 to 4 light 87, 72, 15, 51');
+    key('4'); check(st.c.count === 0 && all('[data-glyph].dim').length === 0, 'c: 4 again clears');
+    click('[data-count="2"]'); check(st.c.count === 2, 'c: a click on a count lights it');
+    const sign = one('[data-sign]').textContent;
+    check(sign.includes('a pick') && sign.includes('never a match'), 'c: signed a pick, never a match');
+    check(kept(), 'c: the hash holds the glyph and the count');
+    key('End'); check(st.c.at === 0 && st.c.count === 0, 'c: end goes back to the start');
+  } catch (err) { check(false, 'selftest threw: ' + err.message); }
+  st = fromHash(saved);
+  render();
+  document.getElementById('test').textContent = lines.join('\n') + '\nselftest: ' + nOk + ' ok, ' + nBad + ' FAIL';
+}
+render();
+if (/[?&]selftest\b/.test(location.search)) selftest();
+</script>
+</body>
+</html>

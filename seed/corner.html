@@ -1,0 +1,523 @@
+<!doctype html>
+<!--
+corner.html: corner-on. a cube of points seen down its diagonal x = y = z: two points that differ by (k, k, k) land on one
+spot, so the view forgets the level, as a string of steps does (adding the same to every stand moves no step). the square grid
+of stands is the absolute view (dc, the god view); the same grid seen corner-on is the hexagon, the relative view (ac/t, the
+first person).
+tabs:
+  the cube     the bit cube (2x2x2, its digits 0 and 1 drawn as home and low) or the trit cube (3x3x3) as points, turned by a
+               slider from face-on (a square grid) to corner-on (a hexagon); a point coloured by its first digit; corner-on the
+               hub holds 000 111 (222); spots and points counted, and the stacks.
+  relocation   a walk of five stands; its three lines (done doing could) are points of the trit cube. r adds 1 to every stand:
+               face-on (done hidden) the path jumps; corner-on on the ring (each line told from its own now, the level hidden)
+               it stays, and the steps under the walk never change. the two other levels ride dashed.
+  the square   the 3x3 of two stands (rows the from stand, columns the to stand, a cell coloured by its step, column - row)
+               beside its fold: the three holds on the hub, the six others round the rim by sort.html's HEXDIR6, steps
+               1 2 1 2 1 2. the cursor's cell lights its spot.
+  counts       the n-cube corner-on for n = 1 to 4, n^3 - (n-1)^3 spots, 1 7 19 37, a dot as big as its stack; the trit cube
+               from home's corner: the 19 that hold a home in front, the 8 that hold none (binary's corners) faint behind.
+keys: [ ] the tabs; end the start (the tab kept). cube: left right turn, b bits or trits. relocation: left right the stand, up
+  down or 0 1 2 set it, r adds 1 to all. square: arrows move the cell, wrapping. counts: arrows tilt off the diagonal.
+  clicks: the tabs, the slider, the cube picks, the walk's cells, the grid's cells, the hexagon's spots.
+  the hash holds it all: #tab/turnN/nN/walkDDDDD/atN/cellFT/tiltA_B, and a refresh restores it.
+rules: seed.js (M, ORD, toSigned, neg, relocate, arrivals, LINES, kind); zgen/corner.py (1 7 19 37, 000 and 111 share the bit
+  hub, 19 front and 8 behind, 9 shapes of 3 on the ring); at/seed/60-connections.md 3; its.md (the cube seen corner-on);
+  view2.0 grid.html (cell = column - row), sort.html (HEXDIR6), paper.html (the cube tab). drawn axes in the house order 2 0 1:
+  the second digit up, the third across with high on the left, the first toward you; corner-on looks in from the all-high
+  corner. ?selftest drives the keys and clicks; zgen/check_corner.js runs the rules under node.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>corner-on</title>
+<link rel="stylesheet" href="seed.css">
+<style>
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .side { gap: 14px; padding-top: 8px; min-width: 330px; }
+  .stat { display: flex; align-items: baseline; gap: 10px; }
+  .stat .big { font-size: 46px; min-width: 2.2ch; text-align: right; }
+  input[type=range] { width: 300px; accent-color: var(--g1); }
+  button.pick { font: 13px var(--mono); color: var(--grey); background: none; border: 1px solid var(--faint); border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+  button.pick.on { color: var(--bg); background: var(--ink); border-color: var(--ink); }
+  .side { align-self: center; }
+  .quad { display: grid; grid-template-columns: repeat(2, 250px); gap: 10px; }
+  .cap { font: 13px var(--mono); color: var(--grey); }
+  svg text { pointer-events: none; }
+  svg .edge { stroke: var(--faint); stroke-width: 1.3; }
+  svg circle.pt { stroke: var(--bg); stroke-width: 1.6; }
+  svg circle.behind { fill-opacity: 0.26; stroke-opacity: 0.3; }
+  svg .ring { fill: none; stroke: var(--faint); stroke-width: 2; }
+  svg .path { fill: none; stroke: var(--ink); stroke-width: 2.4; }
+  svg .ghost { fill: none; stroke: var(--grey); stroke-width: 1.6; stroke-dasharray: 6 6; opacity: 0.55; }
+  svg .slot { fill: var(--off); stroke: var(--faint); cursor: pointer; }
+  svg .cell { stroke: var(--bg); stroke-width: 2; cursor: pointer; }
+  svg .tiny { font-size: 12px; fill: var(--grey); }
+  svg .dig { font-size: 17px; }
+  svg .mid { text-anchor: middle; }
+  svg .pair { font-size: 17px; fill: var(--ink); text-anchor: middle; }
+  svg .lit { fill: var(--hi); font-weight: 700; }
+  svg .hubl { font-size: 15px; }
+  svg .count { font-size: 30px; fill: var(--ink); text-anchor: middle; }
+  svg .arrow { fill: var(--ink); }
+  svg .wl { font-size: 14px; fill: var(--ink); }
+  svg .hubl, svg .wl, svg .tiny { paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
+</style>
+</head>
+<body>
+<div id="bar"><a class="home" href="index.html">seed</a><h1>corner-on</h1><div class="tabs"><button class="tab" data-tab="cube">the cube</button><button class="tab" data-tab="relocation">relocation</button><button class="tab" data-tab="square">the square</button><button class="tab" data-tab="counts">counts</button></div><span class="keys" id="keys"></span></div>
+<main id="main"></main>
+<div id="test"></div>
+<script src="seed.js"></script>
+<script>
+// ---- rules
+// pure: nothing here touches the page, so zgen/check_corner.js runs it under node with SEED in scope
+const M3 = SEED.M, ORD = SEED.ORD, sgn = SEED.toSigned;
+const TABS = ['cube', 'relocation', 'square', 'counts'];
+const TURNS = 12;                                           // the slider: 0 face-on, 12 corner-on
+const YAW = Math.PI / 4, PITCH = Math.atan(Math.SQRT1_2);   // 45 degrees round, then 35.26 over: the all-high corner faces you
+const TILT = Math.PI / 36, TILTMAX = 6;                     // the counts tab's tilt off the diagonal, 5 degrees a step
+// a digit as a drawn coordinate. the trit cube in the house order: high +1, home 0, low -1. the bit cube's digits are home
+// and low, 0 at +1 and 1 at -1. the counts tab's n-cubes in the place codec, home at the viewer's corner: (n - 1) / 2 - d
+const cubeCoord = (d, n) => (n === 3 ? sgn(d) : d === 0 ? 1 : -1);
+const placeCoord = (d, n) => (n - 1) / 2 - d;
+const cubeDigits = n => { const out = []; for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) for (let c = 0; c < n; c++) out.push([a, b, c]); return out; };
+const cubeCoords = n => cubeDigits(n).map(p => p.map(d => cubeCoord(d, n)));
+const placeCoords = n => cubeDigits(n).map(p => p.map(d => placeCoord(d, n)));
+// data to the world: the first digit toward you (face-on it is hidden), the second up, the third across with high on the
+// left (columns 2 0 1, as grid.html lays them). x right, y up, z toward the viewer
+const world = c => [-c[2], c[1], c[0]];
+// the view at turn t: a yaw then a pitch, each t / TURNS of the way, plus an extra tilt [yaw, pitch] in radians
+function view(c, t, tilt) {
+  const [x0, y0, z0] = world(c), f = t / TURNS, a = YAW * f + (tilt ? tilt[0] : 0), b = PITCH * f + (tilt ? tilt[1] : 0);
+  const x1 = x0 * Math.cos(a) + z0 * Math.sin(a), z1 = -x0 * Math.sin(a) + z0 * Math.cos(a);
+  return [x1, y0 * Math.cos(b) - z1 * Math.sin(b), y0 * Math.sin(b) + z1 * Math.cos(b)];
+}
+// a spot: where a point lands on screen, to a millionth
+const spotKey = v => [v[0], v[1]].map(x => (Math.round(x * 1e6) / 1e6 + 0).toFixed(6)).join(',');
+const spotsOf = (cs, t, tilt) => new Set(cs.map(c => spotKey(view(c, t, tilt)))).size;
+// the stacks: how many points share each spot, as a tally {size: how many spots}
+const stacksOf = (cs, t, tilt) => {
+  const m = new Map(); for (const c of cs) { const k = spotKey(view(c, t, tilt)); m.set(k, (m.get(k) || 0) + 1); }
+  const tally = {}; for (const v of m.values()) tally[v] = (tally[v] || 0) + 1; return tally;
+};
+// the hub: the points that land corner-on in the middle, in the house order
+const hubOf = n => cubeDigits(n).filter(p => spotKey(view(p.map(d => cubeCoord(d, n)), TURNS)) === spotKey([0, 0]))
+  .map(p => p.join('')).sort((u, v) => ORD.indexOf(+u[0]) - ORD.indexOf(+v[0]));
+
+// relocation: a walk of five stands; its three lines (done doing could) are points of the trit cube
+const WALK0 = [2, 0, 1, 1, 0];
+const linesOf = w => [0, 1, 2].map(k => w.slice(k, k + 3));
+const lift = w => SEED.relocate(w, 1);                       // r: every stand one more
+const setStand = (w, i, d) => w.map((v, k) => (k === i ? d : v));
+const standUp = (w, i) => setStand(w, i, M3(w[i] - 1));      // up the strip, the house order 2 0 1, wrapping
+const standDown = (w, i) => setStand(w, i, M3(w[i] + 1));
+// face-on the first stand is hidden: a line shows as (doing, could), the square's row and column
+const faceSpot = l => view(l.map(sgn), 0);
+// corner-on on the ring: the line told from its own now (doing at home) seen down the diagonal. a relocation moves only
+// the level, which this view hides. nouns sit on the hub, the 18 merges on the six round it, the 6 movements far out
+const ringRep = l => SEED.relocate(l, SEED.neg(l[1]));
+const ringSpot = l => view(ringRep(l).map(sgn), TURNS);
+const RINGREPS = SEED.LINES.filter(l => l[1] === 0);          // the 9 shapes, each told from its now
+
+// the square: a cell [row, column] in the house order, rows the from stand, columns the to stand; its step column - row
+const HOMECELL = [1, 1];
+const cellFrom = q => ORD[q[0]], cellTo = q => ORD[q[1]];
+const cellStep = q => M3(cellTo(q) - cellFrom(q));
+const CELLS = [0, 1, 2].flatMap(i => [0, 1, 2].map(j => [i, j]));
+// sort.html's hexagon round a place: T (-1,0), RT (-1,1), RB (0,1), B (1,0), LB (1,-1), LT (0,-1); the diagonal sits behind
+// the centre. folded from home (0 to 0) the three holds land on the hub and the six others go round the rim
+const HEXDIR6 = { C: [0, 0], T: [-1, 0], RT: [-1, 1], RB: [0, 1], B: [1, 0], LB: [1, -1], LT: [0, -1] };
+const RIM = ['T', 'RT', 'RB', 'B', 'LB', 'LT'];
+const wrap1 = v => ((((v + 1) % 3) + 3) % 3) - 1;
+const foldOf = q => {
+  const di = wrap1(q[0] - HOMECELL[0]), dj = wrap1(q[1] - HOMECELL[1]);
+  return di === dj ? 'C' : RIM.find(k => HEXDIR6[k][0] === di && HEXDIR6[k][1] === dj);
+};
+const cellsAt = k => CELLS.filter(q => foldOf(q) === k);
+const moveCell = (q, key) => key === 'ArrowRight' ? [q[0], (q[1] + 1) % 3] : key === 'ArrowLeft' ? [q[0], (q[1] + 2) % 3]
+  : key === 'ArrowDown' ? [(q[0] + 1) % 3, q[1]] : key === 'ArrowUp' ? [(q[0] + 2) % 3, q[1]] : q.slice();
+
+// counts: from home's corner the cells that hold a home stand in front
+const TILT0 = [1, 0];
+const holdsHome = p => p.includes(0);
+const clampTilt = v => Math.max(-TILTMAX, Math.min(TILTMAX, Math.trunc(v)));
+const tiltMove = (tl, key) => key === 'ArrowRight' ? [clampTilt(tl[0] + 1), tl[1]] : key === 'ArrowLeft' ? [clampTilt(tl[0] - 1), tl[1]]
+  : key === 'ArrowUp' ? [tl[0], clampTilt(tl[1] + 1)] : key === 'ArrowDown' ? [tl[0], clampTilt(tl[1] - 1)] : tl.slice();
+
+// the state and its hash: the tab and every tab's place
+const START = () => ({ tab: 'cube', turn: TURNS, n: 3, walk: WALK0.slice(), at: 0, cell: HOMECELL.slice(), tilt: TILT0.slice() });
+const hashOf = st => '#' + [st.tab, 'turn' + st.turn, 'n' + st.n, 'walk' + st.walk.join(''), 'at' + st.at,
+  'cell' + cellFrom(st.cell) + cellTo(st.cell), 'tilt' + st.tilt.join('_')].join('/');
+function fromHash(h) {
+  const st = START(), parts = String(h || '').replace(/^#/, '').split('/');
+  if (TABS.includes(parts[0])) st.tab = parts[0];
+  for (const p of parts.slice(1)) {
+    let m;
+    if ((m = /^turn(\d+)$/.exec(p))) st.turn = Math.min(TURNS, +m[1]);
+    else if ((m = /^n([23])$/.exec(p))) st.n = +m[1];
+    else if ((m = /^walk([012]{5})$/.exec(p))) st.walk = m[1].split('').map(Number);
+    else if ((m = /^at([0-4])$/.exec(p))) st.at = +m[1];
+    else if ((m = /^cell([012])([012])$/.exec(p))) st.cell = [ORD.indexOf(+m[1]), ORD.indexOf(+m[2])];
+    else if ((m = /^tilt(-?\d+)_(-?\d+)$/.exec(p))) st.tilt = [clampTilt(+m[1]), clampTilt(+m[2])];
+  }
+  return st;
+}
+// a key on a state: the next state. [ ] the tabs, end the start with the tab kept, the rest per tab
+const KEYSET = ['[', ']', 'End', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'b', 'r', '0', '1', '2'];
+function press(st, key) {
+  const s = { ...st, walk: st.walk.slice(), cell: st.cell.slice(), tilt: st.tilt.slice() };
+  if (key === ']' || key === '[') { s.tab = TABS[(TABS.indexOf(s.tab) + (key === ']' ? 1 : TABS.length - 1)) % TABS.length]; return s; }
+  if (key === 'End') return { ...START(), tab: s.tab };
+  if (s.tab === 'cube') {
+    if (key === 'ArrowRight') s.turn = Math.min(TURNS, s.turn + 1);
+    else if (key === 'ArrowLeft') s.turn = Math.max(0, s.turn - 1);
+    else if (key === 'b') s.n = s.n === 3 ? 2 : 3;
+  } else if (s.tab === 'relocation') {
+    if (key === 'ArrowRight') s.at = (s.at + 1) % 5;
+    else if (key === 'ArrowLeft') s.at = (s.at + 4) % 5;
+    else if (key === 'ArrowUp') s.walk = standUp(s.walk, s.at);
+    else if (key === 'ArrowDown') s.walk = standDown(s.walk, s.at);
+    else if (key === '0' || key === '1' || key === '2') { s.walk = setStand(s.walk, s.at, +key); s.at = (s.at + 1) % 5; }
+    else if (key === 'r') s.walk = lift(s.walk);
+  } else if (s.tab === 'square') s.cell = moveCell(s.cell, key);
+  else if (s.tab === 'counts') s.tilt = tiltMove(s.tilt, key);
+  return s;
+}
+// ---- the page
+const NS = 'http://www.w3.org/2000/svg';
+const $ = id => document.getElementById(id);
+const r2 = v => Math.round(v * 100) / 100;
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function txt(parent, x, y, s, cls) { const e = el('text', { x: r2(x), y: r2(y) }, parent); if (cls) e.setAttribute('class', cls); e.textContent = s; return e; }
+const svgIn = (parent, w, h, id) => el('svg', { width: w, height: h, viewBox: `0 0 ${w} ${h}`, id }, parent);
+function box(parent, cls, text) { const d = document.createElement('div'); if (cls) d.className = cls; if (text != null) d.textContent = text; parent.appendChild(d); return d; }
+// a note line: a word with a hyphen never breaks at it
+const note = (parent, text) => { const d = box(parent, 'note'); d.innerHTML = text.replace(/(\S+-\S+)/g, '<span style="white-space: nowrap">$1</span>'); return d; };
+let state = fromHash(location.hash);
+const writeHash = () => { const h = hashOf(state); if (location.hash !== h) history.replaceState(null, '', h); };
+const KEYS = {
+  cube: '←→ turn · b bits or trits · [ ] tabs · end start',
+  relocation: '←→ a stand · ↑↓ or 0 1 2 set it · r all +1 · [ ] tabs · end start',
+  square: 'arrows move · [ ] tabs · end start',
+  counts: 'arrows tilt · [ ] tabs · end start',
+};
+// the edges of a cube of points: two points one apart on one axis
+function cubeEdges(svg, pts, unit, X, Y) {
+  const g = el('g', {}, svg);
+  pts.forEach((a, i) => pts.slice(i + 1).forEach(b => {
+    const dif = a.c.map((v, k) => Math.abs(v - b.c[k]));
+    if (dif.filter(x => x === 0).length === 2 && dif.includes(unit)) el('line', { x1: X(a.v), y1: Y(a.v), x2: X(b.v), y2: Y(b.v), class: 'edge' }, g);
+  }));
+}
+
+// the cube: a slider from face-on to corner-on
+function drawCube(host) {
+  svgIn(host, 660, 660, 'cube');
+  const side = box(host, 'panel side'), row = box(side, 'row');
+  box(row, 'small', 'face-on');
+  const sl = document.createElement('input');
+  Object.assign(sl, { type: 'range', min: 0, max: TURNS, step: 1, id: 'turn' });
+  row.appendChild(sl);
+  box(row, 'small', 'corner-on');
+  sl.addEventListener('input', () => { state.turn = +sl.value; paintCube(); writeHash(); });
+  box(side, 'cap').id = 'turnlab';
+  box(side, 'stat').innerHTML = '<span class="big" id="spots"></span><span class="small">spots</span>';
+  box(side, 'stat').innerHTML = '<span class="big" id="points"></span><span class="small">points</span>';
+  box(side, 'cap').id = 'stacks';
+  const picks = box(side, 'row');
+  [[2, 'bits 2x2x2'], [3, 'trits 3x3x3']].forEach(([n, lab]) => {
+    const b = document.createElement('button');
+    b.className = 'pick' + (state.n === n ? ' on' : ''); b.dataset.n = n; b.textContent = lab;
+    b.addEventListener('click', () => { state.n = n; render(); });
+    picks.appendChild(b);
+  });
+  note(side, 'corner-on, p and p + (k, k, k) share a spot: the view forgets the level');
+  paintCube();
+}
+function paintCube() {
+  const svg = $('cube'), n = state.n, t = state.turn, K = 162, mid = 330;
+  svg.textContent = '';
+  const pts = cubeDigits(n).map(p => { const c = p.map(d => cubeCoord(d, n)); return { p, c, v: view(c, t) }; });
+  const X = v => r2(mid + K * v[0]), Y = v => r2(mid - K * v[1]);
+  cubeEdges(svg, pts, n === 3 ? 1 : 2, X, Y);
+  pts.slice().sort((a, b) => a.v[2] - b.v[2]).forEach(q =>
+    el('circle', { cx: X(q.v), cy: Y(q.v), r: r2(15 + 4 * q.v[2] / Math.sqrt(3)), class: 'pt p' + q.p[0], 'data-p': q.p.join('') }, svg));
+  // labels: the bit cube's spots by their stacks, near first; corner-on the hub in the house order
+  const groups = new Map();
+  pts.forEach(q => { const k = spotKey(q.v); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(q); });
+  for (const [k, g] of groups) {
+    const v = g[0].v;
+    if (t === TURNS && k === spotKey([0, 0])) {
+      const hub = hubOf(n);
+      hub.forEach((s, i) => txt(svg, X(v) + 27, Y(v) + 6 + (i - (hub.length - 1) / 2) * 19, s, 'hubl p' + s[0]));
+    } else if (n === 2) txt(svg, X(v) + 19, Y(v) - 16, g.sort((a, b) => b.v[2] - a.v[2]).map(q => q.p.join('')).join(' '), 'tiny');
+  }
+  const tally = stacksOf(cubeCoords(n), t);
+  $('spots').textContent = spotsOf(cubeCoords(n), t);
+  $('points').textContent = n ** 3;
+  $('stacks').textContent = Object.keys(tally).sort((a, b) => b - a).map((sz, i) => `${tally[sz]}${i ? '' : tally[sz] === 1 ? ' spot' : ' spots'} of ${sz}`).join(', ');
+  $('turn').value = t;
+  $('turnlab').textContent = t === 0 ? 'face-on: a square grid' : t === TURNS ? 'corner-on: down the diagonal' : `turn ${t} of ${TURNS}`;
+}
+
+// relocation: the walk on its strip, face-on and corner-on side by side
+function arrowDefs(svg, id) {
+  const m = el('marker', { id, viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 4.5, markerHeight: 4.5, orient: 'auto' }, el('defs', {}, svg));
+  el('path', { d: 'M0,0 L10,5 L0,10 z', class: 'arrow' }, m);
+}
+function drawWalk(svg, ls, pos, mk) {
+  const ps = ls.map(pos);
+  for (let i = 0; i + 1 < ps.length; i++) {
+    const [x1, y1] = ps[i], [x2, y2] = ps[i + 1], d = Math.hypot(x2 - x1, y2 - y1);
+    if (d < 1) continue;
+    const ux = (x2 - x1) / d, uy = (y2 - y1) / d;
+    el('line', { x1: r2(x1 + ux * 13), y1: r2(y1 + uy * 13), x2: r2(x2 - ux * 15), y2: r2(y2 - uy * 15), class: 'path', 'marker-end': `url(#${mk})` }, svg);
+  }
+  ls.forEach((l, i) => {
+    const [x, y] = ps[i], same = ps.slice(0, i).filter(p => p[0] === x && p[1] === y).length;
+    el('circle', { cx: x, cy: y, r: 11, class: 'pt walkpt p' + l[0], 'data-line': i }, svg);
+    // the label right, above or left, whichever its path leaves clearest (below is the ring's own label)
+    const dirs = [ps[i - 1], ps[i + 1]].filter(p => p && Math.hypot(p[0] - x, p[1] - y) > 1).map(p => { const d = Math.hypot(p[0] - x, p[1] - y); return [(p[0] - x) / d, (p[1] - y) / d]; });
+    const side = [[30, 5, 1, 0], [0, -24, 0, -1], [-30, 5, -1, 0]].map(c => ({ c, cost: Math.max(-1, ...dirs.map(u => u[0] * c[2] + u[1] * c[3])) }))
+      .reduce((m, o) => (o.cost < m.cost - 0.05 ? o : m)).c;
+    const W = +svg.getAttribute('width'), H = +svg.getAttribute('height');
+    const lx = Math.max(18, Math.min(W - 18, x + side[0])), ly = Math.max(14, Math.min(H - 6, y + side[1] - 17 * same));
+    txt(svg, lx, ly, l.join(''), 'wl mid');
+  });
+}
+function drawReloc(host) {
+  const w = state.walk, U = 132, CW = 56, X0 = 50, Y0 = 14;
+  const p1 = box(host, 'panel');
+  box(p1, 'cap', 'the walk: five stands, three lines');
+  const sw = svgIn(p1, X0 + 5 * CW + 8, Y0 + 3 * CW + 62, 'strip');
+  ORD.forEach((v, r) => txt(sw, 22, Y0 + r * CW + CW / 2 + 6, String(v), 'dig mid p' + v));
+  w.forEach((v, i) => ORD.forEach((u, r) => el('rect', { x: X0 + i * CW + 4, y: Y0 + r * CW + 4, width: CW - 8, height: CW - 8, rx: 5,
+    class: u === v ? 'cell d' + v : 'slot', 'data-i': i, 'data-v': u }, sw)));
+  const mid = i => [X0 + i * CW + CW / 2, Y0 + ORD.indexOf(w[i]) * CW + CW / 2];
+  el('polyline', { points: w.map((_, i) => mid(i).join(',')).join(' '), class: 'path', 'pointer-events': 'none' }, sw);
+  const [ax, ay] = mid(state.at);
+  el('rect', { x: ax - CW / 2 + 1, y: ay - CW / 2 + 1, width: CW - 2, height: CW - 2, rx: 7, class: 'cur', id: 'at' }, sw);
+  const YS = Y0 + 3 * CW + 18;
+  txt(sw, 22, YS + 20, 'steps', 'tiny mid');
+  SEED.arrivals(w).forEach((s, i) => {
+    const x = X0 + (i + 1) * CW;
+    el('rect', { x: x - 18, y: YS, width: 36, height: 30, rx: 4, class: 'cell d' + s, 'data-step': i, 'pointer-events': 'none' }, sw);
+    txt(sw, x, YS + 21, String(s), 'pair');
+  });
+  sw.addEventListener('click', e => {
+    const r = e.target.closest('rect[data-i]'); if (!r) return;
+    state.walk = setStand(state.walk, +r.dataset.i, +r.dataset.v); state.at = +r.dataset.i; render();
+  });
+  note(p1, 'r adds 1 to every stand: face-on the path jumps, corner-on it stays, and so do the steps');
+  const lv = k => linesOf(SEED.relocate(w, k));
+  // face-on: done hidden, a line at (doing, could)
+  const p2 = box(host, 'panel');
+  box(p2, 'cap', 'face-on: done hidden');
+  const fs = svgIn(p2, 470, 450, 'face'); arrowDefs(fs, 'ahf');
+  const FX = 246, FY = 230, fxy = v => [r2(FX + U * v[0]), r2(FY - U * v[1])];
+  ORD.forEach(a => ORD.forEach(b => { const [x, y] = fxy(faceSpot([0, a, b])); el('circle', { cx: x, cy: y, r: 20, class: 'ring' }, fs); }));
+  ORD.forEach(v => {
+    txt(fs, 44, fxy(faceSpot([0, v, 0]))[1] + 6, String(v), 'dig mid p' + v);
+    txt(fs, fxy(faceSpot([0, 0, v]))[0], 58, String(v), 'dig mid p' + v);
+  });
+  txt(fs, 44, 430, 'doing', 'tiny mid'); txt(fs, FX, 26, 'could', 'tiny mid');
+  [1, 2].forEach(k => el('polyline', { points: lv(k).map(l => fxy(faceSpot(l)).join(',')).join(' '), class: 'ghost' }, fs));
+  drawWalk(fs, lv(0), l => fxy(faceSpot(l)), 'ahf');
+  // corner-on on the ring: each line told from its own now, the level hidden
+  const p3 = box(host, 'panel');
+  box(p3, 'cap', 'corner-on: the level hidden');
+  const rs = svgIn(p3, 470, 450, 'ring'); arrowDefs(rs, 'ahr');
+  const RX = 235, RY = 215, rxy = v => [r2(RX + U * v[0]), r2(RY - U * v[1])];
+  RINGREPS.forEach(l => { const [x, y] = rxy(ringSpot(l)); el('circle', { cx: x, cy: y, r: 20, class: 'ring' }, rs); txt(rs, x, y + 38, l.join(''), 'tiny mid'); });
+  [1, 2].forEach(k => el('polyline', { points: lv(k).map(l => rxy(ringSpot(l)).join(',')).join(' '), class: 'ghost' }, rs));
+  drawWalk(rs, lv(0), l => rxy(ringSpot(l)), 'ahr');
+}
+
+// the square and its fold
+function drawSquare(host) {
+  const q = state.cell, CW = 120, G0 = 50;
+  const p1 = box(host, 'panel');
+  box(p1, 'cap', 'rows from, columns to; a cell its step');
+  const gs = svgIn(p1, G0 + 3 * CW + 10, G0 + 3 * CW + 10, 'grid');
+  ORD.forEach((v, i) => { txt(gs, 24, G0 + i * CW + CW / 2 + 6, String(v), 'dig mid p' + v); txt(gs, G0 + i * CW + CW / 2, 32, String(v), 'dig mid p' + v); });
+  CELLS.forEach(([i, j]) => {
+    el('rect', { x: G0 + j * CW + 3, y: G0 + i * CW + 3, width: CW - 6, height: CW - 6, rx: 6, class: 'cell d' + cellStep([i, j]), 'data-i': i, 'data-j': j }, gs);
+    txt(gs, G0 + j * CW + CW / 2, G0 + i * CW + CW / 2 + 6, `${ORD[i]}${ORD[j]}`, 'pair' + (i === q[0] && j === q[1] ? ' lit' : ''));
+  });
+  el('rect', { x: G0 + q[1] * CW, y: G0 + q[0] * CW, width: CW, height: CW, rx: 8, class: 'cur', id: 'gcur' }, gs);
+  gs.addEventListener('click', e => { const r = e.target.closest('rect[data-i]'); if (r) { state.cell = [+r.dataset.i, +r.dataset.j]; render(); } });
+  box(p1, 'cap', `${cellFrom(q)} to ${cellTo(q)}: step ${cellStep(q)}`).id = 'readout';
+  const p2 = box(host, 'panel');
+  box(p2, 'cap', 'corner-on: the holds on the hub');
+  const hs = svgIn(p2, 500, 470, 'hex'), HX = 250, HY = 232, R = 172;
+  const ANG = { T: 90, RT: 30, RB: -30, B: -90, LB: 210, LT: 150 };
+  const hpos = k => (k === 'C' ? [HX, HY] : [r2(HX + R * Math.cos(ANG[k] * Math.PI / 180)), r2(HY - R * Math.sin(ANG[k] * Math.PI / 180))]);
+  RIM.forEach((k, i) => {
+    const a = hpos(k), b = hpos(RIM[(i + 1) % 6]);
+    el('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], class: 'edge' }, hs);
+    el('line', { x1: HX, y1: HY, x2: a[0], y2: a[1], class: 'edge' }, hs);
+  });
+  const k0 = foldOf(q);
+  RIM.forEach(k => {
+    const c = cellsAt(k)[0], [x, y] = hpos(k);
+    el('circle', { cx: x, cy: y, r: 46, class: 'cell d' + cellStep(c), 'data-k': k }, hs);
+    txt(hs, x, y + 6, `${cellFrom(c)}${cellTo(c)}`, 'pair' + (k === k0 ? ' lit' : ''));
+  });
+  el('circle', { cx: HX, cy: HY, r: 64, class: 'cell d0', 'data-k': 'C' }, hs);
+  cellsAt('C').sort((a, b) => a[0] - b[0]).forEach((c, i) =>
+    txt(hs, HX, HY + (i - 1) * 25 + 6, `${cellFrom(c)}${cellTo(c)}`, 'pair hold' + (c[0] === q[0] && c[1] === q[1] ? ' lit' : '')));
+  const [lx, ly] = hpos(k0);
+  el('circle', { cx: lx, cy: ly, r: k0 === 'C' ? 70 : 52, class: 'cur', id: 'lit', 'data-at': k0 }, hs);
+  hs.addEventListener('click', e => {
+    const c = e.target.closest('circle[data-k]'); if (!c) return;
+    if (c.dataset.k !== 'C') state.cell = cellsAt(c.dataset.k)[0]; else if (foldOf(state.cell) !== 'C') state.cell = HOMECELL.slice();
+    render();
+  });
+  note(p2, 'the three holds fold into the hub; round the rim the steps go 1 2 1 2 1 2');
+}
+
+// counts: the n-cubes corner-on, and the trit cube from home's corner
+function drawCounts(host) {
+  const p1 = box(host, 'panel');
+  box(p1, 'cap', 'the n-cube corner-on: a dot as big as its stack');
+  const quad = box(p1, 'quad'); quad.id = 'counts';
+  [1, 2, 3, 4].forEach(n => {
+    const s = svgIn(quad, 250, 292, 'n' + n), K = 40, cx = 125, cy = 132, m = new Map();
+    for (const c of placeCoords(n)) { const v = view(c, TURNS), k = spotKey(v); if (!m.has(k)) m.set(k, { v, d: 0 }); m.get(k).d++; }
+    for (const { v, d } of m.values()) el('circle', { cx: r2(cx + K * v[0]), cy: r2(cy - K * v[1]), r: r2(3 + 2.6 * d), class: 'pt p0 spot' }, s);
+    txt(s, 6, 16, `${n}x${n}x${n}`, 'tiny');
+    txt(s, cx, 268, String(m.size), 'count');
+    txt(s, cx, 287, `spots of ${n ** 3} points`, 'tiny mid');
+  });
+  const p2 = box(host, 'panel');
+  box(p2, 'cap', "the trit cube from home's corner");
+  const bs = svgIn(p2, 540, 540, 'home'), K = 140, mid = 270, tl = state.tilt.map(v => v * TILT);
+  const pts = cubeDigits(3).map(p => { const c = p.map(d => placeCoord(d, 3)); return { p, c, v: view(c, TURNS, tl) }; });
+  const X = v => r2(mid + K * v[0]), Y = v => r2(mid - K * v[1]);
+  cubeEdges(bs, pts, 1, X, Y);
+  pts.slice().sort((a, b) => a.v[2] - b.v[2]).forEach(q =>
+    el('circle', { cx: X(q.v), cy: Y(q.v), r: r2(14 + 4 * q.v[2] / Math.sqrt(3)), class: 'pt p' + q.p[0] + (holdsHome(q.p) ? ' front' : ' behind'), 'data-p': q.p.join('') }, bs));
+  const h = pts.find(q => q.p.join('') === '000');
+  txt(bs, X(h.v) + 22, Y(h.v) - 16, '000', 'hubl p0');
+  const nf = pts.filter(q => holdsHome(q.p)).length;
+  const leg = box(p2, 'row');
+  leg.innerHTML = `<span class="stat"><span class="big" id="nfront">${nf}</span><span class="small">in front: each holds a home</span></span>` +
+    `<span class="stat"><span class="big" id="nbehind">${27 - nf}</span><span class="small">behind: none</span></span>`;
+  note(p2, "n³ − (n − 1)³ spots; from home's corner the 19 that hold a home hide the 8 that hold none");
+}
+
+function render() {
+  document.querySelectorAll('#bar .tab').forEach(b => b.classList.toggle('on', b.dataset.tab === state.tab));
+  $('keys').textContent = KEYS[state.tab];
+  const host = $('main'); host.textContent = '';
+  ({ cube: drawCube, relocation: drawReloc, square: drawSquare, counts: drawCounts })[state.tab](host);
+  writeHash();
+}
+document.querySelectorAll('#bar .tab').forEach(b => b.addEventListener('click', () => { state.tab = b.dataset.tab; render(); }));
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || !KEYSET.includes(e.key)) return;
+  e.preventDefault(); state = press(state, e.key); render();
+});
+window.addEventListener('hashchange', () => { state = fromHash(location.hash); render(); });
+
+// ?selftest: the page drives its own keys and clicks and checks what it drew
+function selftest() {
+  const out = [], start = location.hash || hashOf(START());
+  let pass = 0, fail = 0;
+  const ok = (name, v) => { if (v) pass++; else fail++; out.push((v ? 'ok   ' : 'FAIL ') + name); };
+  const key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+  const click = e => { if (!e) throw new Error('nothing to click'); e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); };
+  const q = s => document.querySelector(s), qa = s => [...document.querySelectorAll(s)];
+  const at = e => Math.round(+e.getAttribute('cx') * 10) + ',' + Math.round(+e.getAttribute('cy') * 10);
+  const spots = s => new Set(qa(s).map(at)).size;
+  const tab = name => click(q(`#bar .tab[data-tab="${name}"]`));
+  try {
+    tab('cube');
+    ok('a click on a tab opens it', state.tab === 'cube' && q('#bar .tab.on').dataset.tab === 'cube' && !!q('#cube'));
+    key(']'); ok('] steps to relocation', state.tab === 'relocation' && !!q('#face') && !!q('#ring'));
+    key('['); key('['); ok('[ wraps round to counts', state.tab === 'counts' && !!q('#home'));
+    key(']'); ok('] wraps round to the cube', state.tab === 'cube');
+    // the cube
+    key('End');
+    ok('cube: end is corner-on, 27 points on 19 spots', state.turn === TURNS && qa('#cube circle.pt').length === 27 && spots('#cube circle.pt') === 19 && $('spots').textContent === '19');
+    ok('cube: the hub reads 222 000 111', qa('#cube .hubl').map(e => e.textContent).join(' ') === '222 000 111');
+    ok('cube: the stacks 1 of 3, 6 of 2, 12 of 1', $('stacks').textContent === '1 spot of 3, 6 of 2, 12 of 1');
+    key('ArrowLeft');
+    ok('cube: one turn back, 27 spots', state.turn === TURNS - 1 && spots('#cube circle.pt') === 27 && $('spots').textContent === '27');
+    for (let i = 0; i < 20; i++) key('ArrowLeft');
+    ok('cube: face-on stops at 0, 9 spots', state.turn === 0 && spots('#cube circle.pt') === 9 && $('spots').textContent === '9');
+    for (let i = 0; i < 20; i++) key('ArrowRight');
+    key('b');
+    ok('cube: b, the bit cube, 8 points on 7 spots', state.n === 2 && qa('#cube circle.pt').length === 8 && spots('#cube circle.pt') === 7 && $('spots').textContent === '7' && $('points').textContent === '8');
+    ok('cube: 000 and 111 share the hub', qa('#cube .hubl').map(e => e.textContent).join(' ') === '000 111' && at(q('#cube circle[data-p="000"]')) === at(q('#cube circle[data-p="111"]')));
+    const sl = $('turn'); sl.value = '0'; sl.dispatchEvent(new Event('input', { bubbles: true }));
+    ok('cube: the slider back to face-on, 4 spots', state.turn === 0 && spots('#cube circle.pt') === 4 && location.hash.includes('/turn0/'));
+    click(q('button.pick[data-n="3"]'));
+    ok('cube: a click picks the trit cube', state.n === 3 && qa('#cube circle.pt').length === 27);
+    // relocation
+    tab('relocation'); key('End');
+    const face = () => qa('#face circle.walkpt').map(at).join(' '), ring = () => qa('#ring circle.walkpt').map(at).join(' ');
+    const steps = () => qa('#strip rect[data-step]').map(e => e.getAttribute('class')).join(' ');
+    const cols = () => qa('#ring circle.walkpt').map(e => e.getAttribute('class')).join(' ');
+    const f0 = face(), r0 = ring(), s0 = steps(), c0 = cols(), each0 = qa('#face circle.walkpt').map(at);
+    key('r');
+    const each1 = qa('#face circle.walkpt').map(at);
+    ok('relocation: r, every stand + 1', state.walk.join('') === SEED.relocate(WALK0, 1).join(''));
+    ok('relocation: r, every face-on point jumps', each1.length === 3 && each1.every((p, i) => p !== each0[i]));
+    ok('relocation: r, the corner-on path stays put', ring() === r0);
+    ok('relocation: r, the steps stay', steps() === s0);
+    ok('relocation: r, the colours turn (the level slides on the hidden axis)', cols() !== c0);
+    key('r'); key('r');
+    ok('relocation: three rs come home', state.walk.join('') === WALK0.join('') && face() === f0 && ring() === r0);
+    key('ArrowRight'); key('ArrowUp');
+    ok('relocation: right moves, up raises a stand (2 0 1)', state.at === 1 && state.walk[1] === M3(WALK0[1] - 1) && !!q('#at'));
+    key('1');
+    ok('relocation: 1 types a low and steps on', state.walk[1] === 1 && state.at === 2);
+    click(q('#strip rect[data-i="4"][data-v="2"]'));
+    ok('relocation: a click on the strip sets a stand', state.walk[4] === 2 && state.at === 4 && q('#strip rect[data-i="4"][data-v="2"]').getAttribute('class') === 'cell d2');
+    const r1 = ring(); key('r');
+    ok('relocation: the edited walk keeps its corner-on path too', ring() === r1);
+    // the square
+    tab('square'); key('End');
+    ok('square: home lights the hub', q('#lit').dataset.at === 'C' && q('#hex .lit').textContent === '00');
+    ok('square: the hub holds 22 00 11', qa('#hex text.hold').map(e => e.textContent).join(' ') === '22 00 11');
+    ok('square: round the rim the steps go 1 2 1 2 1 2', RIM.map(k => /d(\d)/.exec(q(`#hex circle[data-k="${k}"]`).getAttribute('class'))[1]).join('') === '121212');
+    key('ArrowRight');
+    ok('square: right, 0 to 1 lights rb', state.cell.join() === '1,2' && q('#lit').dataset.at === 'RB' && q('#hex .lit').textContent === '01');
+    key('ArrowUp');
+    ok('square: up, 2 to 1 lights rt', q('#lit').dataset.at === 'RT' && q('#grid .lit').textContent === '21');
+    key('ArrowDown'); key('ArrowDown');
+    ok('square: down twice, the hold 1 to 1 lights the hub', state.cell.join() === '2,2' && q('#lit').dataset.at === 'C' && q('#hex .lit').textContent === '11');
+    key('ArrowRight');
+    ok('square: right wraps round to 1 to 2, lb', state.cell.join() === '2,0' && q('#lit').dataset.at === 'LB');
+    click(q('#grid rect[data-i="0"][data-j="1"]'));
+    ok('square: a click on a cell, 2 to 0 lights t', state.cell.join() === '0,1' && q('#lit').dataset.at === 'T');
+    click(q('#hex circle[data-k="B"]'));
+    ok('square: a click on a spot moves the cell, b is 1 to 0', state.cell.join() === '2,1' && q('#gcur').getAttribute('y') === String(50 + 2 * 120));
+    // counts
+    tab('counts'); key('End');
+    ok('counts: 1 7 19 37', qa('#counts .count').map(e => e.textContent).join(' ') === '1 7 19 37');
+    ok('counts: the drawn dots are n³ − (n − 1)³', [1, 2, 3, 4].every(n => spots(`#n${n} circle`) === n ** 3 - (n - 1) ** 3));
+    ok('counts: 19 in front hold a home, 8 behind hold none', qa('#home circle.front').length === 19 && qa('#home circle.behind').length === 8 &&
+      qa('#home circle.behind').every(e => !e.dataset.p.includes('0')) && $('nfront').textContent === '19');
+    key('ArrowLeft');
+    ok('counts: left tilts, the hash keeps it', state.tilt.join() === [TILT0[0] - 1, TILT0[1]].join() && location.hash.includes('/tilt' + state.tilt.join('_')));
+    // the hash and the start
+    ok('the hash round trip', JSON.stringify(fromHash(location.hash)) === JSON.stringify(state));
+    key('End');
+    ok('end: the start, the tab kept', JSON.stringify(state) === JSON.stringify({ ...START(), tab: 'counts' }));
+  } catch (err) { ok('ran without error: ' + err.message, false); }
+  state = fromHash(start); render();
+  $('test').textContent = `selftest: ${pass} ok, ${fail} fail\n` + out.join('\n');
+}
+render();
+if (/selftest/.test(location.search)) selftest();
+</script>
+</body>
+</html>

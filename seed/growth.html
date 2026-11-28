@@ -1,0 +1,610 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>growing out</title>
+<!-- growth.html: how the shapes grow, and why each 2x step is the flip: halving a side multiplies every step by 1/2,
+     which is 2, which is -1 round the ring.
+     tabs. a points and lines: a triangle grown 2x a step round its middle, 1 4 16 64 pieces, the old whole the new middle
+       piece (shaded), the frame turned over each step. points carry trits by the middle rule (a point halfway between two
+       values is the third, -(left + right)), corners home 0, low 1, high 2; lines carry bits (one on or one back, never a
+       hold: 0 at the tail, 1 at the head, the arrow the way it steps); faces carry no number. a start and an end clicked:
+       every shortest way drawn and listed, the trits passed and a bit a line; a way's 0s less its 1s is its end's trit
+       less its start's. beside it the side home to low at every step (its step 1 2 1 2) and the first triangle at every
+       step (its 1 and 2 traded each step), then the ways listed.
+     b digits: one triangle, the place a row of digits, each splitting the face before it in four and picking the corner
+       face of its value; 3^n of 4^n faces lit, coloured by the chosen digit, the middles (11, which no trit takes) dark:
+       a sierpinski triangle. beside it the digits as strips 2 0 1 over their rails, the count lit, and one split read on
+       two rails (00 01 10 the corners, 11 the middle).
+     c fold growth: one.html's hexagon (its rim corners the colour cube, a triangle the mean of its two) grown ring by ring
+       in whole hexagons, each new one an older neighbour folded over their shared edge, two folds mixed corner by corner
+       (agree stays, disagree goes to the middle), nothing older repainted; c shows only the purple and the yellow green:
+       the snowflake, 6k + 1 of each colour by ring k. beside it the counts by ring, and the rule small: a fold, and two
+       folds mixed, every rim corner a dot in its colour.
+     keys: [ and ] step the tabs; end resets the tab shown to its start; a: up down grow, left right step the way shown,
+       click a start and an end (the start again clears, a third point starts over); b: left right choose a digit, up down
+       step it round 2 0 1, + adds a digit, - takes the last, space counts every address in turn (any key stops);
+       c: up down step the rings, c switches the colours. the hash holds the whole state.
+     rules it stands on: seed.js (M, gate, neg, arrivals, ORD, the dual rails), the house order 2 0 1, colours by digit.
+     ?selftest drives the keys and clicks and prints ok or FAIL below; zgen/check_growth.js runs the rules under node. -->
+<link rel="stylesheet" href="seed.css">
+<style>
+  #pic { flex: none; display: block; }
+  #pic .ln, .strip .ln { stroke: var(--grey); stroke-width: 1.5; }
+  #pic .ln.on { stroke: var(--hi); stroke-width: 3; }
+  #pic .arw, .strip .arw { fill: var(--grey); }
+  #pic .arw.on { fill: var(--hi); }
+  #pic .band { stroke: var(--ink); stroke-opacity: 0.16; stroke-width: 12; stroke-linecap: round; }
+  #pic .bit { fill: var(--grey); text-anchor: middle; dominant-baseline: central; }
+  #pic .bit.on { fill: var(--hi); font-weight: 700; }
+  #pic .old { fill: var(--faint); fill-opacity: 0.4; }
+  #pic .hit { fill: transparent; cursor: pointer; }
+  .ptd { fill: var(--bg); text-anchor: middle; dominant-baseline: central; font-weight: 700; pointer-events: none; }
+  #pic .cur.end { stroke-dasharray: 5 4; }
+  #pic .lit { stroke: var(--bg); stroke-width: 0.6; }
+  #pic .lit.d0 { fill: var(--g0); } #pic .lit.d1 { fill: var(--g1); } #pic .lit.d2 { fill: var(--g2); }
+  #pic .mid { fill: var(--dark); }
+  #pic .cur.sel { stroke-width: 2; stroke-dasharray: 7 5; }
+  #pic .blank { fill: var(--off); stroke: var(--off); stroke-width: 0.6; }
+  .off { fill: var(--off); }
+  .strip text, .key text { text-anchor: middle; dominant-baseline: central; }
+  .ways { font: 600 14px/17px var(--mono); column-gap: 20px; }
+  #panel { flex: none; }
+  .way { white-space: nowrap; padding: 0 5px; height: 18px; line-height: 18px; break-inside: avoid; border-radius: 3px; width: fit-content; }
+  .way.on { outline: 2px solid var(--hi); outline-offset: -1px; }
+  .way .b { font-size: 9px; font-weight: 400; color: var(--grey); margin: 0 2px; position: relative; top: -6px; line-height: 0; }
+  .way .eq { color: var(--grey); font-weight: 400; margin: 0 5px 0 8px; }
+  .count { font: 24px var(--mono); }
+  table.grid td.p { color: rgb(140,70,210); } table.grid td.g { color: rgb(140,210,70); }
+</style>
+</head>
+<body>
+<div id="bar"><a class="home" href="index.html">seed</a><h1>growing out</h1><div class="tabs"><button class="tab">points and lines</button><button class="tab">digits</button><button class="tab">fold growth</button></div><span class="keys" id="keys"></span></div>
+<main id="main"></main>
+<div id="test"></div>
+<script src="seed.js"></script>
+<script>
+'use strict';
+// ---- rules
+// a: the triangle grown 2x a step round its middle. depth d, n = 2^d lines a side; a point is (i, j, k), i + j + k = n,
+// its weights on the frame's corners home, low, high. the middle piece is the first triangle, pointing right (home at its
+// tip, high top left, low bottom left); each step the frame turns over (mirrored, high kept on top) round the old whole.
+const DMAX = 3, R3 = Math.sqrt(3);
+const DIRS3 = [[-1, 1, 0], [-1, 0, 1], [0, -1, 1]];                 // the three ways a line runs
+const NEIGH = [...DIRS3, ...DIRS3.map(v => v.map(c => -c))];
+const pk = p => p.join(',');
+const unpk = s => s.split(',').map(Number);
+const add3 = (p, v) => p.map((c, i) => c + v[i]);
+const posA = (d, [i, j, k]) => [(d % 2 ? -1 : 1) * (i - (j + k) / 2), (j - k) * R3 / 2];
+// the trits by the middle rule alone: the corners home 0, low 1, high 2, and each halving writes on a line's middle the
+// third of its two ends (SEED.gate: two different, the third; it is -(left + right))
+const TRITCACHE = new Map();
+function tritsAt(d) {
+  if (TRITCACHE.has(d)) return TRITCACHE.get(d);
+  let v = new Map([[pk([1, 0, 0]), 0], [pk([0, 1, 0]), 1], [pk([0, 0, 1]), 2]]);
+  for (let s = 0; s < d; s++) {
+    const w = new Map();
+    for (const [key, t] of v) w.set(pk(unpk(key).map(c => 2 * c)), t);
+    for (const [key, t] of v) for (const dl of DIRS3) {
+      const a = unpk(key), b = add3(a, dl);
+      if (v.has(pk(b))) w.set(pk(add3(a, b)), SEED.gate(t, v.get(pk(b))));
+    }
+    v = w;
+  }
+  TRITCACHE.set(d, v);
+  return v;
+}
+// the grown triangle: its points, a trit each, and its lines, oriented the way they step one on (tail to head)
+function grownA(d) {
+  const n = 2 ** d, tr = tritsAt(d), pts = [], lines = [];
+  for (let i = n; i >= 0; i--) for (let j = 0; j <= n - i; j++) { const p = [i, j, n - i - j]; pts.push({ p, t: tr.get(pk(p)) }); }
+  for (const x of pts) for (const dl of DIRS3) {
+    const q = add3(x.p, dl);
+    if (q.some(c => c < 0)) continue;
+    const tq = tr.get(pk(q)), step = SEED.M(tq - x.t);
+    lines.push(step === 2 ? { tail: q, head: x.p, tt: tq, th: x.t, step } : { tail: x.p, head: q, tt: x.t, th: tq, step });
+  }
+  return { d, n, tr, pts, lines };
+}
+// growing out: the old whole is the new middle piece, turned over; an old point read one step out, and back in (null when
+// the point lies outside the old whole)
+const outOf = p => { const n = p[0] + p[1] + p[2]; return [n - p[0], n - p[2], n - p[1]]; };
+const inOf = p => { const m = (p[0] + p[1] + p[2]) / 2, q = [m - p[0], m - p[2], m - p[1]];
+  return q.every(c => Number.isInteger(c) && c >= 0) ? q : null; };
+// the frame's side home to low, n lines: its stands and its steps; every step is 1/2^d of the side's one
+const sideA = d => { const n = 2 ** d, tr = tritsAt(d), st = [];
+  for (let t = 0; t <= n; t++) st.push(tr.get(pk([n - t, t, 0])));
+  return { st, steps: SEED.arrivals(st) }; };
+// every shortest way between two points, a line a step
+const distA = (p, q) => Math.max(...p.map((c, i) => Math.abs(c - q[i])));
+function waysA(s, e) {
+  const out = [];
+  const walk = path => {
+    const p = path[path.length - 1], r = distA(p, e);
+    if (r === 0) { out.push(path); return; }
+    for (const dl of NEIGH) { const q = add3(p, dl); if (q.every(c => c >= 0) && distA(q, e) === r - 1) walk([...path, q]); }
+  };
+  walk([s]);
+  return out;
+}
+// a way's words: the trits it passes, and a bit a line, 0 walked with the arrow (one on), 1 against it (one back)
+function wordsA(d, way) {
+  const tr = tritsAt(d), st = way.map(p => tr.get(pk(p))), bits = SEED.arrivals(st).map(a => (a === 1 ? 0 : 1));
+  const zeros = bits.filter(b => b === 0).length;
+  return { st, bits, net: SEED.M(zeros - (bits.length - zeros)), rise: SEED.M(st[st.length - 1] - st[0]) };
+}
+const startA = () => ({ d: 0, s: [1, 0, 0], e: [0, 1, 0], w: 0 });
+const sameP = (p, q) => !!p && !!q && pk(p) === pk(q);
+function clickA(st, p) {
+  if (!st.s) return { ...st, s: p, e: null, w: 0 };
+  if (!st.e) return sameP(st.s, p) ? { ...st, s: null, w: 0 } : { ...st, e: p, w: 0 };
+  return sameP(st.s, p) ? { ...st, s: null, e: null, w: 0 } : { ...st, s: p, e: null, w: 0 };
+}
+function stepA(st, key) {
+  if (key === 'End') return startA();
+  if (key === 'ArrowUp' || key === 'ArrowDown') {
+    const up = key === 'ArrowUp', d = st.d + (up ? 1 : -1), move = up ? outOf : inOf;
+    if (d < 0 || d > DMAX) return st;
+    const s = st.s && move(st.s), e = st.e && move(st.e);
+    if ((st.s && !s) || (st.e && !e)) return { d, s: null, e: null, w: 0 };
+    let w = 0;
+    if (s && e) {                                                      // the way shown stays the way shown
+      const was = waysA(st.s, st.e)[st.w], name = was && was.map(move).map(pk).join('|');
+      w = Math.max(0, waysA(s, e).findIndex(wy => wy.map(pk).join('|') === name));
+    }
+    return { d, s, e, w };
+  }
+  if ((key === 'ArrowLeft' || key === 'ArrowRight') && st.s && st.e) {
+    const nw = waysA(st.s, st.e).length;
+    return { ...st, w: (st.w + (key === 'ArrowRight' ? 1 : nw - 1)) % nw };
+  }
+  return st;
+}
+
+// b: one triangle, the place a row of digits. each digit splits the face before it in four, three corners and the middle
+// turned over, read on two rails (00 home, 01 low, 10 high, and 11, the middle, which no trit takes), and picks the corner
+// face of its value
+const NMAX = 6;
+const BASE = [[1, 0], [-0.5, R3 / 2], [-0.5, -R3 / 2]];               // home, low, high: the first triangle, pointing right
+const midP = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+const pickFace = (f, v) => f.map((c, e) => (e === v ? c : midP(f[v], c)));
+const middleFace = f => [midP(f[1], f[2]), midP(f[0], f[2]), midP(f[0], f[1])];
+const faceOfB = ds => ds.reduce(pickFace, BASE);
+const RAILS = SEED.CODECS.dual.stand, NEVER = SEED.CODECS.dual.never[0];
+const splitB = f => [[RAILS[0], pickFace(f, 0)], [RAILS[1], pickFace(f, 1)], [RAILS[2], pickFace(f, 2)], [NEVER, middleFace(f)]];
+const facesB = n => (n === 0 ? [{ rails: '', f: BASE }]
+  : facesB(n - 1).flatMap(({ rails, f }) => splitB(f).map(([r, g]) => ({ rails: rails + r, f: g }))));
+const litB = rails => (rails.match(/../g) || []).every(r => RAILS.includes(r));
+const addressesB = n => (n === 0 ? [[]] : addressesB(n - 1).flatMap(a => [0, 1, 2].map(v => [...a, v])));
+const countB = ds => { const o = ds.slice(); for (let i = o.length - 1; i >= 0; i--) { o[i] = SEED.M(o[i] + 1); if (o[i] !== 0) break; } return o; };
+const turnB = (v, up) => SEED.ORD[(SEED.ORD.indexOf(v) + (up ? 2 : 1)) % 3];   // up toward 2, the top; down toward 1
+const startB = () => ({ ds: [0, 0, 0, 0], sel: 0 });
+function stepB(st, key) {
+  const ds = st.ds, n = ds.length;
+  if (key === 'End') return startB();
+  if (key === 'ArrowLeft') return { ...st, sel: (st.sel + n - 1) % n };
+  if (key === 'ArrowRight') return { ...st, sel: (st.sel + 1) % n };
+  if (key === 'ArrowUp' || key === 'ArrowDown') return { ...st, ds: ds.map((v, i) => (i === st.sel ? turnB(v, key === 'ArrowUp') : v)) };
+  if ((key === '+' || key === '=') && n < NMAX) return { ds: [...ds, 0], sel: n };
+  if ((key === '-' || key === '_') && n > 1) return { ds: ds.slice(0, -1), sel: Math.min(st.sel, n - 2) };
+  return st;
+}
+
+// c: one.html's hexagon, pointy top, corners T RT RB B LB LT, each a corner of the colour cube (T 100 red, RT 110 yellow,
+// RB 010 green, B 011 cyan, LB 001 blue, LT 101 magenta), a triangle the mean of its two rim corners. grown ring by ring in
+// whole hexagons: each new one an older neighbour folded over the edge they share, two folds mixed corner by corner (a
+// channel they agree on stays, one they disagree on goes to the middle, m); nothing older repainted
+const KMAX = 5;
+const HEXDIRS = [[0, -1], [R3 / 2, -0.5], [R3 / 2, 0.5], [0, 1], [-R3 / 2, 0.5], [-R3 / 2, -0.5]];
+const FIRST = ['100', '110', '010', '011', '001', '101'];
+const HEXSTEPS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
+const hexCentre = ([q, r]) => [R3 * (q + r / 2), 1.5 * r];
+const ringOf = ([q, r]) => Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
+const hexCorners = h => { const c = hexCentre(h); return HEXDIRS.map(v => [c[0] + v[0], c[1] + v[1]]); };
+const nearP = (p, q) => Math.abs(p[0] - q[0]) < 1e-6 && Math.abs(p[1] - q[1]) < 1e-6;
+const reflectP = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy);
+  return [2 * (a[0] + t * dx) - p[0], 2 * (a[1] + t * dy) - p[1]]; };
+const mixOf = (x, y) => [...x].map((ch, i) => (ch === y[i] ? ch : 'm')).join('');
+function foldInto(h, cols, g) {                                       // hex h's colours folded over its edge with hex g
+  const hc = hexCorners(h), gc = hexCorners(g), [a, b] = hc.filter(p => gc.some(q => nearP(p, q)));
+  return gc.map(p => { const pre = reflectP(p, a, b); return cols[hc.findIndex(q => nearP(q, pre))]; });
+}
+const RINGS = (() => {
+  const painted = new Map([[pk([0, 0]), { h: [0, 0], cols: FIRST, ring: 0, from: 0 }]]), out = [new Map(painted)];
+  for (let k = 1; k <= KMAX; k++) {
+    const fresh = [];
+    for (let q = -k; q <= k; q++) for (let r = -k; r <= k; r++) {
+      const g = [q, r]; if (ringOf(g) !== k) continue;
+      const olds = HEXSTEPS.map(([dq, dr]) => [q + dq, r + dr]).filter(nb => painted.has(pk(nb)) && painted.get(pk(nb)).ring === k - 1);
+      const folds = olds.map(nb => foldInto(nb, painted.get(pk(nb)).cols, g));
+      fresh.push([pk(g), { h: g, cols: folds.reduce((acc, f) => acc.map((c, i) => mixOf(c, f[i]))), ring: k, from: folds.length }]);
+    }
+    for (const [key, v] of fresh) painted.set(key, v);
+    out.push(new Map(painted));
+  }
+  return out;
+})();
+const LEVEL = { 0: 0, m: 1, 1: 2 };                                   // a channel off, the middle, on
+const triKey = (cols, i) => [0, 1, 2].map(ch => LEVEL[cols[i][ch]] + LEVEL[cols[(i + 1) % 6][ch]]);
+const triRgb = key => 'rgb(' + key.map(v => 70 + 35 * v).join(',') + ')';
+const PURPLE = pk(triKey(FIRST, 4)), YG = pk(triKey(FIRST, 1));      // the 0 row: 0L purple (LB LT), 0R yellow green (RT RB)
+function countsC(k) {
+  const pure = [0, 1, 2, 3, 4, 5].map(i => pk(triKey(FIRST, i))), each = pure.map(() => 0);
+  for (const v of RINGS[k].values()) for (let i = 0; i < 6; i++) { const j = pure.indexOf(pk(triKey(v.cols, i))); if (j >= 0) each[j]++; }
+  return { hexes: RINGS[k].size, purple: each[4], yg: each[1], each };
+}
+const startC = () => ({ k: 0, snow: false });
+function stepC(st, key) {
+  if (key === 'End') return startC();
+  if (key === 'ArrowUp') return { ...st, k: Math.min(KMAX, st.k + 1) };
+  if (key === 'ArrowDown') return { ...st, k: Math.max(0, st.k - 1) };
+  if (key === 'c') return { ...st, snow: !st.snow };
+  return st;
+}
+
+// the whole state: the tab, and each tab's place. the hash: tab / a / b / c, e.g. a/2.022.211.1/0120.2/3s
+const TABS = ['a', 'b', 'c'];
+const startState = () => ({ tab: 0, a: startA(), b: startB(), c: startC() });
+const stepTab = (t, key) => (key === ']' ? (t + 1) % 3 : key === '[' ? (t + 2) % 3 : t);
+const hashA = st => [st.d, ...(st.s ? [st.s.join('')] : []), ...(st.s && st.e ? [st.e.join(''), st.w] : [])].join('.');
+const hashB = st => st.ds.join('') + '.' + st.sel;
+const hashC = st => st.k + (st.snow ? 's' : 'a');
+const hashOf = st => [TABS[st.tab], hashA(st.a), hashB(st.b), hashC(st.c)].join('/');
+function fromHash(h) {
+  const parts = String(h || '').replace(/^#/, '').split('/'), st = startState(), t = TABS.indexOf(parts[0]);
+  if (t >= 0) st.tab = t;
+  const ma = /^([0-3])(?:\.([0-8]{3}))?(?:\.([0-8]{3})\.(\d{1,2}))?$/.exec(parts[1] || '');
+  if (ma) {
+    const d = +ma[1], pt = x => { if (!x) return null; const p = [...x].map(Number); return p[0] + p[1] + p[2] === 2 ** d ? p : null; };
+    const s = pt(ma[2]), e = pt(ma[3]);
+    st.a = { d, s, e: s && e && !sameP(s, e) ? e : null, w: 0 };
+    if (st.a.s && st.a.e && +ma[4] < waysA(st.a.s, st.a.e).length) st.a.w = +ma[4];
+  }
+  const mb = /^([012]{1,6})\.(\d)$/.exec(parts[2] || '');
+  if (mb) { const ds = [...mb[1]].map(Number); st.b = { ds, sel: +mb[2] < ds.length ? +mb[2] : 0 }; }
+  const mc = /^([0-5])([as])$/.exec(parts[3] || '');
+  if (mc) st.c = { k: +mc[1], snow: mc[2] === 's' };
+  return st;
+}
+// ---- the page
+const NS = 'http://www.w3.org/2000/svg';
+function mk(tag, at, parent) { const el = document.createElementNS(NS, tag); for (const k in at) el.setAttribute(k, at[k]); if (parent) parent.appendChild(el); return el; }
+function hk(tag, at, parent, text) {
+  const el = document.createElement(tag); for (const k in at) el.setAttribute(k, at[k]);
+  if (text !== undefined) el.textContent = text; if (parent) parent.appendChild(el); return el;
+}
+function say(el, text) { el.textContent = String(text); return el; }
+const polyAttr = ps => ps.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+const KEYHINTS = ['up down grow · left right way · click two points · [ ] tab · end',
+  'left right digit · up down step · + - · space count · [ ] tab · end', 'up down ring · c colours · [ ] tab · end'];
+const NOTES = ['halving a side: each step times ½ = 2 = −1',
+  'a digit picks the corner of its value in the face before it; the middle, 11, no trit takes',
+  'each new hexagon an older one folded over their edge; two folds: agree stays, disagree to the middle'];
+let state = fromHash(location.hash), countTimer = null;
+
+function draw() {
+  const main = document.getElementById('main'); main.textContent = '';
+  document.querySelectorAll('#bar .tab').forEach((b, i) => b.classList.toggle('on', i === state.tab));
+  document.getElementById('keys').textContent = KEYHINTS[state.tab];
+  [drawA, drawB, drawC][state.tab](main);
+  writeHash();
+}
+function writeHash() {
+  const h = '#' + hashOf(state);
+  if (location.hash === h) return;
+  try { history.replaceState(null, '', h); } catch (err) { location.hash = h; }
+}
+
+// a: points and lines
+function drawA(main) {
+  const st = state.a, g = grownA(st.d), n = g.n, sg = st.d % 2 ? -1 : 1;
+  const W = 700, H = 780, pad = 34, sc = Math.min((W - 2 * pad) / (1.5 * n), (H - 2 * pad) / (R3 * n));
+  const at = p => { const [x, y] = posA(st.d, p); return [W / 2 + sc * (x - sg * n / 4), H / 2 + sc * y]; };
+  const side = sc * R3, rD = Math.max(10, Math.min(15, side * 0.12)), hitR = Math.min(side * 0.42, 40), fb = Math.max(10, rD * 0.72), ka = rD / 10.7;
+  const svg = mk('svg', { id: 'pic', width: W, height: H, viewBox: `0 0 ${W} ${H}` }, main);
+  if (st.d > 0) { const m = n / 2; mk('polygon', { points: polyAttr([[0, m, m], [m, m, 0], [m, 0, m]].map(at)), class: 'old' }, svg); }
+  const ways = st.s && st.e ? waysA(st.s, st.e) : [], way = ways[st.w] || null;
+  const lk = (p, q) => [pk(p), pk(q)].sort().join('|');
+  const inWays = new Set(), leaves = new Map();                        // a line of the way shown -> the point it leaves from
+  ways.forEach(wy => wy.slice(1).forEach((q, i) => inWays.add(lk(wy[i], q))));
+  if (way) way.slice(1).forEach((q, i) => leaves.set(lk(way[i], q), way[i]));
+  const [bands, lines, marks, dots] = ['bands', 'lines', 'marks', 'dots'].map(c => mk('g', { class: c }, svg));
+  for (const ln of g.lines) {
+    const a = at(ln.tail), b = at(ln.head), len = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+    const along = t => [a[0] + u[0] * t, a[1] + u[1] * t], key = lk(ln.tail, ln.head), from = leaves.get(key), on = from ? ' on' : '';
+    if (inWays.has(key)) mk('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], class: 'band' }, bands);
+    const c0 = along(rD + fb * 1.4 + 2), c1 = along(len - rD - fb * 1.4 - 2), m = along(len / 2);
+    mk('line', { x1: c0[0], y1: c0[1], x2: c1[0], y2: c1[1], class: 'ln' + on, 'data-t': ln.tt, 'data-h': ln.th }, lines);
+    mk('polygon', { points: polyAttr([[m[0] + u[0] * 6 * ka, m[1] + u[1] * 6 * ka], [m[0] - u[0] * 5 * ka - u[1] * 4.5 * ka, m[1] - u[1] * 5 * ka + u[0] * 4.5 * ka],
+      [m[0] - u[0] * 5 * ka + u[1] * 4.5 * ka, m[1] - u[1] * 5 * ka - u[0] * 4.5 * ka]]), class: 'arw' + on }, marks);
+    const b0 = along(rD + fb * 0.7 + 1), b1 = along(len - rD - fb * 0.7 - 1), fs = { 'font-size': fb.toFixed(1) };
+    say(mk('text', { x: b0[0], y: b0[1], ...fs, class: 'bit' + (from && sameP(from, ln.tail) ? ' on' : '') }, marks), 0);
+    say(mk('text', { x: b1[0], y: b1[1], ...fs, class: 'bit' + (from && sameP(from, ln.head) ? ' on' : '') }, marks), 1);
+  }
+  for (const x of g.pts) {
+    const [px, py] = at(x.p), gp = mk('g', { class: 'pt', 'data-ijk': x.p.join(''), 'data-t': x.t }, dots);
+    mk('circle', { cx: px, cy: py, r: hitR, class: 'hit' }, gp);
+    mk('circle', { cx: px, cy: py, r: rD, class: 'p' + x.t }, gp);
+    say(mk('text', { x: px, y: py + 0.5, class: 'ptd', 'font-size': (rD * 1.1).toFixed(1) }, gp), x.t);
+  }
+  if (st.s) { const [px, py] = at(st.s); mk('circle', { cx: px, cy: py, r: rD + 5, class: 'cur start' }, svg); }
+  if (st.e) { const [px, py] = at(st.e); mk('circle', { cx: px, cy: py, r: rD + 5, class: 'cur end' }, svg); }
+  svg.addEventListener('click', ev => {
+    const gp = ev.target.closest && ev.target.closest('.pt'); if (!gp) return;
+    state.a = clickA(state.a, [...gp.dataset.ijk].map(Number)); draw();
+  });
+
+  const panel = hk('div', { class: 'panel', id: 'panel', style: 'width: 610px' }, main);
+  hk('div', { class: 'small' }, panel, 'the side home to low at each step · its step');
+  const sv = mk('svg', { class: 'strip', width: 470, height: 4 * 32 + 6 }, panel);
+  for (let d = 0; d <= DMAX; d++) {
+    const { st: sd, steps } = sideA(d), y = 18 + d * 32, x0 = 52, x1 = 400, gap = (x1 - x0) / (sd.length - 1);
+    if (d === st.d) mk('rect', { x: x0 - 20, y: y - 15, width: x1 - x0 + 40, height: 30, rx: 6, class: 'cur' }, sv);
+    say(mk('text', { x: 14, y, class: 'lab', style: 'font-size: 18px' }, sv), ['1', '½', '¼', '⅛'][d]);
+    steps.forEach((s, i) => {
+      const xa = x0 + gap * i, xb = xa + gap, mx = (xa + xb) / 2, dir = s === 1 ? 1 : -1;
+      mk('line', { x1: xa + 9, y1: y, x2: xb - 9, y2: y, class: 'ln' }, sv);
+      mk('polygon', { points: polyAttr([[mx + dir * 5, y], [mx - dir * 4, y - 4], [mx - dir * 4, y + 4]]), class: 'arw' }, sv);
+    });
+    sd.forEach((t, i) => { const cx = x0 + gap * i; mk('circle', { cx, cy: y, r: 8, class: 'p' + t }, sv);
+      say(mk('text', { x: cx, y: y + 0.5, class: 'ptd', 'font-size': 10 }, sv), t); });
+    say(mk('text', { x: x1 + 40, y, class: 'p' + steps[0], 'font-size': 16, 'data-step': steps[0] }, sv), steps[0]);
+  }
+  hk('div', { class: 'small' }, panel, 'the first triangle at each step: every old point flipped');
+  const tv = mk('svg', { class: 'strip first', width: 470, height: 104 }, panel);
+  for (let d = 0; d <= DMAX; d++) {
+    const cx = 70 + d * 112, cy = 51, rr = 37, tr = tritsAt(d), xy = BASE.map(p => [cx - 6 + rr * p[0], cy + rr * p[1]]);
+    const ts = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(p => { let q = p; for (let i = 0; i < d; i++) q = outOf(q); return tr.get(pk(q)); });
+    if (d === st.d) mk('rect', { x: cx - 52, y: 2, width: 104, height: 98, rx: 6, class: 'cur' }, tv);
+    for (const [i, j] of [[0, 1], [1, 2], [2, 0]]) {
+      const [a, b] = SEED.M(ts[j] - ts[i]) === 1 ? [xy[i], xy[j]] : [xy[j], xy[i]], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const u = [(b[0] - a[0]) / len, (b[1] - a[1]) / len], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      mk('line', { x1: a[0] + u[0] * 10, y1: a[1] + u[1] * 10, x2: b[0] - u[0] * 10, y2: b[1] - u[1] * 10, class: 'ln' }, tv);
+      mk('polygon', { points: polyAttr([[m[0] + u[0] * 5, m[1] + u[1] * 5], [m[0] - u[0] * 4 - u[1] * 4, m[1] - u[1] * 4 + u[0] * 4],
+        [m[0] - u[0] * 4 + u[1] * 4, m[1] - u[1] * 4 - u[0] * 4]]), class: 'arw' }, tv);
+    }
+    ts.forEach((t, i) => { mk('circle', { cx: xy[i][0], cy: xy[i][1], r: 9, class: 'p' + t, 'data-t': t }, tv);
+      say(mk('text', { x: xy[i][0], y: xy[i][1] + 0.5, class: 'ptd', 'font-size': 11 }, tv), t); });
+  }
+  const head = hk('div', { class: 'small' }, panel);
+  if (way) {
+    const rise = SEED.M(g.tr.get(pk(st.e)) - g.tr.get(pk(st.s)));
+    head.append(`${ways.length} shortest way${ways.length > 1 ? 's' : ''} · trits passed, a bit a line · 0s − 1s = end − start = `);
+    hk('span', { class: 'p' + rise }, head, String(rise));
+  } else head.textContent = st.s ? 'click an end' : 'click a start and an end';
+  const list = hk('div', { class: 'ways', style: `column-count: ${ways.length > 45 ? 3 : ways.length > 15 ? 2 : 1}` }, panel);
+  ways.forEach((wy, i) => {
+    const wd = wordsA(st.d, wy), row = hk('div', { class: 'way' + (i === st.w ? ' on' : ''), 'data-st': wd.st.join(''),
+      'data-bits': wd.bits.join(''), 'data-net': wd.net, 'data-rise': wd.rise }, list);
+    wd.st.forEach((t, j) => { if (j) hk('span', { class: 'b' }, row, String(wd.bits[j - 1])); hk('span', { class: 'p' + t }, row, String(t)); });
+    hk('span', { class: 'eq' }, row, '·'); hk('span', { class: 'p' + wd.net }, row, String(wd.net));
+  });
+  hk('div', { class: 'note' }, panel, NOTES[0]);
+}
+
+// b: digits
+function drawB(main) {
+  const st = state.b, n = st.ds.length;
+  const W = 700, H = 780, pad = 30, sc = Math.min((W - 2 * pad) / 1.5, (H - 2 * pad) / R3);
+  const at = p => [W / 2 + sc * (p[0] - 0.25), H / 2 + sc * p[1]];
+  const svg = mk('svg', { id: 'pic', width: W, height: H, viewBox: `0 0 ${W} ${H}` }, main);
+  for (let k = 0; k < n; k++) for (const a of addressesB(k)) mk('polygon', { points: polyAttr(middleFace(faceOfB(a)).map(at)), class: 'mid' }, svg);
+  for (const a of addressesB(n)) mk('polygon', { points: polyAttr(faceOfB(a).map(at)), class: 'lit d' + a[st.sel], 'data-a': a.join('') }, svg);
+  if (st.sel < n - 1) mk('polygon', { points: polyAttr(faceOfB(st.ds.slice(0, st.sel + 1)).map(at)), class: 'cur sel' }, svg);
+  mk('polygon', { points: polyAttr(faceOfB(st.ds).map(at)), class: 'cur', id: 'place' }, svg);
+
+  const panel = hk('div', { class: 'panel', id: 'panel', style: 'width: 610px' }, main);
+  const cw = 58, sv = mk('svg', { width: NMAX * (cw + 12) + 10, height: 3 * cw + 36 }, panel);
+  st.ds.forEach((v, i) => {
+    const x = 8 + i * (cw + 12), col = mk('g', { class: 'digit', 'data-v': v }, sv);
+    SEED.ORD.forEach((r, row) => {
+      mk('rect', { x, y: 6 + row * cw, width: cw - 4, height: cw - 4, rx: 4, class: r === v ? 'd' + v : 'off' }, col);
+      if (r === v) say(mk('text', { x: x + cw / 2 - 2, y: 6 + row * cw + cw / 2 - 1, 'font-size': 28, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, col), v);
+    });
+    say(mk('text', { x: x + cw / 2 - 2, y: 3 * cw + 24, class: 'lab', 'text-anchor': 'middle' }, col), RAILS[v]);
+    if (i === st.sel) mk('rect', { x: x - 4, y: 2, width: cw + 4, height: 3 * cw + 4, rx: 6, class: 'cur' }, sv);
+  });
+  const cnt = hk('div', { class: 'count' }, panel); cnt.append(`${3 ** n} `); hk('span', { class: 'small' }, cnt, `faces lit of ${4 ** n}`);
+  const key = mk('svg', { class: 'key', width: 330, height: 290 }, panel), ks = 160, kat = p => [150 + ks * (p[0] - 0.25), 145 + ks * p[1]];
+  splitB(BASE).forEach(([r, f], i) => {
+    const c = f.reduce((acc, p) => [acc[0] + p[0] / 3, acc[1] + p[1] / 3], [0, 0]).map((v, j) => j ? 145 + ks * v : 150 + ks * (v - 0.25));
+    mk('polygon', { points: polyAttr(f.map(kat)), class: i < 3 ? 'd' + i : 'never', style: 'stroke: var(--bg); stroke-width: 2px' + (i < 3 ? '' : '; fill: var(--dark)') }, key);
+    say(mk('text', { x: c[0], y: c[1], style: 'font-size: 16px; fill: ' + (i < 3 ? 'var(--ink)' : 'var(--grey)') }, key), r);
+  });
+  hk('div', { class: 'note' }, panel, NOTES[1]);
+}
+function countTick() {
+  state.b = { ...state.b, ds: countB(state.b.ds) }; draw();
+  if (countTimer && state.b.ds.join('') === countTimer.from) stopCount();      // a whole lap: every address once, home again
+}
+function startCount() {
+  const from = state.b.ds.join(''), every = Math.max(40, Math.min(400, 9000 / 3 ** state.b.ds.length));
+  countTimer = { from, id: setInterval(countTick, every) }; countTick();
+}
+function stopCount() { if (countTimer) { clearInterval(countTimer.id); countTimer = null; } }
+
+// c: fold growth
+function drawC(main) {
+  const st = state.c, k = st.k, W = 840, H = 780, pad = 22;
+  const r = Math.min((W - 2 * pad) / (R3 * (2 * k + 1)), (H - 2 * pad) / (3 * k + 2)), band = Math.min(12, r * 0.14), sh = 1 - band / (R3 * r);
+  const svg = mk('svg', { id: 'pic', width: W, height: H, viewBox: `0 0 ${W} ${H}` }, main);
+  for (const v of RINGS[k].values()) {
+    const c = hexCentre(v.h), cx = W / 2 + r * c[0], cy = H / 2 + r * c[1];
+    const gh = mk('g', { class: 'hex', 'data-h': pk(v.h), 'data-ring': v.ring, 'data-cols': v.cols.join(' ') }, svg);
+    for (let i = 0; i < 6; i++) {
+      const a = HEXDIRS[i], b = HEXDIRS[(i + 1) % 6], tk = triKey(v.cols, i), isP = pk(tk) === PURPLE, isG = pk(tk) === YG;
+      const show = !st.snow || isP || isG, pts = [[cx, cy], [cx + r * sh * a[0], cy + r * sh * a[1]], [cx + r * sh * b[0], cy + r * sh * b[1]]];
+      const at = { points: polyAttr(pts), class: 'tri' + (isP ? ' purple' : '') + (isG ? ' yg' : '') + (show ? ' on' : ' blank') };
+      if (show) { at.fill = triRgb(tk); at.stroke = triRgb(tk); at['stroke-width'] = 0.6; }
+      mk('polygon', at, gh);
+    }
+  }
+  const panel = hk('div', { class: 'panel', id: 'panel', style: 'width: 470px' }, main);
+  const tb = hk('table', { class: 'grid' }, panel), hr = hk('tr', {}, tb);
+  ['ring', 'hexagons', 'purple', 'yellow green'].forEach(x => hk('th', {}, hr, x));
+  for (let j = 0; j <= KMAX; j++) {
+    const cn = countsC(j), row = hk('tr', { class: j === k ? 'on' : '' }, tb);
+    [[j, ''], [cn.hexes, ''], [cn.purple, 'p'], [cn.yg, 'g']].forEach(([x, c]) => hk('td', c ? { class: c } : {}, row, String(x)));
+  }
+  // the rule, small: a fold (the first hexagon and its fold over their edge), and two folds mixed (a hexagon of ring 2
+  // between two of ring 1); every rim corner a dot in its own colour, the hub grey
+  hk('div', { class: 'small' }, panel, 'a fold · two folds mixed, corner by corner');
+  const fv = mk('svg', { class: 'rule', width: 460, height: 214 }, panel), rr = 52, rsh = 1 - 8 / (R3 * rr);
+  const rgbOf = cs => 'rgb(' + [...cs].map(ch => 70 + 70 * LEVEL[ch]).join(',') + ')';
+  const oneHex = (h, cols, ox, oy) => {
+    const c = hexCentre(h), cx = ox + rr * c[0], cy = oy + rr * c[1], rim = HEXDIRS.map(v => [cx + rr * rsh * v[0], cy + rr * rsh * v[1]]);
+    const gh = mk('g', { class: 'rulehex', 'data-cols': cols.join(' ') }, fv);
+    rim.forEach((p, i) => { const tk = triKey(cols, i); mk('polygon', { points: polyAttr([[cx, cy], p, rim[(i + 1) % 6]]), fill: triRgb(tk), stroke: triRgb(tk), 'stroke-width': 0.6 }, gh); });
+    rim.forEach((p, i) => mk('circle', { cx: p[0], cy: p[1], r: 6, fill: rgbOf(cols[i]), style: 'stroke: var(--bg); stroke-width: 2px' }, gh));
+    mk('circle', { cx, cy, r: 5, fill: rgbOf('mmm'), style: 'stroke: var(--bg); stroke-width: 2px' }, gh);
+  };
+  [[0, 0], [1, 0]].forEach(h => oneHex(h, RINGS[1].get(pk(h)).cols, 56, 107));
+  [[1, -1], [1, 0], [2, -1]].forEach(h => oneHex(h, RINGS[2].get(pk(h)).cols, 252, 146));
+  hk('div', { class: 'note' }, panel, NOTES[2]);
+}
+
+// the keys, the tabs, the hash
+document.addEventListener('keydown', ev => {
+  if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  const key = ev.key, nav = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'End', '[', ']'].includes(key);
+  if (key === ' ' && state.tab === 1) { if (countTimer) stopCount(); else startCount(); ev.preventDefault(); return; }
+  stopCount();
+  if (key === '[' || key === ']') state.tab = stepTab(state.tab, key);
+  else { const t = TABS[state.tab]; state[t] = [stepA, stepB, stepC][state.tab](state[t], key); }
+  draw();
+  if (nav) ev.preventDefault();
+});
+document.querySelectorAll('#bar .tab').forEach((b, i) => b.addEventListener('click', () => { stopCount(); state.tab = i; draw(); b.blur(); }));
+window.addEventListener('hashchange', () => {
+  const s = fromHash(location.hash);
+  if (hashOf(s) !== hashOf(state)) { stopCount(); state = s; draw(); }
+});
+draw();
+
+// ?selftest: the page presses its own keys and clicks, and reads back what it drew
+function selftest() {
+  const out = [], ok = (name, v) => out.push((v ? 'ok   ' : 'FAIL ') + name), saved = location.hash;
+  const press = key => document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  const click = el => { if (el) el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); return !!el; };
+  const all = sel => [...document.querySelectorAll(sel)];
+  const tabBtn = i => all('#bar .tab')[i], ptEl = ijk => document.querySelector(`#pic .pt[data-ijk="${ijk}"] .hit`);
+  const rows = () => all('#panel .way');
+
+  // a: points and lines
+  click(tabBtn(0)); press('End');
+  ok('a: tab button shows points and lines', state.tab === 0 && tabBtn(0).classList.contains('on'));
+  ok('a start: one triangle, its corners home 0, low 1, high 2', all('#pic .pt').length === 3 &&
+    ['100', '010', '001'].every((ijk, t) => { const gp = document.querySelector(`#pic .pt[data-ijk="${ijk}"]`); return gp && +gp.dataset.t === t; }));
+  const pc = [], lc = [], old = []; let joins = true, middle = true, faces = true;
+  for (let d = 0; d <= DMAX; d++) {
+    if (d) press('ArrowUp');
+    pc.push(all('#pic .pt').length); lc.push(all('#pic .ln').length); old.push(all('#pic .old').length);
+    joins = joins && all('#pic .ln').every(l => SEED.M(+l.dataset.h - +l.dataset.t) === 1);
+    const tv = new Map(all('#pic .pt').map(gp => [gp.dataset.ijk, +gp.dataset.t]));
+    for (const [ijk, t] of tv) for (const dl of NEIGH) {
+      const p = [...ijk].map(Number), q = add3(p, dl), r = add3(q, dl);
+      if (tv.has(r.join(''))) middle = middle && tv.get(q.join('')) === SEED.gate(t, tv.get(r.join('')));
+      const f = add3(p, NEIGH[(NEIGH.indexOf(dl) + 1) % 6]);
+      if (tv.has(q.join('')) && tv.has(f.join(''))) faces = faces && new Set([t, tv.get(q.join('')), tv.get(f.join(''))]).size === 3;
+    }
+  }
+  ok('1 4 16 64 pieces: points 3 6 15 45, lines 3 9 30 108', pc.join() === '3,6,15,45' && lc.join() === '3,9,30,108');
+  ok('every line drawn joins two different trits, its arrow one on', joins);
+  ok('the middle rule on every line drawn: between two, the third', middle);
+  ok('every face has 0, 1 and 2 at its corners', faces);
+  ok('the old whole shaded from the second step', old.join() === '0,1,1,1');
+  press('ArrowUp'); ok('up stops at 64 pieces', state.a.d === DMAX && all('#pic .pt').length === 45);
+  const stepsShown = all('.strip text[data-step]').map(x => x.dataset.step).join('');
+  ok('the side halved: its step 1 2 1 2 (times ½ each step, ½ = 2 = −1)', stepsShown === '1212');
+  ok('the first triangle at each step: 0 1 2, then 0 2 1, flipped each step', all('.first circle').map(c => c.dataset.t).join('') === '012021012021');
+  press('End'); let rw = rows();
+  ok('start: home to low, one way, 0 then 1 by a 0', rw.length === 1 && rw[0].dataset.st === '01' && rw[0].dataset.bits === '0');
+  press('ArrowUp'); rw = rows();
+  ok('one step out, the same two points read flipped: 0 then 2 by a 1', rw.length === 1 && rw[0].dataset.st === '02' && rw[0].dataset.bits === '1' && state.a.s.join('') === '011');
+  press('ArrowUp'); press('ArrowUp');
+  click(ptEl('800')); click(ptEl('044')); rw = rows();
+  ok('a corner to the far middle at 64 pieces: 70 ways listed, 8 lines each', rw.length === 70 && rw.every(x => x.dataset.bits.length === 8));
+  ok("every way's 0s less its 1s is its end's trit less its start's", rw.every(x => x.dataset.net === x.dataset.rise));
+  ok('the way shown drawn white, its bits lit', all('#pic .ln.on').length === 8 && all('#pic .bit.on').length === 8 && rw[0].classList.contains('on'));
+  const union = new Set(); waysA([8, 0, 0], [0, 4, 4]).forEach(wy => wy.slice(1).forEach((q, i) => union.add([pk(wy[i]), pk(q)].sort().join('|'))));
+  ok('every way drawn under the lines', all('#pic .band').length === union.size && union.size === 40);
+  const shownBefore = all('#pic .ln.on').map(l => l.getAttribute('x1')).join();
+  press('ArrowRight');
+  ok('right steps the way shown', state.a.w === 1 && rows()[1].classList.contains('on') && all('#pic .ln.on').map(l => l.getAttribute('x1')).join() !== shownBefore);
+  press('ArrowLeft'); press('ArrowLeft'); ok('left wraps round the ways', state.a.w === 69);
+  press('ArrowDown'); ok('down: a corner outside the old whole drops the pair', !state.a.s && rows().length === 0 && state.a.d === 2);
+  click(ptEl('022')); click(ptEl('211')); press('ArrowRight');
+  const before = rows()[state.a.w].dataset;
+  const bst = before.st, bbits = before.bits;
+  press('ArrowDown'); const after = rows()[state.a.w].dataset;
+  ok('down a step the way shown kept, every trit and bit flipped', state.a.d === 1 && after.st === [...bst].map(t => SEED.neg(+t)).join('') && after.bits === [...bbits].map(b => 1 - b).join(''));
+  click(ptEl('020')); ok('a third point starts over', state.a.s.join('') === '020' && !state.a.e);
+  click(ptEl('020')); ok('the start again clears', !state.a.s && !document.querySelector('#pic .cur'));
+  history.replaceState(null, '', '#a/2.022.211.1/0120.2/3s'); window.dispatchEvent(new HashChangeEvent('hashchange'));
+  ok('a hash read back restores the tab and every place', state.tab === 0 && state.a.d === 2 && state.a.w === 1 && rows().length === 2 &&
+    rows()[1].classList.contains('on') && state.b.ds.join('') === '0120' && state.b.sel === 2 && state.c.k === 3 && state.c.snow);
+  press('ArrowUp'); ok('the hash follows every key', location.hash === '#' + hashOf(state) && hashOf(fromHash(location.hash)) === hashOf(state));
+
+  // b: digits
+  press(']'); press('End');
+  ok('b: ] steps to digits', state.tab === 1 && tabBtn(1).classList.contains('on'));
+  ok('b start: four digits, 81 faces lit of 256, 40 middles dark', all('#pic .lit').length === 81 && all('#pic .mid').length === 40);
+  for (let i = 0; i < 4; i++) press('-');
+  ok('- stops at one digit', state.b.ds.length === 1);
+  const lit = [], dark = [];
+  for (let n = 1; n <= NMAX; n++) { if (n > 1) press('+'); lit.push(all('#pic .lit').length); dark.push(all('#pic .mid').length); }
+  ok('3^n lit of 4^n, n 1 to 6: 3 9 27 81 243 729, the middles 1 4 13 40 121 364',
+    lit.join() === '3,9,27,81,243,729' && dark.join() === '1,4,13,40,121,364');
+  press('+'); ok('+ stops at six digits', state.b.ds.length === NMAX);
+  press('End'); const seen = [];
+  for (let i = 0; i < 3; i++) { press('ArrowUp'); seen.push(document.querySelectorAll('#panel .digit')[0].dataset.v); }
+  ok('up steps a digit round 2 0 1: 0 to 2 to 1 to 0', seen.join('') === '210');
+  press('ArrowDown'); ok('down steps it the other way', state.b.ds[0] === 1);
+  press('ArrowLeft'); ok('left wraps to the last digit', state.b.sel === 3);
+  press('ArrowDown'); press('ArrowDown');
+  const place = document.getElementById('place'), face = document.querySelector(`#pic .lit[data-a="${state.b.ds.join('')}"]`);
+  ok('the place is the face its digits pick', state.b.ds.join('') === '1002' && !!face && place.getAttribute('points') === face.getAttribute('points'));
+  ok('faces coloured by the chosen digit', all('#pic .lit').every(p => p.classList.contains('d' + p.dataset.a[state.b.sel])));
+  press('ArrowRight'); ok('right wraps to the first digit, its face dashed', state.b.sel === 0 && all('#pic .cur.sel').length === 1);
+  press(' ');
+  ok('space counts, the last digit fastest: 1002 to 1010', state.b.ds.join('') === '1010' && countTimer !== null);
+  press(' '); ok('space again stops', countTimer === null && state.b.ds.join('') === '1010');
+  press(' '); press('x'); ok('any key stops the count', countTimer === null && state.b.ds.join('') === '1011');
+
+  // c: fold growth
+  press(']'); press('End');
+  ok('c start: one hexagon, six triangles in six colours', state.tab === 2 && all('#pic .hex').length === 1 &&
+    new Set(all('#pic .tri').map(p => p.getAttribute('fill'))).size === 6);
+  const hx = []; for (let k = 1; k <= KMAX; k++) { press('ArrowUp'); hx.push(all('#pic .hex').length); }
+  ok('rings of whole hexagons: 7 19 37 61 91', hx.join() === '7,19,37,61,91');
+  press('ArrowUp'); ok('up stops at five rings', state.c.k === KMAX);
+  press('c'); const pg = []; let onlyTwo = true;
+  for (let k = KMAX; k >= 0; k--) {
+    if (k < KMAX) press('ArrowDown');
+    pg.push(all('#pic .tri.purple').length + ':' + all('#pic .tri.yg').length);
+    onlyTwo = onlyTwo && all('#pic .tri.on').length === all('#pic .tri.purple').length + all('#pic .tri.yg').length;
+  }
+  ok('the snowflake: purple and yellow green each 6k + 1 by ring k (31 25 19 13 7 1)', pg.join() === '31:31,25:25,19:19,13:13,7:7,1:1');
+  ok('c shows only the purple and the yellow green', onlyTwo);
+  press('c'); ok('c again shows every colour', all('#pic .tri.on').length === all('#pic .tri').length);
+  const colsAt = () => new Map(all('#pic .hex').map(gh => [gh.dataset.h, gh.dataset.cols])); let kept = true;
+  for (let k = 0; k < KMAX; k++) { const was = colsAt(); press('ArrowUp'); const now = colsAt(); for (const [h, c] of was) kept = kept && now.get(h) === c; }
+  ok('nothing older repainted, ring by ring', kept);
+  ok('the table marks the ring shown', all('#panel tr.on').length === 1 && all('#panel tr.on td')[0].textContent === String(KMAX));
+
+  // the tabs round, end
+  press('['); ok('[ steps back a tab', state.tab === 1);
+  press('['); press('['); ok('[ wraps round', state.tab === 2);
+  press(']'); ok('] wraps round', state.tab === 0);
+  click(tabBtn(2)); press('End'); ok('end resets the tab shown', state.c.k === 0 && !state.c.snow && state.tab === 2);
+
+  history.replaceState(null, '', location.pathname + location.search + saved); window.dispatchEvent(new HashChangeEvent('hashchange'));
+  stopCount();
+  const pass = out.filter(s => s.startsWith('ok')).length;
+  document.getElementById('test').textContent = out.join('\n') + `\n${pass} ok, ${out.length - pass} FAIL`;
+}
+if (location.search.includes('selftest')) selftest();
+</script>
+</body>
+</html>

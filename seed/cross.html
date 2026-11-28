@@ -1,0 +1,352 @@
+<!doctype html>
+<!-- cross.html: the cross, the selector, the editor's input side: every ruling kept, rebuilt clean, and a step tape.
+     tabs: a, the cross: a 9x9 of lines 0 2 1 0 0 0 1 2 0 both ways, the three middle rows and columns its 45 boxes in
+     five 3x3 tiles (the core of 0s, four arms, the lap closing to 0 past the 2), the place a white 1x1 cursor in a dashed
+     3x3 border; under it the place's string, where 2, 0 and 1 land, each digit over its rails, its map and name; beside
+     it the place's 3x3 corner-on as a hexagon; at the foot the tape. b, the tape alone: its steps large, the place read
+     back at every cell, beside the same tape read from its far end.
+     keys: arrows step the place along its line over the boxes the line has, wrapping, each press one cell appended;
+     backspace appends the inverse of the last step; a click on a tape cell looks at the place there, the next press
+     appends at the end; end starts a fresh tape at the hub; [ and ] step the tabs. the hash holds the tab, the tape and
+     the look, never the place.
+     rules: a box's digit is its row's or its column's, whichever is off 0; the hub 11 (the split codec); the string: its
+     column's digit where 0 lands, its row's where 1 lands, the gate's third where 2 lands (seed.js: the gate, the nine
+     maps and their names); the hex reads the cell under the border, or where the border frames no box the box the lines reach;
+     the place is the fold of the tape from the hub; every act appends and undo is the inverse appended (time laws 1, 4);
+     the far end reads each step reversed and negated (law 7.15). zgen/check_cross.js runs the rules; ?selftest the keys. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>the cross</title>
+<link rel="stylesheet" href="seed.css">
+<style>
+  main.tab-a { gap: 22px; }
+  .duo { display: flex; gap: 44px; align-items: flex-start; flex-wrap: wrap; }
+  svg { display: block; }
+  .box { stroke: var(--bg); stroke-width: 2; }
+  .bd { font-size: 24px; text-anchor: middle; pointer-events: none; }
+  .br { font-size: 10px; fill: var(--grey); text-anchor: middle; pointer-events: none; }
+  .b3 { fill: none; stroke: var(--grey); stroke-width: 2; stroke-dasharray: 8 5; pointer-events: none; }
+  .edge { fill: none; stroke: var(--faint); stroke-width: 2; }
+  .ptd { font-size: 27px; font-weight: 600; fill: var(--bg); text-anchor: middle; pointer-events: none; }
+  .akey { font-size: 18px; fill: var(--grey); text-anchor: middle; }
+  .sl { font-size: 13px; text-anchor: middle; }
+  .sv { font-size: 52px; text-anchor: middle; }
+  .sr { font-size: 17px; text-anchor: middle; }
+  .mapw { font-size: 30px; }
+  .nm { font-size: 16px; fill: var(--grey); }
+  #tape { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px; }
+  .cell { width: 38px; height: 50px; border-radius: 4px; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 2px; font-family: var(--mono); cursor: pointer; box-sizing: border-box; }
+  .cell .ar { font-size: 21px; line-height: 1; }
+  .cell .df { font-size: 13px; line-height: 1; }
+  .cell.hub .ar { font-size: 15px; }
+  .undo .ar { color: var(--grey); }
+  .undo { box-shadow: inset 0 -4px 0 var(--grey); }
+  .cell.after { opacity: .38; }
+  .look { outline: 3px solid var(--hi); outline-offset: -3px; }
+  .strip { flex: 1 1 560px; display: flex; flex-direction: column; gap: 10px; }
+  .frames { display: flex; flex-wrap: wrap; gap: 8px; }
+  .frame { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 7px; border-radius: 6px;
+    background: var(--off); cursor: pointer; }
+  .frame.look { outline-offset: 0; }
+  .stp { width: 66px; height: 54px; border-radius: 5px; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 3px; font-family: var(--mono); box-sizing: border-box; }
+  .stp .ar { font-size: 30px; line-height: 1; }
+  .stp .df { font-size: 15px; line-height: 1; }
+  .stp.none { background: var(--faint); }
+  .mcur { fill: none; stroke: var(--hi); stroke-width: 2.5; }
+</style>
+</head>
+<body>
+<div id="bar"><a class="home" href="index.html">seed</a><h1>the cross</h1><div class="tabs"><button class="tab" data-tab="a">cross</button><button class="tab" data-tab="b">tape</button></div><span class="keys">arrows step · ⌫ undo · click a cell to look · end resets · [ ] tabs</span></div>
+<main></main>
+<div id="test"></div>
+<script src="seed.js"></script>
+<script>
+'use strict';
+// ---- rules
+// the lines: nine rows and nine columns, a line's digit by its index, the same both ways; past the 2 the lap closes to 0
+const LINE9 = [0, 2, 1, 0, 0, 0, 1, 2, 0];
+const SIDE9 = LINE9.length;
+const HUB = [4, 4];
+const midLine = i => i >= 3 && i <= 5;
+const onGrid = q => q[0] >= 0 && q[0] < SIDE9 && q[1] >= 0 && q[1] < SIDE9;
+const isBox = q => onGrid(q) && (midLine(q[0]) || midLine(q[1]));
+const BOXES = [];
+for (let r = 0; r < SIDE9; r++) for (let c = 0; c < SIDE9; c++) if (isBox([r, c])) BOXES.push([r, c]);
+const qkey = q => q[0] + '.' + q[1];
+const sameQ = (p, q) => p[0] === q[0] && p[1] === q[1];
+// a cell's two digits, its row's and its column's; a box's own digit is the one off 0 (on the cross one is always 0)
+const pairOf = q => [LINE9[q[0]], LINE9[q[1]]];
+const digitOf = q => { const [dr, dc] = pairOf(q); return dr !== 0 ? dr : dc; };
+// the five tiles, each a 3x3 by its top left: the core of 0s and the four arms
+const TILES = [['core', 3, 3], ['up', 0, 3], ['left', 3, 0], ['right', 3, 6], ['down', 6, 3]];
+const tileOf = q => { const t = TILES.find(([, r0, c0]) => q[0] >= r0 && q[0] < r0 + 3 && q[1] >= c0 && q[1] < c0 + 3);
+  return t ? t[0] : null; };
+// a digit on two rails, the split codec: home 00, low 01, high 10, and the hub 11
+const railsOf = (d, hub) => hub ? SEED.CODECS.split.hub : SEED.CODECS.split.stand[d];
+// the arrows: along the place's line, over the boxes that line has, wrapping
+const DIRS = ['u', 'r', 'd', 'l'];
+const ARROW = { u: '↑', r: '→', d: '↓', l: '←' };
+const OPP = { u: 'd', d: 'u', l: 'r', r: 'l' };
+const KEYDIR = { ArrowUp: 'u', ArrowRight: 'r', ArrowDown: 'd', ArrowLeft: 'l' };
+const across = dir => dir === 'l' || dir === 'r';
+const lineOf = (q, dir) => across(dir) ? BOXES.filter(p => p[0] === q[0]).map(p => p[1]) : BOXES.filter(p => p[1] === q[1]).map(p => p[0]);
+const stepPlace = (q, dir) => {
+  const list = lineOf(q, dir), at = across(dir) ? q[1] : q[0], by = dir === 'r' || dir === 'd' ? 1 : -1;
+  const next = list[(list.indexOf(at) + by + list.length) % list.length];
+  return across(dir) ? [q[0], next] : [next, q[1]];
+};
+// the tape: a cell for every act, appended, never rewritten (time laws 1 and 4). a cell is a step, its direction, and
+// whether backspace wrote it. backspace appends the inverse of the last step, so undo of the undo is one more cell
+const pressed = (tape, dir) => tape.concat([{ dir, undo: false }]);
+const undone = tape => tape.length ? tape.concat([{ dir: OPP[tape[tape.length - 1].dir], undo: true }]) : tape;
+// the place is never stored: it is the fold of the tape from the hub (or from where a reading starts)
+const placesOf = (tape, from = HUB) => tape.reduce((acc, cell) => (acc.push(stepPlace(acc[acc.length - 1], cell.dir)), acc), [from]);
+const foldTape = (tape, from = HUB) => placesOf(tape, from)[tape.length];
+// a step's differ, the change of digits it makes: where it lands less where it stood (seed.js arrivals)
+const differsOf = (tape, from = HUB) => SEED.arrivals(placesOf(tape, from).map(digitOf));
+// the far end: the same tape read from its last cell, each step reversed and negated (law 7.15); read from where the
+// tape ends it walks back through the same places to the hub
+const farEnd = tape => tape.slice().reverse().map(cell => ({ dir: OPP[cell.dir], undo: cell.undo }));
+// the place's string: its column's digit where 0 lands, its row's where 1 lands, the gate's third where 2 lands
+const landsOf = q => { const [dr, dc] = pairOf(q); return [dc, dr, SEED.gate(dc, dr)]; };   // where home, low, high land
+const stringOf = q => SEED.ORD.map(x => landsOf(q)[x]);                                   // the house order, 2 0 1
+const WORDS = { 1: 'x − 0', 2: '0 − x', 0: 'x − x' };                                     // its.md: the bit picks, the blank
+const spoken = name => name.replace(/[A-Z]/g, ch => ' ' + ch.toLowerCase());               // turnOn read as turn on
+const mapOf = q => { const f = landsOf(q), a = SEED.M(f[1] - f[0]), b = f[0];
+  return { a, b, words: WORDS[a] + ' + ' + b, name: SEED.nineName(a, b) }; };
+// the place's 3x3 seen corner-on (sort.html step6's HEXDIR6): the place at the centre, its six neighbours on the rim,
+// the two on the other diagonal behind it. a neighbour is the cell under the border when that cell is a box; where the
+// border frames no box, the box the lines reach as the arrows do, up or down first (either way round reads the same)
+const HEXDIR6 = { T: [-1, 0], RT: [-1, 1], RB: [0, 1], B: [1, 0], LB: [1, -1], LT: [0, -1] };
+const HEXRIM = ['T', 'RT', 'RB', 'B', 'LB', 'LT'];
+const ARROWAT = { u: 'T', r: 'RB', d: 'B', l: 'LT' };                                     // where each arrow lands on it
+const hexWalk = (q, k, colFirst = true) => { const [dr, dc] = HEXDIR6[k];
+  const moves = [dr ? (dr < 0 ? 'u' : 'd') : null, dc ? (dc < 0 ? 'l' : 'r') : null].filter(Boolean);
+  return (colFirst ? moves : moves.reverse()).reduce(stepPlace, q); };
+const hexBox = (q, k) => { const p = [q[0] + HEXDIR6[k][0], q[1] + HEXDIR6[k][1]]; return isBox(p) ? p : hexWalk(q, k); };
+const hexDigits = q => Object.fromEntries([['C', digitOf(q)], ...HEXRIM.map(k => [k, digitOf(hexBox(q, k))])]);
+// the hash: the tab, the tape (a press by its letter, an undo by its capital) and the look, never the place
+const TABS = ['a', 'b'];
+const tapeCode = tape => tape.map(cell => cell.undo ? cell.dir.toUpperCase() : cell.dir).join('');
+const tapeOf = code => [...code].map(ch => ({ dir: ch.toLowerCase(), undo: ch !== ch.toLowerCase() }));
+const hashOf = st => '#' + st.tab + (st.tape.length ? '.' + tapeCode(st.tape) : '') + (st.look === null ? '' : '@' + st.look);
+const fromHash = h => {
+  const m = /^#([ab])(?:\.([udlrUDLR]*))?(?:@(\d+))?$/.exec(h || '');
+  if (!m) return { tab: 'a', tape: [], look: null };
+  const tape = tapeOf(m[2] || ''), look = m[3] === undefined ? null : +m[3];
+  return { tab: m[1], tape, look: look !== null && look < tape.length ? look : null };
+};
+// ---- the page
+let pg = fromHash(location.hash);
+const shownAt = () => pg.look === null ? pg.tape.length : pg.look;
+const CELLPX = 54, MARG = CELLPX + 8;                      // a cell and a little round the cross, so the border shows whole
+const cX = c => MARG + c * CELLPX, cY = r => MARG + r * CELLPX;
+const CROSSW = SIDE9 * CELLPX + 2 * MARG;
+const svgOf = (id, w, h, inner, cls = '') => `<svg${id ? ` id="${id}"` : ''}${cls ? ` class="${cls}"` : ''} viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${inner}</svg>`;
+
+function crossSvg(at) {
+  let s = '';
+  for (const q of BOXES) {
+    const d = digitOf(q), x = cX(q[1]), y = cY(q[0]);
+    s += `<rect class="box d${d}" data-q="${qkey(q)}" data-d="${d}" data-tile="${tileOf(q)}" x="${x}" y="${y}" width="${CELLPX}" height="${CELLPX}" rx="5"/>` +
+      `<text class="bd" x="${x + CELLPX / 2}" y="${y + 29}">${d}</text>` +
+      `<text class="br" data-rails="${qkey(q)}" x="${x + CELLPX / 2}" y="${y + 45}">${railsOf(d, sameQ(q, HUB))}</text>`;
+  }
+  s += `<rect class="b3" data-at="${qkey(at)}" x="${cX(at[1] - 1) - 4}" y="${cY(at[0] - 1) - 4}" width="${3 * CELLPX + 8}" height="${3 * CELLPX + 8}" rx="7"/>`;
+  s += `<rect class="cur" data-at="${qkey(at)}" x="${cX(at[1]) + 3}" y="${cY(at[0]) + 3}" width="${CELLPX - 6}" height="${CELLPX - 6}" rx="3"/>`;
+  return svgOf('cross', CROSSW, CROSSW, s);
+}
+
+function stringSvg(at) {
+  const v = stringOf(at), hub = sameQ(at, HUB), m = mapOf(at), CW = 76, GAP = 10, Y0 = 20;
+  let s = '';
+  SEED.ORD.forEach((x, k) => { const px = MARG + k * (CW + GAP);
+    s += `<text class="sl p${x}" x="${px + CW / 2}" y="${Y0 - 6}">${x}</text>` +
+      `<rect class="d${v[k]}" data-s="${k}" data-v="${v[k]}" x="${px}" y="${Y0}" width="${CW}" height="96" rx="6"/>` +
+      `<text class="sv" x="${px + CW / 2}" y="${Y0 + 58}">${v[k]}</text>` +
+      `<text class="sr" data-sr="${k}" x="${px + CW / 2}" y="${Y0 + 84}">${railsOf(v[k], hub)}</text>`; });
+  const mx = MARG + 3 * (CW + GAP) + 22;
+  s += `<text class="mapw" id="mapw" x="${mx}" y="${Y0 + 50}">${m.words}</text>` +
+    `<text class="nm" id="mapname" x="${mx}" y="${Y0 + 84}">${spoken(m.name)}</text>`;
+  return svgOf('str', CROSSW, Y0 + 100, s);
+}
+
+function hexSvg(at) {
+  const H = CROSSW, M0 = 70, R = (H - 2 * M0) / 2, PR = 34, w = R * Math.sqrt(3) / 2, W = Math.round(2 * w + 2 * M0);   // as tall as the cross, its centre the hub's row
+  const cx = W / 2, cy = H / 2, dg = hexDigits(at);
+  const pos = { C: [cx, cy], T: [cx, cy - R], RT: [cx + w, cy - R / 2], RB: [cx + w, cy + R / 2], B: [cx, cy + R],
+    LB: [cx - w, cy + R / 2], LT: [cx - w, cy - R / 2] };
+  let s = `<polygon class="edge" points="${HEXRIM.map(k => pos[k].map(v => v.toFixed(1)).join(',')).join(' ')}"/>`;
+  s += HEXRIM.map(k => `<line class="edge" x1="${cx}" y1="${cy}" x2="${pos[k][0].toFixed(1)}" y2="${pos[k][1].toFixed(1)}"/>`).join('');
+  for (const k of ['C', ...HEXRIM]) s += `<circle class="p${dg[k]}" data-k="${k}" data-d="${dg[k]}" cx="${pos[k][0].toFixed(1)}" cy="${pos[k][1].toFixed(1)}" r="${PR}"/>` +
+    `<text class="ptd" x="${pos[k][0].toFixed(1)}" y="${(pos[k][1] + 9).toFixed(1)}">${dg[k]}</text>`;
+  for (const dir of DIRS) { const [px, py] = pos[ARROWAT[dir]], ux = (px - cx) / R, uy = (py - cy) / R;
+    s += `<text class="akey" data-key="${dir}" x="${(px + ux * (PR + 20)).toFixed(1)}" y="${(py + uy * (PR + 20) + 6).toFixed(1)}">${ARROW[dir]}</text>`; }
+  return svgOf('hex', W, H, s);
+}
+
+function tapeCells(places) {
+  const sh = shownAt(), dif = SEED.arrivals(places.map(digitOf));
+  let s = `<div class="cell d0 hub${sh === 0 ? ' look' : ''}" data-i="0"><span class="ar">0</span><span class="df">${railsOf(0, true)}</span></div>`;
+  pg.tape.forEach((cell, j) => { const i = j + 1;
+    s += `<div class="cell d${dif[j]}${cell.undo ? ' undo' : ''}${i === sh ? ' look' : ''}${i > sh ? ' after' : ''}" data-i="${i}" data-dir="${cell.dir}" data-differ="${dif[j]}">` +
+      `<span class="ar">${ARROW[cell.dir]}</span><span class="df">${dif[j]}</span></div>`; });
+  return s;
+}
+
+function miniCross(at) {
+  const U = 12, W = SIDE9 * U + 4;
+  const s = BOXES.map(q => `<rect class="d${digitOf(q)}" x="${2 + q[1] * U + 0.5}" y="${2 + q[0] * U + 0.5}" width="${U - 1}" height="${U - 1}"/>`).join('') +
+    `<rect class="mcur" x="${2 + at[1] * U}" y="${2 + at[0] * U}" width="${U}" height="${U}"/>`;
+  return `<svg class="mini" data-at="${qkey(at)}" viewBox="0 0 ${W} ${W}" width="${W}" height="${W}">${s}</svg>`;
+}
+
+// a reading of the tape as frames: the start, then each step with the place it lands; lookOf names each frame's look
+function framesOf(tape, places, lookOf, cls) {
+  const dif = SEED.arrivals(places.map(digitOf)), sh = shownAt();
+  return places.map((q, i) => {
+    const step = i === 0 ? `<div class="stp none"></div>` : `<div class="stp d${dif[i - 1]}${tape[i - 1].undo ? ' undo' : ''}" data-dir="${tape[i - 1].dir}" data-differ="${dif[i - 1]}">` +
+      `<span class="ar">${ARROW[tape[i - 1].dir]}</span><span class="df">${dif[i - 1]}</span></div>`;
+    return `<div class="frame ${cls}${lookOf(i) === sh ? ' look' : ''}" data-look="${lookOf(i)}">${step}${miniCross(q)}</div>`; }).join('');
+}
+
+function drawA() {
+  const places = placesOf(pg.tape), at = places[shownAt()];
+  return `<div class="duo"><div class="panel">${crossSvg(at)}${stringSvg(at)}</div><div class="panel">${hexSvg(at)}</div></div>` +
+    `<div id="tape">${tapeCells(places)}</div>`;
+}
+
+function drawB() {
+  const n = pg.tape.length, fwd = placesOf(pg.tape), far = farEnd(pg.tape), back = placesOf(far, fwd[n]);
+  return `<div class="strip"><div class="small">from the hub</div><div class="frames">${framesOf(pg.tape, fwd, i => i, 'fwd')}</div></div>` +
+    `<div class="strip"><div class="small">from the far end</div><div class="frames">${framesOf(far, back, j => n - j, 'far')}</div></div>`;
+}
+
+function draw() {
+  for (const b of document.querySelectorAll('#bar .tab')) b.classList.toggle('on', b.dataset.tab === pg.tab);
+  const main = document.querySelector('main');
+  main.className = 'tab-' + pg.tab;
+  main.innerHTML = pg.tab === 'a' ? drawA() : drawB();
+  history.replaceState(null, '', hashOf(pg));
+}
+
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === '[' || e.key === ']') { e.preventDefault(); const k = TABS.indexOf(pg.tab);
+    pg.tab = TABS[(k + (e.key === ']' ? 1 : TABS.length - 1)) % TABS.length]; draw(); return; }
+  if (e.key === 'End') { e.preventDefault(); pg.tape = []; pg.look = null; draw(); return; }
+  if (e.key === 'Backspace') { e.preventDefault(); pg.tape = undone(pg.tape); pg.look = null; draw(); return; }
+  const dir = KEYDIR[e.key]; if (!dir) return;
+  e.preventDefault(); pg.tape = pressed(pg.tape, dir); pg.look = null; draw();
+});
+document.getElementById('bar').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) { pg.tab = b.dataset.tab; draw(); } });
+document.querySelector('main').addEventListener('click', e => {
+  const t = e.target.closest('[data-i], [data-look]'); if (!t) return;
+  const i = +(t.dataset.i !== undefined ? t.dataset.i : t.dataset.look);
+  pg.look = i >= pg.tape.length ? null : i; draw();
+});
+window.addEventListener('hashchange', () => { pg = fromHash(location.hash); draw(); });
+draw();
+
+// ---- the selftest: real key and click events through the listeners above, then what was drawn
+if (/selftest/.test(location.search)) {
+  const opened = location.hash, out = []; let okN = 0, badN = 0;
+  const see = (what, cond) => { if (cond) okN++; else badN++; out.push((cond ? 'ok   ' : 'FAIL ') + what); };
+  const key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+  const keys = ks => ks.forEach(key);
+  const click = el => { if (el) el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); return !!el; };
+  const one = sel => document.querySelector(sel), all = sel => [...document.querySelectorAll(sel)];
+  const at = () => one('#cross .cur').dataset.at;
+  const str = () => [0, 1, 2].map(k => one(`#str [data-s="${k}"]`).dataset.v + '/' + one(`#str [data-sr="${k}"]`).textContent).join(' ');
+  const hex = () => ['C', ...HEXRIM].map(k => k + one(`#hex [data-k="${k}"]`).dataset.d).join(' ');
+  const differs = () => all('#tape .cell[data-differ]').map(c => c.dataset.differ).join('');
+  try {
+    click(one('#bar .tab[data-tab="a"]')); key('End');
+    see('end: a fresh tape, the place the hub, the cursor in the middle of its dashed 3x3', location.hash === '#a' && at() === '4.4' &&
+      one('#cross .b3').dataset.at === '4.4' && all('#tape .cell').length === 1);
+    see('45 boxes, five tiles of 9', all('#cross .box').length === 45 && TILES.every(([t]) => all(`#cross .box[data-tile="${t}"]`).length === 9));
+    see('the middle row and column read 0 2 1 0 0 0 1 2 0, the 0s past the 2s', [...Array(9).keys()].map(c => one(`#cross [data-q="4.${c}"]`).dataset.d).join('') === '021000120' &&
+      [...Array(9).keys()].map(r => one(`#cross [data-q="${r}.4"]`).dataset.d).join('') === '021000120');
+    see('the top arm row by row: 000 222 111, then the core 000', [0, 1, 2, 3].map(r => [3, 4, 5].map(c => one(`#cross [data-q="${r}.${c}"]`).dataset.d).join('')).join(' ') === '000 222 111 000');
+    see('the hub reads 11, a core 0 beside it 00', one('[data-rails="4.4"]').textContent === '11' && one('[data-rails="4.3"]').textContent === '00' &&
+      one('[data-rails="4.7"]').textContent === '10' && one('[data-rails="2.4"]').textContent === '01');
+    see('colours by digit on every box', all('#cross .box').every(b => b.classList.contains('d' + b.dataset.d)));
+    const curStroke = getComputedStyle(one('#cross .cur')).stroke, b3 = getComputedStyle(one('#cross .b3'));
+    see('white is the cursor alone: the dashed border is not white', curStroke === 'rgb(255, 255, 255)' && b3.stroke !== curStroke && b3.strokeDasharray !== 'none');
+    see('at the hub the string 0 0 0 over 11, x − x + 0, all home', str() === '0/11 0/11 0/11' && one('#mapw').textContent === 'x − x + 0' && one('#mapname').textContent === 'all home');
+    see('at the hub the hex: seven points, all 0', all('#hex circle').length === 7 && hex() === 'C0 T0 RT0 RB0 B0 LB0 LT0');
+    keys(['ArrowRight', 'ArrowRight']);
+    see('two rights: two cells appended, the place 4.6, the border with it', location.hash === '#a.rr' && at() === '4.6' && one('#cross .b3').dataset.at === '4.6' &&
+      all('#tape .cell').length === 3 && differs() === '01');
+    see('at 4.6 the string 2 1 0 over 10 01 00, 0 − x + 1, swap home low', str() === '2/10 1/01 0/00' && one('#mapw').textContent === '0 − x + 1' &&
+      one('#mapname').textContent === spoken(SEED.nineName(2, 1)) && one('#mapname').textContent === 'swap home low');
+    see('at 4.6 the hex: its 3x3 corner-on, 1 at the centre', hex() === 'C1 T1 RT2 RB2 B1 LB0 LT0');
+    keys(['ArrowRight', 'ArrowRight', 'ArrowRight']);
+    see('three more: past the 2 to the 0, then round to the row\'s far 0', location.hash === '#a.rrrrr' && at() === '4.0' && differs() === '01110' &&
+      +one('#cross .b3').getAttribute('x') >= 0);
+    key('Backspace');
+    see('backspace appends the inverse of the last step: a left, the place 4.8', location.hash === '#a.rrrrrL' && at() === '4.8' && all('#tape .cell').length === 7 &&
+      one('#tape .cell[data-i="6"]').classList.contains('undo') && one('#tape .cell[data-i="6"]').dataset.dir === 'l');
+    key('Backspace');
+    see('backspace again undoes the undo: one more cell, back at 4.0', location.hash === '#a.rrrrrLR' && at() === '4.0' && all('#tape .cell').length === 8);
+    click(one('#tape .cell[data-i="2"]'));
+    see('a click on cell 2 looks at 4.6; the tape keeps every cell and marks the look', location.hash === '#a.rrrrrLR@2' && at() === '4.6' &&
+      all('#tape .cell').length === 8 && one('#tape .look').dataset.i === '2' && all('#tape .cell.after').length === 5 && str() === '2/10 1/01 0/00');
+    key('ArrowUp');
+    see('the next press appends at the end: up from 4.0 to 3.0, the look gone', location.hash === '#a.rrrrrLRu' && at() === '3.0' && all('#tape .cell').length === 9 &&
+      one('#tape .look').dataset.i === '8');
+    click(one('#tape .cell[data-i="0"]'));
+    see('a click on the start looks at the hub', location.hash === '#a.rrrrrLRu@0' && at() === '4.4');
+    click(one('#tape .cell[data-i="8"]'));
+    see('a click on the last cell is the end again', location.hash === '#a.rrrrrLRu' && at() === '3.0');
+    key('End'); keys(['ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp']);
+    see('up five from the hub: a lap 0 1 2 0, then past the top 0 the column wraps to the bottom 0', at() === '8.4' && differs() === '01110');
+    key('End'); keys(['ArrowUp', 'ArrowUp', 'ArrowUp']);
+    see('at 1.4 the string 1 0 2 over 01 00 10, 0 − x + 0, swap low high', at() === '1.4' && str() === '1/01 0/00 2/10' && one('#mapw').textContent === '0 − x + 0' &&
+      one('#mapname').textContent === 'swap low high');
+    const lands = []; let hexAt15 = '';
+    for (let n = 0; n < 3; n++) {
+      const before = one('#hex [data-k="RB"]').dataset.d; key('ArrowRight');
+      lands.push([at(), before === one('#hex [data-k="C"]').dataset.d]);
+      if (n === 0) hexAt15 = hex();
+    }
+    see('an arm row has three boxes and wraps on them: 1.5, 1.3, 1.4', lands.map(x => x[0]).join(' ') === '1.5 1.3 1.4');
+    see('each right lands on the hex point its arrow marks', lands.every(x => x[1]) && all('#hex .akey').length === 4);
+    see('at 1.5 the border frames two cells off the cross; the hex reads them along the lines, seven points', hexAt15 === 'C2 T0 RT0 RB2 B1 LB1 LT2');
+    click(one('#bar .tab[data-tab="b"]'));
+    see('tab b: the tape alone, the start and six steps from the hub, the same from the far end', location.hash === '#b.uuurrr' &&
+      all('.frame.fwd').length === 7 && all('.frame.far').length === 7 && !one('#cross'));
+    const fd = all('.frame.fwd .stp[data-differ]').map(t => t.dataset.differ), bd = all('.frame.far .stp[data-differ]').map(t => t.dataset.differ);
+    const fdir = all('.frame.fwd .stp[data-dir]').map(t => t.dataset.dir), bdir = all('.frame.far .stp[data-dir]').map(t => t.dataset.dir);
+    see('from the hub: the places read back, ending at 1.4', all('.frame.fwd .mini').map(m => m.dataset.at).join(' ') === '4.4 3.4 2.4 1.4 1.5 1.3 1.4' && fd.join('') === '011000');
+    see('from the far end: each step reversed and negated, walking back to the hub', bdir.join('') === 'lllddd' && bd.join('') === '000220' &&
+      bdir.join('') === fdir.slice().reverse().map(dd => OPP[dd]).join('') &&
+      bd.join('') === fd.slice().reverse().map(SEED.neg).join('') && all('.frame.far .mini').map(m => m.dataset.at).join(' ') === '1.4 1.3 1.5 1.4 2.4 3.4 4.4');
+    see('the look sits on both readings at once: the end, and the far end\'s start', one('.frame.fwd.look').dataset.look === '6' && one('.frame.far.look') === all('.frame.far')[0]);
+    click(all('.frame.far')[2]);
+    see('a click on the far end\'s third frame looks at place 4 in both', location.hash === '#b.uuurrr@4' && one('.frame.fwd.look') === all('.frame.fwd')[4] &&
+      one('.frame.far.look') === all('.frame.far')[2] && all('.frame.fwd')[4].querySelector('.mini').dataset.at === '1.5');
+    key(']');
+    see('] steps back round to tab a, the look kept: the cross at 1.5', location.hash === '#a.uuurrr@4' && at() === '1.5');
+    key('['); see('[ steps to tab b', location.hash.startsWith('#b.'));
+    key('ArrowLeft');
+    see('a press on tab b appends at the end too', location.hash === '#b.uuurrrl' && all('.frame.fwd').length === 8);
+    history.replaceState(null, '', '#a.rLd@1'); window.dispatchEvent(new HashChangeEvent('hashchange'));
+    see('the hash restores tab, tape and look', location.hash === '#a.rLd@1' && pg.tape.length === 3 && pg.look === 1 && at() === '4.5' &&
+      one('#tape .cell[data-i="2"]').classList.contains('undo'));
+    key('End'); key('Backspace');
+    see('backspace on an empty tape appends nothing', location.hash === '#a' && all('#tape .cell').length === 1);
+    let back = true;
+    for (const k of ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft']) { key(k); key('Backspace'); back = back && at() === '4.4'; }
+    see('each arrow then backspace: the place again, the tape two cells longer each time', back && all('#tape .cell').length === 9);
+  } catch (err) { see('threw: ' + err.message, false); }
+  history.replaceState(null, '', opened || '#a'); pg = fromHash(location.hash); draw();
+  document.getElementById('test').textContent = out.join('\n') + `\n${okN} ok, ${badN} fail`;
+}
+</script>
+</body>
+</html>

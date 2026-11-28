@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>told by three</title>
+<!-- tellings.html: told by three. a four is one cell of the board, (view, tense, where, going): view 0 I, 1 it, 2 you;
+     tense 0 doing, 1 done, 2 could; where a stand, going a step. view and tense the frame (who, when), where and
+     going the signal.
+     tabs. the 24: a line picked among the 27 (each a small wave beside its 24) told by both ends, six fours, the
+     writer's three over the reader's three, faint the 14 digits no line changes. the 72: a road picked on the 9 x 9
+     (rows the done, columns the could) told by I, it, you, six fours each; the middle is minus the other two, always
+     it, always doing; under them all 81 roads' 72s, a row each, the 46 frame digits still stripes. the board: the 81
+     fours (rows view then tense, columns where then going), the road's 72 as three walks of six cells; all 81 roads
+     at once light 51 (dark: it at done and could 18, the boundary holds 12); the tellings as steps: paired by tense
+     63, joined at the seat 73, closed into a ring of five 81. the deck: the 81 fours as set cards (view the shape,
+     tense the fill, where the colour, going the count); the road's 18 cards in six sets, every tick's three a set.
+     keys: [ ] the tabs; arrows move the line (the 24) or the road (the rest) on its grid; 1 2 3 4 or space the
+     telling (board, deck); a all roads (board); end back to the start (line 000, road 0000, as told; the tab kept);
+     a click picks. the hash holds tab/line/road/telling/all.
+     rules: seed.js (fours, tell24, tell72, stands5); paired, joined and closed as geometry.html's toldClosed (I's
+     tick k with your tick 2 - k; the boundary steps filled at the seat, then round the ring); house order 2 0 1 on
+     every axis. ?selftest drives keys and clicks; zgen/check_tellings.js holds the rules to the counts. -->
+<link rel="stylesheet" href="seed.css">
+<style>
+  main { flex-direction: column; gap: 14px; }
+  .row { display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap; }
+  .panel { gap: 10px; }
+  main svg { display: block; overflow: visible; }
+  .s10 { font-size: 10px; } .s11 { font-size: 11px; } .s12 { font-size: 12px; } .s13 { font-size: 13px; }
+  .s14 { font-size: 14px; } .s16 { font-size: 16px; font-weight: 600; } .s18 { font-size: 18px; font-weight: 600; }
+  .gr { fill: var(--grey); } .ink { fill: var(--ink); }
+  .dig { font-weight: 700; fill: var(--bg); pointer-events: none; }
+  .dig.dim { font-weight: 400; fill: var(--ink); opacity: .5; }
+  .faint { opacity: .36; }
+  .cell { fill: var(--off); stroke: var(--faint); stroke-width: 1; }
+  .bd { stroke: var(--bg); stroke-width: 2; }
+  .blk { fill: none; stroke: var(--grey); stroke-width: 1; opacity: .5; pointer-events: none; }
+  .hatch { fill: url(#hatch); }
+  .hatchit { fill: url(#hatchit); }
+  .own { opacity: .8; }
+  .lit { opacity: .85; }
+  .new { fill: var(--hi); pointer-events: none; }
+  .walk { fill: none; stroke-width: 3; stroke-linecap: round; }
+  .seam { stroke-dasharray: 5 6; }
+  .guide { stroke: var(--grey); stroke-width: 1; stroke-dasharray: 2 4; opacity: .6; }
+  .seat { stroke: var(--seat); stroke-width: 1.5; stroke-dasharray: 4 5; }
+  .hit { fill: transparent; cursor: pointer; }
+  .cardbg { fill: var(--off); stroke: var(--faint); stroke-width: 1; }
+  .gone { opacity: .2; }
+  .gone .cardbg { stroke-dasharray: 4 4; }
+  .fill0 { stroke-width: 1.2; } .fill1 { fill: none; stroke-width: 2; } .fill2 { fill-opacity: .28; stroke-width: 1.6; }
+</style>
+</head>
+<body>
+<div id="bar"><a class="home" href="index.html">seed</a><h1>told by three</h1><div class="tabs"><button class="tab" data-tab="0">the 24</button><button class="tab" data-tab="1">the 72</button><button class="tab" data-tab="2">the board</button><button class="tab" data-tab="3">the deck</button></div><span class="keys"></span></div>
+<main></main>
+<div id="test"></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" style="fill:var(--dark)"/><line x1="1" y1="0" x2="1" y2="7" style="stroke:var(--faint);stroke-width:2"/></pattern>
+  <pattern id="hatchit" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" style="fill:var(--dark)"/><line x1="1" y1="0" x2="1" y2="7" style="stroke:var(--c1);stroke-width:2"/></pattern>
+</defs></svg>
+<script src="seed.js"></script>
+<script>
+'use strict';
+// ---- rules
+// a stand 0 home, 1 low, 2 high, steps round the ring of three (seed.js). on screen the house order 2 0 1, high first.
+const M = SEED.M, ORD = SEED.ORD, str = SEED.str;
+const pos = v => ORD.indexOf(v);                                  // a digit's place on an axis: high 0, home 1, low 2
+const wrap = (v, n) => ((v % n) + n) % n;
+const VIEW = ['I', 'it', 'you'], TENSE = ['doing', 'done', 'could'], WHERE = ['home', 'low', 'high'], GOING = ['hold', 'fall', 'rise'];
+const TABS = ['24', '72', 'board', 'deck'];
+const STEPS = ['open', 'tense', 'joined', 'closed'];               // as told; I and you paired by tense; joined at the seat; closed round
+const STEPN = ['as told', 'by tense', 'joined', 'closed'];
+const WHO = ['mine', 'middle', 'yours'];                           // the three tellings of a road: I, it, you
+const STAND5 = ['done far', 'done near', 'seat', 'could near', 'could far'];
+
+// the 24: a line told by both ends (seed's fours), person w (0 the writer, 1 the reader) at tick k; in the written 24,
+// w0 r0 w1 r1 w2 r2, digit j of that four sits at 8k + 4w + j
+const fours24 = l => { const f = SEED.fours(l); return [f.writer, f.reader]; };
+const at24 = (w, k, j) => 8 * k + 4 * w + j;
+const LINE24 = SEED.LINES.map(l => SEED.tell24(l));
+const FRAME24 = LINE24[0].split('').map((d, i) => LINE24.every(s => s[i] === d));       // the 14 no line changes
+
+// the 72 at a telling: 0 as told (seed's tell72); 1 the middle pairs I's tick k with your tick 2 - k, both of one tense;
+// 2 also joined at the seat (the could line's step in from done near, the done line's step out to could near);
+// 3 also closed round the ring of five (could far back to done far). the middle is always minus I and you
+const partner = (step, i) => (step ? i - 2 * (i % 3) + 2 : i);
+function told(p, step) {
+  const t = SEED.tell72(p);
+  if (!step) return t;
+  const st5 = SEED.stands5(p), mine = t.mine.map(f => f.slice()), yours = t.yours.map(f => f.slice());
+  if (step >= 2) { mine[3][3] = M(st5[2] - st5[1]); yours[2][3] = M(st5[2] - st5[3]); }
+  if (step >= 3) { mine[0][3] = M(st5[0] - st5[4]); yours[5][3] = M(st5[4] - st5[0]); }
+  const middle = mine.map((f, i) => f.map((v, j) => M(-(v + yours[partner(step, i)][j]))));
+  return { mine, middle, yours };
+}
+const trioAt = (t, step, i) => [t.mine[i], t.middle[i], t.yours[partner(step, i)]];
+const isSet = (a, b, c) => [0, 1, 2, 3].every(j => M(a[j] + b[j] + c[j]) === 0);    // all one or all three, digit by digit
+const at72 = (who, i, j) => 24 * who + 4 * i + j;
+const ROAD72 = SEED.ROADS.map(p => { const t = SEED.tell72(p); return WHO.map(w => t[w].map(str).join('')).join(''); });
+const FRAME72 = ROAD72[0].split('').map((d, i) => ROAD72.every(s => s[i] === d));      // the 46 no road changes
+
+// the board: the 81 fours, rows the view then the tense, columns the where then the going, each axis high home low
+const FOURS = [...Array(81)].map((_, i) => [27, 9, 3, 1].map(b => Math.floor(i / b) % 3));
+const boardCell = f => [pos(f[0]) * 3 + pos(f[1]), pos(f[2]) * 3 + pos(f[3])];
+const LIT = STEPS.map((_, step) => {
+  const lit = new Set();
+  for (const p of SEED.ROADS) { const t = told(p, step); WHO.forEach(w => t[w].forEach(f => lit.add(str(f)))); }
+  return lit;
+});
+// why a cell stays dark: as told, it at done or could (it speaks only now); else a boundary hold no telling fills
+const darkWhy = (f, step) => (step === 0 && f[0] === 1 && f[1] !== 0 ? 'now' : 'hold');
+
+// the grids: the 27 lines in three blocks by the done stand, nine rows by the doing then the could; the 81 roads on a
+// 9 x 9, rows the done (near the block, far the cell), columns the could
+const lineCell = i => { const l = SEED.LINES[i]; return [pos(l[1]) * 3 + pos(l[2]), pos(l[0])]; };
+const lineAt = (r, c) => ORD[c] * 9 + ORD[Math.floor(r / 3)] * 3 + ORD[r % 3];
+const roadCell = i => { const p = SEED.ROADS[i]; return [pos(p[1]) * 3 + pos(p[0]), pos(p[2]) * 3 + pos(p[3])]; };
+const roadAt = (r, c) => ORD[r % 3] * 27 + ORD[Math.floor(r / 3)] * 9 + ORD[Math.floor(c / 3)] * 3 + ORD[c % 3];
+const ARROW = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+function moved(st, key) {
+  const d = ARROW[key];
+  if (!d) return st;
+  if (st.tab === 0) { const [r, c] = lineCell(st.line); return Object.assign({}, st, { line: lineAt(wrap(r + d[0], 9), wrap(c + d[1], 3)) }); }
+  const [r, c] = roadCell(st.road);
+  return Object.assign({}, st, { road: roadAt(wrap(r + d[0], 9), wrap(c + d[1], 9)) });
+}
+
+// the state, and the hash that holds it: tab/line/road/telling/all
+const START = { tab: 0, line: 0, road: 0, step: 0, all: false };
+const toHash = st => [TABS[st.tab], str(SEED.LINES[st.line]), str(SEED.ROADS[st.road]), STEPS[st.step], st.all ? 'all' : 'one'].join('/');
+function fromHash(h) {
+  const part = String(h || '').replace(/^#/, '').split('/'), st = Object.assign({}, START);
+  if (TABS.includes(part[0])) st.tab = TABS.indexOf(part[0]);
+  if (/^[012]{3}$/.test(part[1] || '')) st.line = parseInt(part[1], 3);
+  if (/^[012]{4}$/.test(part[2] || '')) st.road = parseInt(part[2], 3);
+  if (STEPS.includes(part[3])) st.step = STEPS.indexOf(part[3]);
+  st.all = part[4] === 'all';
+  return st;
+}
+const sameState = (a, b) => ['tab', 'line', 'road', 'step', 'all'].every(k => a[k] === b[k]);
+// ---- the page
+const NS = 'http://www.w3.org/2000/svg';
+const KEYS = [
+  'arrows: a line · [ ]: tabs · end: start',
+  'arrows: a road · [ ]: tabs · end: start',
+  'arrows: a road · 1 2 3 4, space: the telling · a: all roads · [ ] · end',
+  'arrows: a road · 1 2 3 4, space: the telling · [ ] · end',
+];
+const NOTES = [
+  'faint: the 14 digits no line changes',
+  'it is minus I and you: always it, always doing',
+  '51 as told, 63 by tense, 73 joined, 81 closed',
+  'every tick\'s three cards are a set',
+];
+const mainBox = document.querySelector('main');
+let state = fromHash(location.hash);
+
+function el(tag, at, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in at) e.setAttribute(k, at[k]);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const svgIn = (parent, w, h) => el('svg', { width: w, height: h, viewBox: `0 0 ${w} ${h}` }, parent);
+function divIn(parent, cls) { const d = document.createElement('div'); d.className = cls; parent.appendChild(d); return d; }
+const say = (g, x, y, s, cls, anchor = 'middle') => el('text', { x, y, class: cls, 'text-anchor': anchor, 'dominant-baseline': 'central' }, g, String(s));
+// a digit as a tile: bright when it carries the signal, faint when it is frame
+function tile(g, x, y, s, v, faint, data = {}) {
+  el('rect', Object.assign({ x, y, width: s, height: s, rx: 3, class: faint ? `d${v} faint` : `p${v}` }, data), g);
+  el('text', { x: x + s / 2, y: y + s / 2 + 1, class: faint ? 'dig dim' : 'dig', 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': Math.round(s * 0.5) }, g, String(v));
+}
+// stands as a wave, high on top: each stand coloured by its digit, each step by its going
+function wave(g, st, xs, y0, dy, r, w, digits) {
+  const y = v => y0 + pos(v) * dy;
+  for (let k = 1; k < st.length; k++) el('line', { x1: xs[k - 1], y1: y(st[k - 1]), x2: xs[k], y2: y(st[k]), class: 'p' + M(st[k] - st[k - 1]), 'stroke-width': w, 'stroke-linecap': 'round' }, g);
+  st.forEach((v, k) => {
+    el('circle', { cx: xs[k], cy: y(v), r, class: 'p' + v }, g);
+    if (digits) el('text', { x: xs[k], y: y(v) + 1, class: 'dig', 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': Math.round(r * 1.1) }, g, String(v));
+  });
+}
+// a four as a set card: the view its shape, the tense its fill, the where its colour, the going how many
+function card(g, f, x, y, w, h) {
+  const [v, tn, wh, go] = f, n = go + 1, r = Math.min(h * 0.21, w / 8.8);
+  el('rect', { x, y, width: w, height: h, rx: Math.round(h * 0.16), class: 'cardbg' }, g);
+  for (let i = 0; i < n; i++) {
+    const cx = x + w / 2 + (i - (n - 1) / 2) * r * 2.7, cy = y + h / 2, cls = `p${wh} fill${tn}`;
+    if (v === 0) el('circle', { cx, cy, r, class: cls }, g);
+    else if (v === 1) el('polygon', { points: [[cx, cy - r * 1.15], [cx + r * 1.15, cy + r * 0.85], [cx - r * 1.15, cy + r * 0.85]].map(q => q.join(',')).join(' '), class: cls }, g);
+    else el('rect', { x: cx - r * 0.92, y: cy - r * 0.92, width: r * 1.84, height: r * 1.84, class: cls }, g);
+  }
+}
+
+// ---- the 24
+function draw24() {
+  // the 27 lines: a block for each done stand, a row for each doing and could; a line's small wave beside its 24
+  const TI = 12, ROW = 20, WV = 48, GAPB = 30;
+  const barX = i => Math.floor(i / 8) * 118 + (Math.floor(i / 4) % 2) * 56 + (i % 4) * 13;
+  const BW = WV + barX(23) + TI;
+  const pick = svgIn(mainBox, 10 + 3 * BW + 2 * GAPB, 30 + 9 * ROW);
+  for (let c = 0; c < 3; c++) {
+    const bx = 10 + c * (BW + GAPB);
+    say(pick, bx, 9, 'done ' + WHERE[ORD[c]], 's12 p' + ORD[c], 'start');
+    for (let r = 0; r < 9; r++) {
+      const i = lineAt(r, c), y = 26 + r * ROW, s = LINE24[i];
+      wave(pick, SEED.LINES[i], [bx + 8, bx + 21, bx + 34], y + 0.5, 5.5, 2.3, 1.6);
+      for (let n = 0; n < 24; n++) el('rect', { x: bx + WV + barX(n), y, width: TI, height: TI, rx: 1.5, class: FRAME24[n] ? `d${s[n]} faint` : `p${s[n]}`, 'data-bar': i }, pick);
+      el('rect', { x: bx - 4, y: y - 4, width: BW + 8, height: ROW, rx: 4, class: 'hit', 'data-pick-line': i }, pick);
+      if (i === state.line) el('rect', { x: bx - 4, y: y - 4, width: BW + 8, height: ROW, rx: 4, class: 'cur', 'stroke-width': 2 }, pick);
+    }
+  }
+  // the line picked, its three stands over its six fours: tick k, the writer's four over the reader's
+  const l = SEED.LINES[state.line], fs = fours24(l);
+  const TS = 56, TG = 6, FW = 4 * TS + 3 * TG, PK = 290, X0 = 130, ROWY = [180, 270];
+  const big = svgIn(mainBox, X0 + 2 * PK + FW + 340, 336);
+  const cx = k => X0 + k * PK + FW / 2;
+  wave(big, l, [0, 1, 2].map(cx), 26, 42, 16, 5, true);
+  [0, 1, 2].forEach(k => say(big, cx(k), 142, TENSE[SEED.TW[k]], 's13 gr'));
+  ['view', 'tense', 'where', 'going'].forEach((n, j) => say(big, X0 + j * (TS + TG) + TS / 2, ROWY[0] - 12, n, 's11 gr'));
+  [[0, 'I', '→', 0], [1, 'you', '←', 2]].forEach(([w, name, arrow, v]) => {
+    const yy = ROWY[w] + TS / 2;
+    say(big, 18, yy, name, 's18 p' + v, 'start');
+    say(big, 66, yy, arrow, 's18 p' + v, 'start');
+    fs[w].forEach((f, k) => f.forEach((d, j) => {
+      const n = at24(w, k, j);
+      tile(big, X0 + k * PK + j * (TS + TG), ROWY[w], TS, d, FRAME24[n], { 'data-f24': 1, 'data-w': w, 'data-k': k, 'data-j': j, 'data-v': d, 'data-frame': FRAME24[n] ? 1 : 0 });
+    }));
+  });
+  const lx = X0 + 2 * PK + FW + 48;
+  tile(big, lx, ROWY[0] + 2, 22, 0, true); say(big, lx + 32, ROWY[0] + 13, 'frame 14: no line changes them', 's12 gr', 'start');
+  tile(big, lx, ROWY[0] + 34, 22, 0, false); say(big, lx + 32, ROWY[0] + 45, 'signal 10: the line', 's12 gr', 'start');
+  say(big, lx, ROWY[1] + 20, 'the 24, written', 's11 gr', 'start');
+  say(big, lx, ROWY[1] + 40, LINE24[state.line].match(/..../g).join(' '), 's13 ink', 'start');
+}
+
+// ---- the road picker, shared by the 72, the board and the deck
+function roadGrid(parent) {
+  const CS = 25, X0 = 50, Y0 = 50, N = 9 * CS;
+  const svg = svgIn(parent, X0 + N + 6, Y0 + N + 6);
+  for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) {
+    const i = roadAt(r, c), x = X0 + c * CS, y = Y0 + r * CS;
+    el('rect', { x, y, width: CS, height: CS, class: 'cell' }, svg);
+    wave(svg, SEED.stands5(SEED.ROADS[i]), [0, 1, 2, 3, 4].map(k => x + 4 + k * 4.25), y + 5, 7.5, 1.5, 1);
+    el('rect', { x, y, width: CS, height: CS, class: 'hit', 'data-pick-road': i }, svg);
+  }
+  for (let b = 0; b < 9; b++) el('rect', { x: X0 + (b % 3) * 3 * CS, y: Y0 + Math.floor(b / 3) * 3 * CS, width: 3 * CS, height: 3 * CS, class: 'blk' }, svg);
+  for (let i = 0; i < 9; i++) {
+    const near = ORD[Math.floor(i / 3)], far = ORD[i % 3], at = i * CS + CS / 2;
+    say(svg, X0 - 7, Y0 + at, far, 's10 p' + far, 'end');
+    say(svg, X0 + at, Y0 - 8, far, 's10 p' + far);
+    if (i % 3 === 1) { say(svg, X0 - 22, Y0 + at, near, 's14 p' + near, 'end'); say(svg, X0 + at, Y0 - 24, near, 's14 p' + near); }
+  }
+  el('text', { x: 10, y: Y0 + N / 2, class: 's12 gr', 'text-anchor': 'middle', 'dominant-baseline': 'central', transform: `rotate(-90 10 ${Y0 + N / 2})` }, svg, 'done');
+  say(svg, X0 + N / 2, 10, 'could', 's12 gr');
+  say(svg, X0 + N, 10, str(SEED.ROADS[state.road]), 's13 ink', 'end');
+  const [r, c] = roadCell(state.road);
+  el('rect', { x: X0 + c * CS - 1, y: Y0 + r * CS - 1, width: CS + 2, height: CS + 2, class: 'cur', 'stroke-width': 2.5 }, svg);
+}
+
+// ---- the 72
+function draw72() {
+  const row = divIn(mainBox, 'row');
+  roadGrid(divIn(row, 'panel'));
+  const p = SEED.ROADS[state.road], t = SEED.tell72(p), st5 = SEED.stands5(p);
+  const TS = 30, TG = 4, FW = 4 * TS + 3 * TG, PK = FW + 16, X0 = 86, SEAT = 28, TOP = 168, RH = 56;
+  const x = i => X0 + i * PK + (i > 2 ? SEAT : 0), cx = i => x(i) + FW / 2;
+  const right = divIn(row, 'panel'), svg = svgIn(right, x(5) + FW + 12, TOP + 3 * RH + 30);
+  // the five stands over the six ticks: the seat ends the done line and starts the could line
+  const xs = [cx(0), cx(1), (cx(2) + cx(3)) / 2, cx(4), cx(5)], Y0 = 40, DY = 36, yv = v => Y0 + pos(v) * DY;
+  [[0, 0], [1, 1], [2, 2], [2, 3], [3, 4], [4, 5]].forEach(([s, i]) => el('line', { x1: xs[s], y1: yv(st5[s]), x2: cx(i), y2: TOP - 8, class: 'guide' }, svg));
+  wave(svg, st5, xs, Y0, DY, 13, 4, true);
+  STAND5.forEach((n, s) => say(svg, xs[s], 10, n, 's11 gr'));
+  const sx = (x(2) + FW + x(3)) / 2;
+  el('line', { x1: sx, y1: TOP - 6, x2: sx, y2: TOP + 2 * RH + TS + 6, class: 'seat' }, svg);
+  WHO.forEach((w, r) => {
+    const y = TOP + r * RH;
+    say(svg, 8, y + 8, VIEW[r], 's18 p' + r, 'start');
+    say(svg, 8, y + 26, w, 's11 gr', 'start');
+    t[w].forEach((f, i) => f.forEach((d, j) => {
+      const n = at72(r, i, j);
+      tile(svg, x(i) + j * (TS + TG), y, TS, d, FRAME72[n], { 'data-f72': 1, 'data-who': r, 'data-i': i, 'data-j': j, 'data-v': d, 'data-frame': FRAME72[n] ? 1 : 0 });
+    }));
+  });
+  const ly = TOP + 3 * RH + 12;
+  tile(svg, X0, ly - 9, 18, 0, true); say(svg, X0 + 26, ly, 'frame 46: no road changes them', 's12 gr', 'start');
+  tile(svg, X0 + 300, ly - 9, 18, 0, false); say(svg, X0 + 326, ly, 'signal 26: the road', 's12 gr', 'start');
+  // all 81 roads' 72s, a row a road in the grid's order: a frame column is one still stripe, the signal moves
+  const BY = 24, CW = 12, RW = 4, colX = n => 10 + Math.floor(n / 24) * 322 + (Math.floor(n / 4) % 6) * 50 + (Math.floor(n / 4) % 6 > 2 ? 6 : 0) + (n % 4) * CW;
+  const rowY = k => BY + k * RW + Math.floor(k / 9) * 2, bar = svgIn(right, colX(71) + CW + 10, rowY(80) + RW + 6);
+  WHO.forEach((w, r) => say(bar, colX(24 * r) + 150, BY - 12, `${VIEW[r]}, ${w}`, 's12 p' + r));
+  for (let n = 0; n < 72; n++) if (FRAME72[n]) el('rect', { x: colX(n), y: BY, width: CW - 1, height: rowY(80) + RW - BY, class: `d${ROAD72[0][n]} faint`, 'data-still': n }, bar);
+  for (let k = 0; k < 81; k++) {
+    const i = roadAt(Math.floor(k / 9), k % 9), y = rowY(k), s = ROAD72[i];
+    for (let n = 0; n < 72; n++) if (!FRAME72[n]) el('rect', { x: colX(n), y, width: CW - 1, height: RW - 0.5, class: 'p' + s[n] }, bar);
+    el('rect', { x: 4, y: y - 0.5, width: colX(71) + CW + 2, height: RW, class: 'hit', 'data-pick-road': i, 'data-bar72': i }, bar);
+    if (i === state.road) el('rect', { x: 4, y: y - 2, width: colX(71) + CW + 2, height: RW + 3, rx: 2, class: 'cur', 'stroke-width': 1.5 }, bar);
+  }
+}
+
+// ---- the four tellings as small boards, all 81 roads at once (board and deck)
+function stepThumbs(parent) {
+  const CS = 12, svg = svgIn(parent, 282, 288);
+  STEPS.forEach((_, k) => {
+    const gx = 14 + (k % 2) * 136, gy = 8 + Math.floor(k / 2) * 142, lit = LIT[k], prev = k ? LIT[k - 1] : null;
+    say(svg, gx, gy + 8, (k + 1) + ' ' + STEPN[k], 's12 ink', 'start');
+    say(svg, gx + 9 * CS, gy + 8, lit.size, 's12 gr', 'end');
+    for (const f of FOURS) {
+      const [r, c] = boardCell(f), q = str(f), x = gx + c * CS, y = gy + 22 + r * CS;
+      el('rect', { x, y, width: CS - 1, height: CS - 1, class: lit.has(q) ? 'd' + f[0] : darkWhy(f, k) === 'now' ? 'hatchit' : 'hatch' }, svg);
+      if (prev && lit.has(q) && !prev.has(q)) el('circle', { cx: x + CS / 2 - 0.5, cy: y + CS / 2 - 0.5, r: 2, class: 'new' }, svg);
+    }
+    if (k === state.step) el('rect', { x: gx - 7, y: gy - 5, width: 9 * CS + 13, height: 9 * CS + 33, rx: 5, class: 'cur', 'stroke-width': 2 }, svg);
+    el('rect', { x: gx - 7, y: gy - 5, width: 9 * CS + 13, height: 9 * CS + 33, class: 'hit', 'data-step': k }, svg);
+  });
+}
+
+// ---- the board
+function drawBoard() {
+  const row = divIn(mainBox, 'row'), left = divIn(row, 'panel');
+  roadGrid(left); stepThumbs(left);
+  const CS = 60, X0 = 112, Y0 = 96, N = 9 * CS;
+  const svg = svgIn(divIn(row, 'panel'), X0 + N + 60, Y0 + N + 8);
+  const p = SEED.ROADS[state.road], t = told(p, state.step), lit = LIT[state.step], prev = state.step ? LIT[state.step - 1] : null;
+  const own = new Set(); WHO.forEach(w => t[w].forEach(f => own.add(str(f))));
+  const darkRow = Array(9).fill(0), why = { now: 0, hold: 0 };
+  for (const f of FOURS) {
+    const [r, c] = boardCell(f), q = str(f), x = X0 + c * CS, y = Y0 + r * CS, on = lit.has(q);
+    let cls;
+    if (!on) { const w = darkWhy(f, state.step); why[w]++; darkRow[r]++; cls = w === 'now' ? 'hatchit' : 'hatch'; }
+    else if (state.all) cls = `d${f[0]} lit`;
+    else cls = own.has(q) ? `d${f[0]} own` : 'cell';
+    el('rect', { x, y, width: CS, height: CS, class: cls + ' bd', 'data-cell': q, 'data-lit': on ? 1 : 0 }, svg);
+    if (state.all && prev && on && !prev.has(q)) el('rect', { x: x + 5, y: y + 5, width: CS - 10, height: CS - 10, rx: 3, class: 'cur', 'stroke-width': 2, 'data-new': q }, svg);
+  }
+  for (let b = 0; b < 9; b++) el('rect', { x: X0 + (b % 3) * 3 * CS, y: Y0 + Math.floor(b / 3) * 3 * CS, width: 3 * CS, height: 3 * CS, class: 'blk' }, svg);
+  for (let i = 0; i < 9; i++) {
+    const a = ORD[Math.floor(i / 3)], b = ORD[i % 3], at = i * CS + CS / 2;
+    say(svg, X0 - 8, Y0 + at, TENSE[b], 's11 gr', 'end');
+    say(svg, X0 + at, Y0 - 10, GOING[b], 's11 gr');
+    if (i % 3 === 1) { say(svg, X0 - 60, Y0 + at, VIEW[a], 's18 p' + a, 'end'); say(svg, X0 + at, Y0 - 32, WHERE[a], 's16 p' + a); }
+    if (darkRow[i]) say(svg, X0 + N + 10, Y0 + at, darkRow[i], 's12 gr', 'start');
+  }
+  if (lit.size < 81) say(svg, X0 + N + 10, Y0 - 10, 'dark', 's11 gr', 'start');
+  say(svg, X0, 12, `${lit.size} lit · ${81 - lit.size} dark`, 's14 ink', 'start');
+  let dx = X0;
+  [['now', 'hatchit', 'it speaks only now'], ['hold', 'hatch', 'boundary holds']].forEach(([w, cls, name]) => {
+    if (!why[w]) return;
+    el('rect', { x: dx, y: 31, width: 14, height: 14, class: cls }, svg);
+    say(svg, dx + 20, 38, `${name} ${why[w]}`, 's12 gr', 'start');
+    dx += 200;
+  });
+  // the toggle: the road's walks, or all 81 roads at once
+  const tx = X0 + N - 118;
+  el('rect', { x: tx, y: 5, width: 14, height: 14, rx: 3, class: state.all ? 'p0' : 'cell' }, svg);
+  say(svg, tx + 20, 12, 'a: all 81 roads', 's12 ' + (state.all ? 'ink' : 'gr'), 'start');
+  el('rect', { x: tx - 4, y: 0, width: 140, height: 24, class: 'hit', 'data-all': 1 }, svg);
+  if (state.all) return;
+  // the road's 72 as three walks of six cells, the done line's three nudged up, the could line's down, the seat dashed
+  WHO.forEach((w, r) => {
+    const pts = t[w].map((f, i) => { const [rr, cc] = boardCell(f), d = i < 3 ? -9 : 9; return [X0 + cc * CS + CS / 2 + d, Y0 + rr * CS + CS / 2 + d]; });
+    const g = el('g', { 'data-walk': w }, svg);
+    for (let i = 0; i < 5; i++) el('line', { x1: pts[i][0], y1: pts[i][1], x2: pts[i + 1][0], y2: pts[i + 1][1], class: `walk p${r}` + (i === 2 ? ' seam' : '') }, g);
+    pts.forEach(([x, y], i) => el('circle', { cx: x, cy: y, r: i ? 4.5 : 7.5, class: 'p' + r }, g));
+  });
+}
+
+// ---- the deck
+function drawDeck() {
+  const row = divIn(mainBox, 'row'), left = divIn(row, 'panel');
+  roadGrid(left); stepThumbs(left);
+  const p = SEED.ROADS[state.road], t = told(p, state.step), dealt = LIT[state.step];
+  const own = new Set(); WHO.forEach(w => t[w].forEach(f => own.add(str(f))));
+  const CW = 62, CH = 42, X0 = 8, Y0 = 34;
+  const cx = c => X0 + c * 68 + Math.floor(c / 3) * 8, cy = r => Y0 + r * 48 + Math.floor(r / 3) * 8;
+  const svg = svgIn(divIn(row, 'panel'), cx(8) + CW + 12, cy(8) + CH + 104);
+  say(svg, X0, 12, `${dealt.size} dealt by some road · ${81 - dealt.size} never`, 's13 gr', 'start');
+  for (const f of FOURS) {
+    const [r, c] = boardCell(f), q = str(f), on = dealt.has(q);
+    card(el('g', { class: on ? 'card' : 'card gone', 'data-card': q, 'data-dealt': on ? 1 : 0 }, svg), f, cx(c), cy(r), CW, CH);
+    if (own.has(q)) el('rect', { x: cx(c) - 4, y: cy(r) - 4, width: CW + 8, height: CH + 8, rx: 9, class: 'cur', 'stroke-width': 2.5, 'data-own': q }, svg);
+  }
+  const ly = cy(8) + CH + 22;
+  [['shape the view', VIEW], ['fill the tense', TENSE], ['colour the where', WHERE], ['count the going', GOING]].forEach(([name, names], a) => {
+    const gx = X0 + a * 160;
+    say(svg, gx, ly, name, 's11 gr', 'start');
+    ORD.forEach((v, k) => {
+      const f = [0, 0, 0, 0]; f[a] = v;
+      card(svg, f, gx + k * 50, ly + 14, 44, 30);
+      say(svg, gx + k * 50 + 22, ly + 58, names[v], 's10 gr');
+    });
+  });
+  // the six sets: every tick, mine, the middle's and yours (paired by tense once told so)
+  const sv = svgIn(divIn(row, 'panel'), 300, 506);
+  for (let i = 0; i < 6; i++) {
+    const half = Math.floor(i / 3), k = i % 3, x = 46 + k * 84, y = 8 + half * 236, trio = trioAt(t, state.step, i);
+    say(sv, x + CW / 2, y + 6, STAND5[half * 2 + k], 's11 gr');
+    const g = el('g', { 'data-set': i }, sv);
+    trio.forEach((f, j) => card(el('g', { 'data-card4': str(f) }, g), f, x, y + 20 + j * 50, CW, CH));
+    [0, 1, 2, 3].forEach(a => { const one = trio[0][a] === trio[1][a]; say(sv, x + 8 + a * 15.3, y + 182, one ? '=' : '≠', 's14 ' + (one ? 'gr' : 'ink')); });
+    if (k === 0) VIEW.forEach((n, j) => say(sv, 6, y + 20 + j * 50 + CH / 2, n, 's16 p' + j, 'start'));
+  }
+  say(sv, 6, 486, '= all one, ≠ all different, in', 's10 gr', 'start');
+  say(sv, 6, 500, 'shape, fill, colour, count', 's10 gr', 'start');
+}
+
+// ---- state, keys, clicks
+function draw() {
+  mainBox.textContent = '';
+  document.querySelectorAll('#bar .tab').forEach(b => b.classList.toggle('on', +b.dataset.tab === state.tab));
+  document.querySelector('#bar .keys').textContent = KEYS[state.tab];
+  [draw24, draw72, drawBoard, drawDeck][state.tab]();
+  divIn(mainBox, 'note').textContent = NOTES[state.tab];
+  try { history.replaceState(null, '', '#' + toHash(state)); } catch (e) { /* a page opened from a file may refuse */ }
+}
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key;
+  let next = null;
+  if (k === ']' || k === '[') next = Object.assign({}, state, { tab: wrap(state.tab + (k === ']' ? 1 : -1), 4) });
+  else if (k === 'End') next = Object.assign({}, START, { tab: state.tab });
+  else if (ARROW[k]) next = moved(state, k);
+  else if (state.tab >= 2 && k.length === 1 && '1234'.includes(k)) next = Object.assign({}, state, { step: +k - 1 });
+  else if (state.tab >= 2 && k === ' ') next = Object.assign({}, state, { step: wrap(state.step + 1, 4) });
+  else if (state.tab === 2 && (k === 'a' || k === 'A')) next = Object.assign({}, state, { all: !state.all });
+  if (!next) return;
+  e.preventDefault();
+  state = next;
+  draw();
+});
+document.addEventListener('click', e => {
+  const n = e.target.closest && e.target.closest('[data-tab],[data-pick-line],[data-pick-road],[data-step],[data-all]');
+  if (!n) return;
+  const d = n.dataset, next = Object.assign({}, state);
+  if (d.tab !== undefined) next.tab = +d.tab;
+  else if (d.pickLine !== undefined) next.line = +d.pickLine;
+  else if (d.pickRoad !== undefined) next.road = +d.pickRoad;
+  else if (d.step !== undefined) next.step = +d.step;
+  else if (d.all !== undefined) next.all = !state.all;
+  state = next;
+  draw();
+  if (n.blur) n.blur();
+});
+window.addEventListener('hashchange', () => { state = fromHash(location.hash); draw(); });
+draw();
+
+// ---- ?selftest: the page drives its own keys and clicks and reads back what it drew
+function selftest() {
+  const out = [];
+  let pass = 0, fail = 0;
+  const ok = (name, v) => { if (v) pass++; else fail++; out.push((v ? 'ok   ' : 'FAIL ') + name); };
+  const key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+  const click = n => { if (n) n.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); return !!n; };
+  const one = s => document.querySelector(s), every = s => [...document.querySelectorAll(s)];
+  const read24 = () => { const d = []; every('[data-f24]').forEach(n => { d[at24(+n.dataset.w, +n.dataset.k, +n.dataset.j)] = n.dataset.v; }); return d.join(''); };
+  const read72 = () => { const d = []; every('[data-f72]').forEach(n => { d[at72(+n.dataset.who, +n.dataset.i, +n.dataset.j)] = n.dataset.v; }); return d.join(''); };
+  const hashOk = () => location.hash === '#' + toHash(state);
+  const setsOk = () => every('[data-set]').length === 6 && every('[data-set]').every(g => {
+    const fs = [...g.querySelectorAll('[data-card4]')].map(n => n.dataset.card4.split('').map(Number));
+    return fs.length === 3 && isSet(fs[0], fs[1], fs[2]);
+  });
+  const kept = location.hash;
+  try {
+    // the 24
+    click(one('#bar .tab[data-tab="0"]'));
+    key('End');
+    ok('the 24, from the start: line 000, road 0000, as told', state.tab === 0 && sameState(state, START));
+    ok('000 drawn as 010022000000200002002100', read24() === '010022000000200002002100');
+    ok('six fours: 24 digits, 14 faint', every('[data-f24]').length === 24 && every('[data-f24][data-frame="1"]').length === 14);
+    ok('the 27 lines, each beside its 24', every('[data-pick-line]').length === 27 && every('[data-bar]').length === 27 * 24);
+    click(one('[data-pick-line="1"]'));
+    ok('a click picks 001, drawn as 010022000000200202112110', state.line === 1 && read24() === '010022000000200202112110');
+    let was = state;
+    key('ArrowDown');
+    ok('down moves the line a row', state.line === moved(was, 'ArrowDown').line && state.line !== was.line && read24() === LINE24[state.line]);
+    was = state;
+    key('ArrowRight');
+    ok('right moves the done stand', SEED.LINES[state.line][0] !== SEED.LINES[was.line][0] && read24() === LINE24[state.line]);
+    ok('the hash follows', hashOk());
+    // the 72
+    key(']');
+    ok('] opens the 72', state.tab === 1 && one('#bar .tab.on') !== null && one('#bar .tab.on').dataset.tab === '1');
+    ok('72 digits drawn, 46 faint', every('[data-f72]').length === 72 && every('[data-f72][data-frame="1"]').length === 46);
+    click(one(`[data-pick-road="${parseInt('2012', 3)}"]`));
+    const t = SEED.tell72(SEED.ROADS[state.road]);
+    ok('a click picks 2012, its 72 drawn', str(SEED.ROADS[state.road]) === '2012' && read72() === WHO.map(w => t[w].map(str).join('')).join(''));
+    ok('the middle drawn: view it, tense doing', every('[data-f72][data-who="1"][data-j="0"]').every(n => n.dataset.v === '1') && every('[data-f72][data-who="1"][data-j="1"]').every(n => n.dataset.v === '0'));
+    was = state;
+    key('ArrowUp'); key('ArrowLeft');
+    ok('arrows move the road', state.road === moved(moved(was, 'ArrowUp'), 'ArrowLeft').road && state.road !== was.road && hashOk());
+    ok('the 81 roads\' 72s, a row each, the frame as 46 still stripes', every('[data-bar72]').length === 81 && every('[data-still]').length === 46 && every('[data-bar72]').every(n => n.dataset.pickRoad === n.dataset.bar72));
+    click(one(`[data-bar72="${parseInt('1201', 3)}"]`));
+    ok('a click on a row picks its road', str(SEED.ROADS[state.road]) === '1201' && read72() === ROAD72[state.road]);
+    // the board
+    key(']');
+    ok('] opens the board: 81 cells', state.tab === 2 && every('[data-cell]').length === 81);
+    ok('the road\'s 72 as three walks of six', every('[data-walk]').length === 3 && every('[data-walk]').every(g => g.querySelectorAll('circle').length === 6));
+    key('a');
+    ok('a: all 81 roads, 51 lit, 30 dark', state.all && every('.lit').length === 51 && every('[data-cell][data-lit="0"]').length === 30 && every('[data-walk]').length === 0);
+    [['2', 63], ['3', 73], ['4', 81]].forEach(([k, n]) => { key(k); ok(`${k}: ${STEPN[+k - 1]}, ${n} lit`, state.step === +k - 1 && every('.lit').length === n); });
+    key(' ');
+    ok('space steps round to as told', state.step === 0 && every('.lit').length === 51);
+    click(one('[data-step="2"]'));
+    ok('a click on a small board picks its telling', state.step === 2 && every('.lit').length === 73);
+    key('a');
+    ok('a again: the road\'s walks', !state.all && every('[data-walk]').length === 3);
+    click(one('[data-all]'));
+    const clickedOn = state.all && every('.lit').length === 73;
+    click(one('[data-all]'));
+    ok('a click on the toggle shows all roads and back', clickedOn && !state.all && every('[data-walk]').length === 3);
+    // the deck
+    key(']');
+    const td = told(SEED.ROADS[state.road], state.step), own = new Set(WHO.flatMap(w => td[w].map(str)));
+    ok('] opens the deck: 81 cards, the road\'s ringed', state.tab === 3 && every('[data-card]').length === 81 && every('[data-own]').length === own.size);
+    ok('six sets drawn, each a set', setsOk());
+    key('1');
+    ok('as told: 30 cards never dealt, the sets hold', every('[data-card][data-dealt="0"]').length === 30 && setsOk());
+    key('4');
+    ok('closed: every card dealt, the sets hold', every('[data-card][data-dealt="0"]').length === 0 && setsOk());
+    key(']');
+    const wrapped = state.tab === 0;
+    key('[');
+    ok('] wraps to the 24, [ back to the deck', wrapped && state.tab === 3);
+    // the hash
+    history.replaceState(null, '', '#72/021/1201/joined/all');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    ok('a hash restores tab, line, road, telling and toggle', state.tab === 1 && str(SEED.LINES[state.line]) === '021' && str(SEED.ROADS[state.road]) === '1201' && state.step === 2 && state.all);
+    ok('and is written back as it came', location.hash === '#72/021/1201/joined/all');
+    click(one('#bar .tab[data-tab="2"]'));
+    ok('a tab button opens the board', state.tab === 2 && hashOk());
+    key('End');
+    ok('end: the start, the tab kept', sameState(state, Object.assign({}, START, { tab: 2 })) && hashOk());
+  } catch (e) { ok('no error: ' + e.message, false); }
+  state = fromHash(kept);
+  draw();
+  document.getElementById('test').textContent = out.join('\n') + `\n${pass} ok, ${fail} fail`;
+}
+if (location.search.includes('selftest')) selftest();
+</script>
+</body>
+</html>

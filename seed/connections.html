@@ -1,0 +1,1474 @@
+<!doctype html>
+<!-- connections.html: what the pieces say together. the other pages hold one idea each; this one holds the links between
+     them that the work never drew: eleven connections, each counted (a script re-runs it), derived (argued from the laws)
+     or a reading (open), each a live picture. no tabs. left, the eleven: number, glyph, short name, status. right, the
+     chosen one large: its picture, one line saying it, the pages where it lives (enter opens the first at the hash that
+     shows the same thing, built from that page's own hashOf).
+     1 the jet: the 27 letters as three-point waves in three bands, 3 nouns flat, 6 verbs straight, 18 merges bent; the
+       chosen letter's stands and its jet b a c. 2 11 is six things: one pair of bits read in six declared shapes, alike
+       readings joined. 3 corner-on forgets the level: the 3x3 of two stands (rows from, columns to, a cell its step)
+       folding into its hexagon, the holds on the hub, the rim 1 2 1 2 1 2; beside it the trit cube down its diagonal,
+       27 points on 19 spots. 4 the step tape: the stands read from a level and a tape of steps; the same tape at all three
+       levels. 5 the string kinds: the seven rows, the chosen one large, what makes its kind marked white, the eight tests
+       lit. 6 two kinds of commutes: the eight round a ring, their three closed fours drawn through them; two roads, their
+       star, its area. 7 the keys write walker windows: one six as the keys' state and as the walker's window, the chain
+       that writes the next, the lap of 728 round the hum. 8 its.md is the jet with no bend: the nine by a and b, each its
+       line, the 18 bent dimmed; the chosen map beside its line's table. 9 shapes have shapes, a reading: one string of
+       nine on a line, a ring, a grid, a tree, a braid, a hexagon. 10 the mirror is time reversal: p = P + Q, each lit in
+       its plane of nine. 11 never 15: the periods with 15 a hole, the turn's hub and 16 rings of five, the 81 maps that
+       commute with it and their orders.
+     keys: up down or [ ] pick one (a click too), each opening at its start; left right step its example (the letter, the
+       pattern, the fold, the step, the kind, the second road, the walker, the map, the string, the road, the map); enter
+       opens the first page; end back to 1 at its start. 3: space plays the fold. 4: left right turn the step under the
+       cursor, space moves the cursor on, r one level on. 6: 1 to 8 play one of the eight on both roads. 7: space steps.
+       10: m the mirror, q the quarter. clicks pick a letter, a pattern, a fold, a step, a kind, a move, a map, P or Q.
+       the hash holds which and its state, e.g. #4/110221.0.0; a refresh restores it.
+     rules: seed.js for every computation (jet, fromJet, kind, bend, arrivals, foldSteps, lineTable, nineMap, nineName,
+       readPair, TESTS, checkFold, EIGHT, starArea, stands5, walkerStep, walkerLap, mirror, quarter, ringTurn, ROADS);
+       strings.html's kind rules and corner.html's fold copied, not invented; at/seed/60-connections.md, 10-strings.md,
+       20-structure.md (why never 15). zgen/check_connections.js runs the rules block under node; ?selftest drives the
+       keys and clicks. house order 2 0 1 on every axis; colours by digit; white only the cursor and what a key moved. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>what the pieces say together</title>
+<link rel="stylesheet" href="seed.css">
+<style>
+  main { flex-wrap: nowrap; gap: 26px; padding-top: 14px; }
+  #list { flex: none; width: 296px; display: flex; flex-direction: column; gap: 6px; }
+  .entry { display: grid; grid-template-columns: 18px 40px 1fr; gap: 10px; align-items: center; padding: 5px 9px;
+    border: 1px solid var(--faint); border-radius: 7px; background: var(--off); cursor: pointer; }
+  .entry.on { outline: 2px solid var(--hi); outline-offset: 1px; }
+  .entry svg { display: block; overflow: visible; }
+  .entry .num { font: 13px var(--mono); color: var(--grey); text-align: right; }
+  .entry .name { font: 13.5px var(--sans); line-height: 1.25; }
+  .entry .tag { font: 11px var(--mono); color: var(--grey); margin-top: 3px; }
+  .entry .tag.reading, #one .head .tag.reading { color: var(--ink); font-style: italic; }
+  #one { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 9px; }
+  #one .head { display: flex; gap: 12px; align-items: baseline; }
+  #one .head .n { font: 15px var(--mono); color: var(--grey); }
+  #one .head .t { font: 600 18px var(--sans); }
+  #one .head .tag { font: 12px var(--mono); color: var(--grey); border: 1px solid var(--faint); border-radius: 4px; padding: 1px 7px; }
+  #one .note { max-width: none; font-size: 14.5px; color: var(--ink); }
+  .links { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .links a { font: 13px var(--mono); color: var(--ink); text-decoration: none; background: var(--off); border: 1px solid var(--faint);
+    border-radius: 4px; padding: 3px 10px; }
+  .links a.first { border-color: var(--grey); }
+  #pic svg { display: block; overflow: visible; }
+  svg text.p0, svg text.p1, svg text.p2 { stroke: none; }
+  svg text.p0 { fill: var(--g0); } svg text.p1 { fill: var(--g1); } svg text.p2 { fill: var(--g2); }
+  svg .tiny { font-size: 11px; fill: var(--grey); }
+  svg .lab2 { font-size: 13px; fill: var(--grey); }
+  svg .mid { font-size: 20px; }
+  svg .big { font-size: 28px; }
+  svg .huge { font-size: 110px; }
+  svg .dg { font-size: 16px; fill: var(--ink); pointer-events: none; }
+  svg .dgb { fill: var(--bg); font-weight: 600; pointer-events: none; }
+  svg .gl { font-size: 13px; fill: var(--ink); }
+  svg .read { font-size: 19px; }
+  svg .pat { font-size: 30px; fill: var(--ink); }
+  svg .kname { font-size: 16px; fill: var(--ink); }
+  svg .ord { font-size: 11px; fill: var(--ink); pointer-events: none; }
+  svg .off { fill: var(--off); }
+  svg .hole { fill: none; stroke: var(--faint); stroke-width: 1.5; stroke-dasharray: 4 3; }
+  svg .faintl { fill: none; stroke: var(--faint); stroke-width: 1.2; }
+  svg .faintl.dash { stroke-dasharray: 3 6; }
+  svg .greyl { fill: none; stroke: var(--grey); stroke-width: 1.5; }
+  svg .trail { stroke: var(--faint); stroke-width: 1.5; stroke-dasharray: 4 5; }
+  svg .wire0 { fill: none; stroke: var(--grey); stroke-width: 1.2; opacity: 0.6; }
+  svg .wire { fill: none; stroke-width: 2.5; }
+  svg .mark { fill: none; stroke: var(--hi); stroke-width: 2; pointer-events: none; }
+  svg .was { fill: none; stroke: var(--grey); stroke-width: 2; stroke-dasharray: 5 4; pointer-events: none; }
+  svg .rail { fill: none; stroke: var(--grey); stroke-width: 1.5; }
+  svg .rail.lit { fill: var(--grey); stroke: var(--grey); }
+  svg .lamp { fill: var(--bg); stroke: var(--grey); stroke-width: 1.5; }
+  svg .lamp.on { fill: var(--grey); stroke: var(--grey); }
+  svg .lamp.open { stroke-dasharray: 3 3; }
+  svg .tick { fill: var(--bg); stroke: var(--grey); stroke-width: 1.5; cursor: pointer; }
+  svg .tick.on { fill: var(--hi); stroke: var(--hi); }
+  svg .hubring { fill: none; stroke: var(--grey); stroke-width: 1.5; }
+  svg .node { fill: var(--bg); stroke: var(--grey); stroke-width: 1.5; }
+  svg .node.keep { fill: var(--off); stroke: var(--grey); stroke-width: 2.5; }
+  svg .nodename { font-size: 12px; fill: var(--ink); pointer-events: none; }
+  svg .four { fill: none; stroke: var(--grey); stroke-width: 2; }
+  svg .four.turns { stroke-width: 3; }
+  svg .four.bow { stroke-dasharray: 10 6; }
+  svg .four.half { stroke-dasharray: 2 5; }
+  svg .latt { fill: var(--faint); }
+  svg .pent { fill: none; stroke: var(--grey); stroke-width: 1.5; stroke-dasharray: 6 6; }
+  svg .starp { stroke-width: 3.5; stroke-linejoin: round; fill-opacity: 0.85; }
+  svg .inkdot { fill: var(--ink); }
+  svg .halo { paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
+  svg .pt { fill: var(--grey); }
+  svg .dim { opacity: 0.32; }
+  svg .arc { fill: none; stroke: var(--hi); stroke-width: 3; stroke-linecap: round; pointer-events: none; }
+  svg .hi { fill: var(--hi); }
+  svg .gcell { fill: none; stroke: var(--grey); stroke-width: 0.8; }
+  svg .chipg { fill: var(--grey); }
+  svg [data-pick] { cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="bar"><a class="home" href="index.html">seed</a><h1>what the pieces say together</h1><span class="keys" id="keys"></span></div>
+<main><div id="list"></div><div id="one"></div></main>
+<div id="test"></div>
+<script src="seed.js"></script>
+<script>
+'use strict';
+// ---- rules
+// pure: nothing here touches the page, so zgen/check_connections.js runs it under node with SEED in scope. every
+// computation goes through seed.js; strings.html's kind rules and corner.html's fold are copied, not invented.
+const ORD = SEED.ORD, M3 = SEED.M, code = SEED.str;
+const pos = v => ORD.indexOf(v);                                     // on screen 2 0 1, high first, on every axis
+const wrapN = (v, n) => ((v % n) + n) % n;
+const same = (p, q) => code(p) === code(q);
+const digitsOf = (t, n) => (new RegExp('^[012]{' + n + '}$').test(t || '') ? String(t).split('').map(Number) : null);
+const roadStep = (p, d) => SEED.ROADS[wrapN(SEED.ROADS.findIndex(q => same(q, p)) + d, 81)].slice();
+const spoken = name => name.replace(/[A-Z]/g, ch => ' ' + ch.toLowerCase());   // cross.html's: turnOn read as turn on
+
+// the eleven (at/seed/60-connections.md 1 to 10; never 15 from 20-structure.md): counted, a script re-runs it; derived,
+// argued from the laws; a reading, one hand's, open
+const LIST = [
+  { name: 'the jet', tag: 'counted',
+    say: 'a letter is where, going and bend at the now: the jet b a c, and its kind is its degree' },
+  { name: '11 is six things', tag: 'counted',
+    say: 'two bits say nothing until the shape is said: 11 read in six shapes is six things' },
+  { name: 'corner-on forgets the level', tag: 'counted',
+    say: 'seen down the diagonal, p and p + (k,k,k) share a spot, so the view keeps the steps and drops the level, as a step tape does' },
+  { name: 'the step tape is the one stored string', tag: 'derived',
+    say: 'the steps are what is stored; the stands are read from them at a level: r moves every stand and no step' },
+  { name: "the string kinds are the board's word kinds", tag: 'derived',
+    say: "a row's own digits show its kind: where its 0s sit, whether it closes, whether its readings agree" },
+  { name: 'two kinds of commutes', tag: 'counted',
+    say: "the eight close in three fours, the turns keeping the star's area; two roads with area 0 commute, order free" },
+  { name: 'the keys write walker windows', tag: 'counted',
+    say: "the keys' whole state is six trits, a walker's window: from 000001 one lap walks all 728, all but the hum" },
+  { name: 'its.md is the jet with no bend', tag: 'counted',
+    say: "its.md's nine maps x → a·x + b are the nine letters with no bend: the line whose jet is b a 0" },
+  { name: 'shapes have shapes', tag: 'a reading',
+    say: 'a reading, open: the topology a string is drawn on says what it is for' },
+  { name: 'the mirror is time reversal', tag: 'counted',
+    say: 'p = P + Q: the mirror keeps P and turns Q round, as reversing time keeps the places and turns the goings' },
+  { name: 'never 15', tag: 'derived',
+    say: 'the maps that commute with the five-fold turn have orders dividing 80, none a multiple of 3: a three-fold clock has nowhere to sit' },
+];
+
+// 1 the jet: a letter (done doing could) is b where, a going and c minus the bend, all at the now (SEED.jet). its kind is
+// its degree: c = 0 and a = 0 a noun, c = 0 a verb, c != 0 a merge (SEED.kind)
+const KIND3 = ['noun', 'verb', 'merge'];
+const jetRank = l => { const j = SEED.jet(l); return [pos(SEED.bend(l)), pos(j[1]), pos(j[0])]; };   // letter.html's order
+const byRank = (x, y) => { const p = jetRank(x), q = jetRank(y); return p[0] - q[0] || p[1] - q[1] || p[2] - q[2]; };
+const BANDS = KIND3.map(kd => SEED.LINES.filter(l => SEED.kind(l) === kd).sort(byRank));
+const WALK27 = BANDS.flat();
+const letterStep = (l, d) => WALK27[wrapN(WALK27.findIndex(x => same(x, l)) + d, 27)].slice();
+// letter.html's wave, unrolled round the now: doing at its height (+1 high, -1 low), done and could a step either side,
+// so a noun lies flat, a verb runs straight and a merge bends; past high or low the ring runs on (heights -2 to 2)
+const waveOf = l => { const [sIn, sOut] = SEED.arrivals(l).map(SEED.toSigned), y = SEED.toSigned(l[1]); return [y - sIn, y, y + sOut]; };
+const digitAt = h => M3(-h);                                         // the stand a drawn height is
+
+// 2 one pair of bits, read once its shape is said (SEED.readPair over trit.html's six shapes)
+const PATS = ['00', '01', '10', '11'];
+const SHAPES = [['stand-dual', 'a stand, dual rail'], ['stand-maxi', "a stand, maxi's rails"], ['stand-split', 'a stand, the split'],
+  ['step', 'a step'], ['count', 'a count'], ['gesture', 'a gesture']];
+const readingsOf = pat => SHAPES.map(([shape]) => SEED.readPair(pat, shape));
+const digitOfReading = r => (SEED.NAME.includes(r) ? SEED.NAME.indexOf(r) : /^[012]$/.test(r) ? +r : null);   // trit.html's
+const groupsOf = rs => [...new Set(rs)].map(r => rs.map((x, i) => (x === r ? i : -1)).filter(i => i >= 0)).filter(g => g.length > 1);
+
+// 3 corner-on (corner.html's square and its fold, copied): rows the from stand, columns the to stand, a cell its step,
+// column minus row; folded, the three holds land on the hub and the six others round the rim by sort.html's HEXDIR6
+const MORPH = 6;
+const HOMECELL = [1, 1];
+const CELLS = [0, 1, 2].flatMap(i => [0, 1, 2].map(j => [i, j]));
+const cellFrom = q => ORD[q[0]], cellTo = q => ORD[q[1]];
+const cellStep = q => M3(cellTo(q) - cellFrom(q));
+const HEXDIR6 = { C: [0, 0], T: [-1, 0], RT: [-1, 1], RB: [0, 1], B: [1, 0], LB: [1, -1], LT: [0, -1] };
+const RIM = ['T', 'RT', 'RB', 'B', 'LB', 'LT'];
+const wrap1 = v => ((((v + 1) % 3) + 3) % 3) - 1;
+const foldOf = q => {
+  const di = wrap1(q[0] - HOMECELL[0]), dj = wrap1(q[1] - HOMECELL[1]);
+  return di === dj ? 'C' : RIM.find(k => HEXDIR6[k][0] === di && HEXDIR6[k][1] === dj);
+};
+const cellsAt = k => CELLS.filter(q => foldOf(q) === k);
+const RIM_ANG = { T: 90, RT: 30, RB: -30, B: -90, LB: 210, LT: 150 };   // corner.html's drawing, degrees from the right
+// where a cell sits at fold f of MORPH, in pitches about the middle: the square at 0, the hexagon at MORPH (radius 1.5,
+// the holds stacked on the hub in the house order)
+const gridSpot = q => [q[1] - 1, q[0] - 1];
+const hexSpot = q => {
+  const k = foldOf(q);
+  if (k === 'C') return [0, (q[0] - 1) * 0.24];
+  const a = RIM_ANG[k] * Math.PI / 180;
+  return [1.5 * Math.cos(a), -1.5 * Math.sin(a)];
+};
+const spotAt = (q, f) => { const u = f / MORPH, g = gridSpot(q), h = hexSpot(q); return [g[0] + (h[0] - g[0]) * u, g[1] + (h[1] - g[1]) * u]; };
+// the trit cube down its diagonal (corner.html's counts): a line a point, its stands as places 0 1 2; p and p + (k,k,k)
+// share a spot, so what is left is its two differences: 27 points, 19 spots, 000 111 222 on the hub
+const cubeSpot = p => [p[1] - p[0], p[2] - p[0]];
+const CUBE_SPOTS = (() => {
+  const m = new Map();
+  for (const p of SEED.LINES) { const k = cubeSpot(p).join(','); if (!m.has(k)) m.set(k, []); m.get(k).push(code(p)); }
+  return m;
+})();
+
+// 4 the step tape: the steps are stored, the level is where they load; the stands are read from both (SEED.foldSteps)
+const TAPE0 = [1, 1, 0, 2, 2, 1];
+const tapeStands = s => SEED.foldSteps(s.steps, s.level);
+const turnStep = (s, d) => ({ steps: s.steps.map((v, i) => (i === s.at ? M3(v + d) : v)), level: s.level, at: s.at });
+const nextStep = s => ({ steps: s.steps.slice(), level: s.level, at: (s.at + 1) % s.steps.length });
+const levelUp = s => ({ steps: s.steps.slice(), level: M3(s.level + 1), at: s.at });
+const moved = (a, b) => a.map((v, i) => v !== b[i]);
+
+// 5 the string kinds: strings.html's rules, copied. a slot [v] answered, [0, 1, 2] open (drawn ·), [a, b] a clash: two
+// answers at once, a misfit's
+const ANY = [0, 1, 2];
+const TEST_NAMES = Object.keys(SEED.TESTS);                   // hum kernel corners free trip flipKept steady movements
+const MIN_N = 2, MAX_N = 9;
+const normSlot = s => (new Set(s).size === 3 ? ANY.slice() : s.slice());
+// every way to answer the slots: an open slot three ways, a clash its two; key keeps which clash answers were taken
+function fillings(slots) {
+  let out = [{ vals: [], key: '' }];
+  for (const s of slots) {
+    const next = [];
+    for (const f of out) for (const v of s) next.push({ vals: f.vals.concat(v), key: s.length === 2 ? f.key + v : f.key });
+    out = next;
+  }
+  return out;
+}
+// every reading of a row of answered stands, tick by tick (seed.js does each computation)
+function readStands(stands) {
+  const n = stands.length, jets = [];
+  for (let i = 1; i + 1 < n; i++) jets.push(SEED.jet([stands[i - 1], stands[i], stands[i + 1]]));
+  return {
+    stands: stands.slice(),
+    steps: SEED.arrivals(stands),
+    pay: stands.slice(1).map((v, i) => SEED.stepPrice(stands[i], v)),
+    bends: SEED.bends(stands),
+    jb: jets.map(j => j[0]), ja: jets.map(j => j[1]), jc: jets.map(j => j[2]),
+    tests: TEST_NAMES.map(t => (SEED.TESTS[t](stands) ? 1 : 0)),
+    price: [SEED.walkPrice(stands)],
+    check: SEED.checkFold(stands),
+  };
+}
+// a reading cell over every filling: {v} one answer; {open} when an open slot can change it (drawn ·);
+// {vs} when only a clash can (both answers drawn)
+function readSlots(slots, read) {
+  const runs = fillings(slots).map(f => ({ key: f.key, r: read(f.vals) }));
+  const out = {};
+  for (const name of Object.keys(runs[0].r)) {
+    out[name] = runs[0].r[name].map((_, i) => {
+      const byKey = new Map();
+      let open = false;
+      for (const run of runs) {
+        const v = run.r[name][i];
+        if (!byKey.has(run.key)) byKey.set(run.key, v);
+        else if (byKey.get(run.key) !== v) open = true;
+      }
+      if (open) return { open: true };
+      const vs = [...new Set(byKey.values())];
+      return vs.length === 1 ? { v: vs[0] } : { vs };
+    });
+  }
+  return out;
+}
+const cellText = c => ('v' in c ? String(c.v) : c.open ? '·' : c.vs.join('|'));
+const readRow = row => readSlots(row, readStands);
+// the board's word kinds, one row each (walk 03 §3; 10-strings, the string kinds)
+const KINDS = [
+  { board: 'cell', word: 'thing', row: '20110' },
+  { board: 'move', word: 'verb', row: '01201' },
+  { board: 'suit', word: 'clock', row: '12121' },
+  { board: 'axis', word: 'question', row: '1.0.2' },
+  { board: 'whole', word: 'hum', row: '00000' },
+  { board: 'misfit', word: 'two answers', row: '01(02)10' },
+  { board: 'label', word: 'name', row: '21201' },
+];
+// what makes each kind, as the cells drawn white
+function kindMarks(board, row) {
+  const model = readRow(row), n = row.length, all = name => model[name].map((_, i) => name + ':' + i);
+  const where = (list, test, name) => list.map((x, i) => (test(x) ? name + ':' + i : null)).filter(Boolean);
+  if (board === 'cell' || board === 'label') return all('stands');
+  if (board === 'move') return all('steps');
+  if (board === 'suit') return ['stands:0', 'stands:' + (n - 1)];
+  if (board === 'axis') return where(row, s => s.length === 3, 'stands');
+  if (board === 'whole') return ['tests:' + TEST_NAMES.indexOf('hum')];
+  if (board === 'misfit') return [...where(row, s => s.length === 2, 'stands'), ...where(model.check, c => 'vs' in c, 'check')];
+  return [];
+}
+const slotChar = s => (s.length === 1 ? String(s[0]) : s.length === 3 ? '.' : '(' + s.join('') + ')');
+const rowText = row => row.map(slotChar).join('');
+function rowOfText(text) {
+  const out = [], re = /\(([012])([012])\)|([012.])/y;
+  let at = 0;
+  while (at < text.length) {
+    re.lastIndex = at;
+    const m = re.exec(text);
+    if (!m) return null;
+    if (m[3] === '.') out.push(ANY.slice());
+    else if (m[3] !== undefined) out.push([Number(m[3])]);
+    else out.push(m[1] === m[2] ? [Number(m[1])] : [Number(m[1]), Number(m[2])]);
+    at = re.lastIndex;
+  }
+  return out.length >= MIN_N && out.length <= MAX_N ? out : null;
+}
+const KIND_ROWS = KINDS.map(kd => rowOfText(kd.row));
+// each kind in a few words (10-strings, the string kinds)
+const KIND_SAY = { cell: 'every slot answered: a noun', move: 'a string of steps: a verb', suit: 'it ends where it began: a clock',
+  axis: 'open slots: a question, a hole with its type', whole: 'every slot home: the hum', misfit: 'a slot with two answers: the check splits',
+  label: 'a string under a free codec: a name' };
+
+// 6 the eight, the road's signed symmetries (SEED.EIGHT), and two roads' star (SEED.starArea)
+const EIGHT_NAMES = Object.keys(SEED.EIGHT);                        // keys 1 to 8, seed.js's order
+const SAY8 = { pass: 'pass', quarter: 'quarter', flip: 'flip', quarterBack: 'quarter back', mirror: 'mirror', shadow: 'shadow',
+  couldHalf: 'could half', doneHalf: 'done half' };                // roads.html's words
+const mapKey = f => SEED.ROADS.map(p => code(f(p))).join(' ');
+const KEY8 = new Map(EIGHT_NAMES.map(n => [mapKey(SEED.EIGHT[n]), n]));
+const after8 = (g, f) => KEY8.get(mapKey(p => SEED.EIGHT[g](SEED.EIGHT[f](p))));   // g after f, by name
+const TABLE8 = {};
+for (const g of EIGHT_NAMES) { TABLE8[g] = {}; for (const f of EIGHT_NAMES) TABLE8[g][f] = after8(g, f); }
+// the fours that close: every four of the eight holding each product of two of its own
+const FOURS = [];
+for (let m = 0; m < 256; m++) {
+  const four = EIGHT_NAMES.filter((_, j) => (m >> j) & 1);
+  if (four.length === 4 && four.every(g => four.every(f => four.includes(TABLE8[g][f])))) FOURS.push(four);
+}
+const fourKind = four => (four.includes('quarter') ? 'turns' : four.includes('mirror') ? 'bow' : 'half');
+// round the ring: the quarter's powers a quarter turn apart, the mirror after each half way to the next
+const QPOW = ['pass'];
+while (QPOW.length < 4) QPOW.push(TABLE8.quarter[QPOW[QPOW.length - 1]]);
+const RING_DEG = {};
+QPOW.forEach((n, k) => { RING_DEG[n] = 90 * k; RING_DEG[TABLE8.mirror[n]] = 45 + 90 * k; });
+// a move keeps the area when it keeps it on the unit roads (the area is bilinear, the eight linear)
+const UNIT4 = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]];
+const KEEPS8 = {};
+for (const n of EIGHT_NAMES) {
+  const f = SEED.EIGHT[n];
+  KEEPS8[n] = UNIT4.every(p => UNIT4.every(q => SEED.starArea(f(p), f(q)) === SEED.starArea(p, q)));
+}
+const STAND5 = ['df', 'dn', 'seat', 'cn', 'cf'];                   // stands5's order
+const STAR = [0, 2, 4, 1, 3];                                       // the star takes the five every other one
+
+// 7 the walker (SEED.walkerStep): write next the oldest less each of the others. six trits are also the keys' whole state
+// (keys.html): df dn L cn cf t, the road's four stands, the roll's level, the tick's tally
+const SEEDW = [0, 0, 0, 0, 0, 1], HUMW = [0, 0, 0, 0, 0, 0];
+const LAP = (() => {
+  const out = [];
+  let w = SEEDW.slice();
+  do { out.push(w); w = SEED.walkerStep(w); } while (!same(w, SEEDW) && out.length < 1000);
+  return out;
+})();
+const LAPLEN = SEED.walkerLap(SEEDW);                               // 728: every six but the hum
+const windowAt = n => LAP[wrapN(n, LAP.length)];
+const BEADS = LAP.map(w => w[0]);                                   // check.html's necklace: window n is beads n to n + 5
+const SIXNAMES = ['df', 'dn', 'L', 'cn', 'cf', 't'];
+const chainOf = w => w.reduce((run, v, k) => (run.push(k === 0 ? v : M3(run[k - 1] - v)), run), []);   // check.html's register
+// a keys.html tape that lands on the six w: a roll round the key square for the level (r l R L one on, l r L R one
+// back), t for the tally, then a jump for the four stands (keys.html's hash: its cells joined by dots)
+function keysCells(w) {
+  const roll = w[2] === 1 ? ['r', 'l', 'R', 'L'] : w[2] === 2 ? ['l', 'r', 'L', 'R'] : [];
+  const rolled = w[2] === 1 ? [1, 0, 1, 0] : w[2] === 2 ? [0, 1, 0, 1] : [0, 0, 0, 0];   // df dn cn cf after the roll
+  const ticks = [...Array(w[5])].map(() => 't');
+  const jump = [w[0], w[1], w[3], w[4]].map((v, i) => M3(v - rolled[i]));
+  return [...roll, ...ticks, ...(jump.some(v => v) ? ['j' + code(jump)] : [])];
+}
+
+// 8 its.md's nine, x -> a.x + b (SEED.nineMap), and the letters with no bend: the line whose jet is b a 0
+const NINE = ORD.flatMap(a => ORD.map(b => ({ a, b, line: SEED.fromJet([b, a, 0]), map: SEED.nineMap(a, b), name: SEED.nineName(a, b) })));
+const BENT = SEED.LINES.filter(l => SEED.jet(l)[2] !== 0).sort(byRank);
+const nineIx = s => NINE.findIndex(q => q.a === s.a && q.b === s.b);
+const houseOf = t => ORD.map(x => t[x]);                             // a table [f(home), f(low), f(high)] as where 2 0 1 land
+
+// 9 a reading: one string of nine off the walker's lap, drawn on six topologies
+const string9 = k => [...Array(9)].map((_, i) => BEADS[wrapN(k + i, BEADS.length)]);
+const K9 = 16;                                                      // a start with three of each digit
+const TOPOS = [['line', 'a line', 'a history, the tape'], ['ring', 'a ring', 'a clock; closed, a field'], ['grid', 'a grid', 'a table, the god view'],
+  ['tree', 'a tree', 'syntax: phrases in phrases'], ['braid', 'a braid', 'strands at once'], ['hexagon', 'a hexagon', 'six round one now']];
+
+// 10 the mirror is time reversal: every road p = P + Q, P = (p + mirror p) / 2 the palindrome a b b a, Q = (p - mirror p)
+// / 2 the anti-palindrome c d -d -c (in threes a half is twice). roads.html's square draws the same split
+const partP = p => SEED.scaleR(2, SEED.addR(p, SEED.mirror(p)));
+const partQ = p => SEED.scaleR(2, SEED.addR(p, SEED.scaleR(2, SEED.mirror(p))));
+const PLANE_P = ORD.flatMap(a => ORD.map(b => [a, b, b, a]));                          // rows a, columns b
+const PLANE_Q = ORD.flatMap(c => ORD.map(d => [c, d, SEED.neg(d), SEED.neg(c)]));     // rows c, columns d
+const planeAt = (plane, r) => plane.findIndex(x => same(x, r));
+
+// 11 never 15. the periods the 8,398,080 affine maps of the 81 take (counted on clocks.html, zgen/check_clocks.js)
+const PERIODS = [1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 18, 20, 24];
+const CHIPS = [1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24];
+// 4 x 4 arithmetic in threes; the ring's turn as one (column j: where unit stand j goes)
+const matMul = (a, b) => a.map(row => [0, 1, 2, 3].map(j => M3(row.reduce((acc, v, k) => acc + v * b[k][j], 0))));
+const matAdd = (a, b) => a.map((row, i) => row.map((v, j) => M3(v + b[i][j])));
+const matScale = (c, a) => a.map(row => row.map(v => M3(c * v)));
+const matEq = (a, b) => a.every((row, i) => row.every((v, j) => v === b[i][j]));
+const ID4 = UNIT4.map(r => r.slice()), ZERO4 = UNIT4.map(r => r.map(() => 0));
+const TURN_M = [0, 1, 2, 3].map(i => UNIT4.map(e => SEED.ringTurn(e)[i]));
+const turnPow = k => { let a = ID4; for (let i = 0; i < k; i++) a = matMul(TURN_M, a); return a; };
+// the turn on the 81: the hub alone, and 16 rings of five
+const RINGS16 = (() => {
+  const seen = new Set(['0000']), out = [];
+  for (const p of SEED.ROADS) {
+    if (seen.has(code(p))) continue;
+    const ring = [p];
+    for (let q = SEED.ringTurn(p); !same(q, p); q = SEED.ringTurn(q)) ring.push(q);
+    ring.forEach(q => seen.add(code(q)));
+    out.push(ring);
+  }
+  return out;
+})();
+// the maps that commute with the turn: a.turn = turn.a, 16 equations in a's 16 entries, solved in threes
+function nullMod3(rows, n) {
+  const red = rows.map(r => r.slice()), piv = [];
+  let r = 0;
+  for (let c = 0; c < n && r < red.length; c++) {
+    const p = red.findIndex((row, i) => i >= r && row[c] !== 0);
+    if (p < 0) continue;
+    [red[r], red[p]] = [red[p], red[r]];
+    const inv = red[r][c];                                          // 1 and 2 are their own inverses in threes
+    red[r] = red[r].map(v => M3(v * inv));
+    for (let i = 0; i < red.length; i++) if (i !== r && red[i][c]) { const k = red[i][c]; red[i] = red[i].map((v, j) => M3(v - k * red[r][j])); }
+    piv.push(c); r++;
+  }
+  const free = [...Array(n).keys()].filter(c => !piv.includes(c));
+  return { rank: piv.length, basis: free.map(fc => { const x = Array(n).fill(0); x[fc] = 1; piv.forEach((c, i) => { x[c] = M3(-red[i][fc]); }); return x; }) };
+}
+const COMMUTE_ROWS = (() => {
+  const out = [];
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+    const row = Array(16).fill(0);
+    for (let k = 0; k < 4; k++) { row[4 * i + k] = M3(row[4 * i + k] + TURN_M[k][j]); row[4 * k + j] = M3(row[4 * k + j] - TURN_M[i][k]); }
+    out.push(row);
+  }
+  return out;
+})();
+const COMMUTE = nullMod3(COMMUTE_ROWS, 16);
+const COMMUTANT = [...Array(3 ** COMMUTE.basis.length)].map((_, n) => {
+  const x = Array(16).fill(0);
+  COMMUTE.basis.forEach((b, i) => { const c = Math.floor(n / 3 ** i) % 3; b.forEach((v, j) => { x[j] = M3(x[j] + c * v); }); });
+  return [0, 1, 2, 3].map(i => x.slice(4 * i, 4 * i + 4));
+});
+// each one is a polynomial in the turn, c0 + c1.t + c2.t^2 + c3.t^3, its four digits laid out as the 81 roads are
+const polyOf = c => c.reduce((acc, ck, k) => matAdd(acc, matScale(ck, turnPow(k))), ZERO4);
+const orderOf = a => { let p = a; for (let k = 1; k <= 81; k++) { if (matEq(p, ID4)) return k; p = matMul(p, a); } return 0; };   // 0: never home
+const POLY_ORDER = new Map(SEED.ROADS.map(c => [code(c), orderOf(polyOf(c))]));
+const ORDER_TALLY = {};
+for (const o of POLY_ORDER.values()) if (o) ORDER_TALLY[o] = (ORDER_TALLY[o] || 0) + 1;
+const DIVS80 = [1, 2, 4, 5, 8, 10, 16, 20, 40, 80];
+const gridCell = p => [pos(p[1]) * 3 + pos(p[0]), pos(p[2]) * 3 + pos(p[3])];   // ring.html's 9 x 9
+// a polynomial written: each term + or - (1 is +, 2 is -), as letter.html writes f(x)
+function polyText(c) {
+  const terms = c.map((ck, k) => [ck, k]).filter(([ck]) => ck);
+  if (!terms.length) return '0';
+  return terms.map(([ck, k], i) => (i ? (ck === 1 ? ' + ' : ' − ') : ck === 1 ? '' : '−') + (k === 0 ? '1' : 't' + ['', '', '²', '³'][k])).join('');
+}
+
+// every connection's own state: its start, a step (left right), its keys and clicks, and its piece of the hash
+const OWN = [
+  { start: () => ({ l: [0, 0, 0] }), step: (s, d) => ({ l: letterStep(s.l, d) }),
+    pick: (s, v) => { const l = digitsOf(v, 3); return l ? { l } : null; },
+    enc: s => code(s.l), dec: t => { const l = digitsOf(t, 3); return l ? { l } : null; } },
+  { start: () => ({ pat: '11' }), step: (s, d) => ({ pat: PATS[wrapN(PATS.indexOf(s.pat) + d, 4)] }),
+    pick: (s, v) => (PATS.includes(v) ? { pat: v } : null),
+    enc: s => s.pat, dec: t => (PATS.includes(t) ? { pat: t } : null) },
+  { start: () => ({ f: 0 }), step: (s, d) => ({ f: Math.max(0, Math.min(MORPH, s.f + d)) }),
+    pick: (s, v) => (/^[0-6]$/.test(v) ? { f: +v } : null),
+    enc: s => String(s.f), dec: t => (/^[0-6]$/.test(t) ? { f: +t } : null) },
+  { start: () => ({ steps: TAPE0.slice(), level: 0, at: 0 }), step: turnStep,
+    press: (s, k) => (k === ' ' ? nextStep(s) : k === 'r' ? levelUp(s) : null),
+    pick: (s, v) => (/^[0-5]$/.test(v) ? { steps: s.steps.slice(), level: s.level, at: +v } : null),
+    enc: s => code(s.steps) + '.' + s.level + '.' + s.at,
+    dec: t => { const m = /^([012]{6})\.([012])\.([0-5])$/.exec(t); return m ? { steps: digitsOf(m[1], 6), level: +m[2], at: +m[3] } : null; } },
+  { start: () => ({ k: 0 }), step: (s, d) => ({ k: wrapN(s.k + d, KINDS.length) }),
+    pick: (s, v) => (/^[0-6]$/.test(v) ? { k: +v } : null),
+    enc: s => KINDS[s.k].board, dec: t => { const k = KINDS.findIndex(kd => kd.board === t); return k >= 0 ? { k } : null; } },
+  { start: () => ({ x: [0, 1, 2, 2], y: [1, 2, 2, 0] }), step: (s, d) => ({ x: s.x.slice(), y: roadStep(s.y, d) }),
+    press: (s, k) => (/^[1-8]$/.test(k) ? { x: SEED.EIGHT[EIGHT_NAMES[+k - 1]](s.x), y: SEED.EIGHT[EIGHT_NAMES[+k - 1]](s.y) } : null),
+    pick: (s, v) => (SEED.EIGHT[v] && EIGHT_NAMES.includes(v) ? { x: SEED.EIGHT[v](s.x), y: SEED.EIGHT[v](s.y) } : null),
+    enc: s => code(s.x) + '.' + code(s.y),
+    dec: t => { const m = /^([012]{4})\.([012]{4})$/.exec(t); return m ? { x: digitsOf(m[1], 4), y: digitsOf(m[2], 4) } : null; } },
+  { start: () => ({ n: 0 }), step: (s, d) => ({ n: wrapN(s.n + d, LAP.length) }),
+    press: (s, k) => (k === ' ' ? { n: wrapN(s.n + 1, LAP.length) } : null),
+    enc: s => String(s.n), dec: t => (/^\d{1,3}$/.test(t) && +t < LAP.length ? { n: +t } : null) },
+  { start: () => ({ a: 1, b: 0 }), step: (s, d) => { const q = NINE[wrapN(nineIx(s) + d, 9)]; return { a: q.a, b: q.b }; },
+    pick: (s, v) => (/^[0-8]$/.test(v) ? { a: NINE[+v].a, b: NINE[+v].b } : null),
+    enc: s => code(NINE[nineIx(s)].line),
+    dec: t => { const l = digitsOf(t, 3); if (!l) return null; const j = SEED.jet(l); return j[2] === 0 ? { a: j[1], b: j[0] } : null; } },
+  { start: () => ({ k: K9 }), step: (s, d) => ({ k: wrapN(s.k + d, LAP.length) }),
+    enc: s => String(s.k), dec: t => (/^\d{1,3}$/.test(t) && +t < LAP.length ? { k: +t } : null) },
+  { start: () => ({ p: [0, 1, 2, 2] }), step: (s, d) => ({ p: roadStep(s.p, d) }),
+    press: (s, k) => (k === 'm' ? { p: SEED.mirror(s.p) } : k === 'q' ? { p: SEED.quarter(s.p) } : null),
+    pick: (s, v) => {
+      const m = /^([PQ]):([0-8])$/.exec(v);
+      if (!m) return null;
+      return { p: m[1] === 'P' ? SEED.addR(PLANE_P[+m[2]], partQ(s.p)) : SEED.addR(partP(s.p), PLANE_Q[+m[2]]) };
+    },
+    enc: s => code(s.p), dec: t => { const p = digitsOf(t, 4); return p ? { p } : null; } },
+  { start: () => ({ c: [0, 1, 0, 0] }), step: (s, d) => ({ c: roadStep(s.c, d) }),
+    pick: (s, v) => { const c = digitsOf(v, 4); return c ? { c } : null; },
+    enc: s => code(s.c), dec: t => { const c = digitsOf(t, 4); return c ? { c } : null; } },
+];
+
+// the state: which one (at, 0 to 10) and its own state. the hash: #n/state
+const START = () => ({ at: 0, s: OWN[0].start() });
+const hashOf = st => '#' + (st.at + 1) + '/' + OWN[st.at].enc(st.s);
+function fromHash(h) {
+  const m = /^#?(\d{1,2})(?:\/(.*))?$/.exec(String(h || '')), at = m ? +m[1] - 1 : -1;
+  if (!(at >= 0 && at < OWN.length)) return START();
+  let text = m[2] || '';
+  try { text = decodeURIComponent(text); } catch (err) { /* kept as written */ }
+  return { at, s: OWN[at].dec(text) || OWN[at].start() };
+}
+// a key on a state: the next state, or null when the key does nothing here
+function keyOn(st, key) {
+  const n = OWN.length;
+  if (key === 'End') return START();
+  if (key === 'ArrowDown' || key === ']') { const at = (st.at + 1) % n; return { at, s: OWN[at].start() }; }
+  if (key === 'ArrowUp' || key === '[') { const at = (st.at + n - 1) % n; return { at, s: OWN[at].start() }; }
+  if (key === 'ArrowRight' || key === 'ArrowLeft') return { at: st.at, s: OWN[st.at].step(st.s, key === 'ArrowRight' ? 1 : -1) };
+  const s = OWN[st.at].press ? OWN[st.at].press(st.s, key) : null;
+  return s ? { at: st.at, s } : null;
+}
+const pickOn = (st, v) => { const s = OWN[st.at].pick ? OWN[st.at].pick(st.s, String(v)) : null; return s ? { at: st.at, s } : null; };
+
+// where each lives: the pages, the first opened at the hash that shows the same thing (each page's own hashOf)
+const LINKS = [
+  s => [['letter', '#one.' + code(s.l)], ['strings', '#a/' + code(s.l) + '/0/0']],
+  s => [['trit', '#b.0.' + s.pat + '.2.0.line'], ['keys', ''], ['cross', '']],
+  () => [['corner', '#square/turn12/n3/walk20110/at0/cell00/tilt1_0'], ['growth', ''], ['cross', '']],
+  s => [['strings', '#b/' + code(tapeStands(s)) + '/' + (s.at + 1) + '/0'], ['cross', ''], ['keys', '#c']],
+  s => [['strings', '#c/' + KINDS[s.k].row + '/0/' + s.k]],
+  s => [['ring', '#two/' + code(s.x) + '/' + code(s.y) + '/y'], ['roads', '#c/' + code(s.x) + '/0']],
+  s => [['keys', '#a/' + keysCells(windowAt(s.n)).join('.')], ['check', '#register&n=' + s.n + '&at=000001&pl=0']],
+  s => [['six', '#b/1/0' + pos(s.a) + pos(s.b) + '/120.6/@0'], ['letter', '#jet.' + code(NINE[nineIx(s)].line)]],
+  s => [['strings', '#a/' + code(string9(s.k)) + '/0/0'], ['ring', ''], ['roads', ''], ['six', ''], ['corner', '']],
+  s => [['roads', '#b/' + code(s.p) + '/0'], ['ring', '#nows/' + code(s.p) + '/1220/x'], ['tellings', '']],
+  () => [['clocks', '#tab=a&w=t&ka=0&kb=0&gon=0&loop=m0m0b0&sel=2&kc=0'], ['ring', '#closed/0122/1220/x']],
+];
+const linksOf = st => LINKS[st.at](st.s);
+const linkUrl = ([page, frag]) => page + '.html' + frag;
+const KEYS_SAY = [
+  '↑ ↓ pick · ← → the letter · enter opens · end start',
+  '↑ ↓ pick · ← → the pattern · enter opens · end start',
+  '↑ ↓ pick · ← → fold · space plays · enter opens · end start',
+  '↑ ↓ pick · ← → turn the step · space next step · r level · enter opens · end start',
+  '↑ ↓ pick · ← → the kind · enter opens · end start',
+  '↑ ↓ pick · ← → the second road · 1 to 8 the eight · enter opens · end start',
+  '↑ ↓ pick · ← → or space the walker · enter opens · end start',
+  '↑ ↓ pick · ← → the nine · enter opens · end start',
+  '↑ ↓ pick · ← → the string · enter opens · end start',
+  '↑ ↓ pick · ← → the road · m mirror · q quarter · enter opens · end start',
+  '↑ ↓ pick · ← → the map · enter opens · end start',
+];
+// ---- the page
+const NS = 'http://www.w3.org/2000/svg';
+const r1 = v => Math.round(v * 10) / 10;
+function el(tag, at, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in at) e.setAttribute(k, typeof at[k] === 'number' ? r1(at[k]) : at[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function txt(parent, x, y, s, cls, at) { const e = el('text', Object.assign({ x, y }, cls ? { class: cls } : {}, at || {}), parent); e.textContent = String(s); return e; }
+function svgIn(parent, w, h, id) { const e = el('svg', { width: w, height: h, viewBox: `0 0 ${w} ${h}` }, parent); if (id) e.id = id; return e; }
+function hel(tag, cls, parent, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const CEN = { 'text-anchor': 'middle', 'dominant-baseline': 'central' };
+const LEFTC = { 'dominant-baseline': 'central' };
+const ENDC = { 'text-anchor': 'end', 'dominant-baseline': 'central' };
+const fs = px => ({ style: `font-size:${px}px` });
+const ptsOf = list => list.map(q => q.map(r1).join(',')).join(' ');
+// a digit in a box (the fill by digit, the digit written on it), and a digit as a point (bright, written in the ground)
+function box(g, x, y, w, h, v, at, rx = 5) {
+  const b = el('g', at || {}, g);
+  el('rect', { x, y, width: w, height: h, rx, class: 'd' + v }, b);
+  txt(b, x + w / 2, y + h / 2 + 1, v, 'dg', Object.assign({}, CEN, h < 30 ? fs(Math.round(h * 0.6)) : {}));
+  return b;
+}
+function dot(g, x, y, r, v, at, write) {
+  const d = el('g', at || {}, g);
+  el('circle', { cx: x, cy: y, r, class: 'p' + v }, d);
+  if (write) txt(d, x, y + 1, v, 'dgb', Object.assign({}, CEN, fs(Math.round(r * 1.05))));
+  return d;
+}
+// a letter's wave (letter.html's), the steps coloured by their digit, the stands by theirs
+function letterWave(g, l, cx, cy, dx, dy, r, w) {
+  const P = waveOf(l).map((h, k) => [cx + (k - 1) * dx, cy - h * dy]);
+  SEED.arrivals(l).forEach((d, k) => el('line', { x1: P[k][0], y1: P[k][1], x2: P[k + 1][0], y2: P[k + 1][1], class: 'p' + d, 'stroke-width': w, 'stroke-linecap': 'round' }, g));
+  P.forEach(([x, y], k) => el('circle', { cx: x, cy: y, r, class: 'p' + l[k] }, g));
+  return P;
+}
+// a row of stands over the house rows: each step leaves its stand a row down (1), up (2) or level (0), and past the
+// band's edge it comes back in at the other (below low comes high)
+function stepWave(g, stands, xs, rowY, rowH, w) {
+  SEED.arrivals(stands).forEach((d, i) => {
+    const xa = xs[i], xb = xs[i + 1], xm = (xa + xb) / 2, dy = d === 1 ? rowH / 2 : d === 2 ? -rowH / 2 : 0;
+    const ya = rowY(stands[i]), yb = rowY(stands[i + 1]), at = { class: 'p' + d, 'stroke-width': w, 'stroke-linecap': 'round' };
+    el('line', Object.assign({ x1: xa, y1: ya, x2: xm, y2: ya + dy }, at), g);
+    el('line', Object.assign({ x1: xm, y1: yb - dy, x2: xb, y2: yb }, at), g);
+  });
+}
+// a road: its five stands (df dn seat cn cf) as points at their rows, 2 on top, a thin wire through
+function roadGlyph(g, p, x, y, dx, dy, r) {
+  const st = SEED.stands5(p), P = st.map((v, k) => [x + (k - 2) * dx, y + (pos(v) - 1) * dy]);
+  el('polyline', { points: ptsOf(P), class: 'wire0' }, g);
+  P.forEach(([px, py], k) => el('circle', { cx: px, cy: py, r, class: 'p' + st[k] }, g));
+}
+// a slot drawn large: answered a point, open a hole with its dot, a clash two halves
+function slotShape(g, x, y, r, sl, at) {
+  const grp = el('g', at || {}, g);
+  if (sl.length === 1) dot(grp, x, y, r, sl[0], {}, true);
+  else if (sl.length === 3) { el('circle', { cx: x, cy: y, r: r - 1, class: 'hole' }, grp); txt(grp, x, y + 1, '·', 'dg', Object.assign({}, CEN, fs(Math.round(r * 1.2)))); }
+  else {
+    el('path', { d: `M${r1(x)},${r1(y - r)} A${r},${r} 0 0 0 ${r1(x)},${r1(y + r)} Z`, class: 'p' + sl[0] }, grp);
+    el('path', { d: `M${r1(x)},${r1(y - r)} A${r},${r} 0 0 1 ${r1(x)},${r1(y + r)} Z`, class: 'p' + sl[1] }, grp);
+    txt(grp, x, y + 1, sl.join('|'), 'dgb', Object.assign({}, CEN, fs(Math.round(r * 0.75))));
+  }
+  return grp;
+}
+// a reading over the fillings: one answer a box, an open slot's · a hole, a clash's two answers split
+function readCell(g, x, y, w, h, c, at, rx = 6) {
+  const grp = el('g', at || {}, g);
+  if ('v' in c) { el('rect', { x, y, width: w, height: h, rx, class: 'd' + c.v }, grp); txt(grp, x + w / 2, y + h / 2 + 1, c.v, 'dg', CEN); }
+  else if (c.open) { el('rect', { x, y, width: w, height: h, rx, class: 'hole' }, grp); txt(grp, x + w / 2, y + h / 2 + 1, '·', 'dg', CEN); }
+  else {
+    el('rect', { x, y, width: w / 2, height: h, rx: Math.min(rx, w / 4), class: 'd' + c.vs[0] }, grp);
+    el('rect', { x: x + w / 2, y, width: w / 2, height: h, rx: Math.min(rx, w / 4), class: 'd' + c.vs[1] }, grp);
+    txt(grp, x + w / 2, y + h / 2 + 1, c.vs.join('|'), 'dg', CEN);
+  }
+  return grp;
+}
+function lamp(g, x, y, r, c, at) {
+  const grp = el('g', at || {}, g);
+  if ('v' in c) el('circle', { cx: x, cy: y, r, class: c.v ? 'lamp on' : 'lamp' }, grp);
+  else if (c.open) { el('circle', { cx: x, cy: y, r, class: 'lamp open' }, grp); txt(grp, x, y + 1, '·', 'dg', CEN); }
+  else { el('circle', { cx: x, cy: y, r, class: 'lamp' }, grp); el('path', { d: `M${r1(x)},${r1(y - r)} A${r},${r} 0 0 1 ${r1(x)},${r1(y + r)} Z`, class: 'lamp on' }, grp); }
+  return grp;
+}
+
+// ---- 1 the jet
+function draw1(host, s) {
+  const svg = svgIn(host, 1000, 590, 'pic1'), CW = 50, X0 = 100, NAMES3 = ['nouns', 'verbs', 'merges'];
+  BANDS.forEach((list, r) => {
+    const cy = 44 + r * 78;
+    txt(svg, 0, cy - 7, NAMES3[r], 'lab2');
+    txt(svg, 0, cy + 13, list.length, 'tiny');
+    list.forEach((l, i) => {
+      const cx = X0 + i * CW + CW / 2 + (i >= 9 ? 16 : 0);
+      const g = el('g', { 'data-pick': code(l), 'data-band': KIND3[r], 'data-l': code(l) }, svg);
+      el('rect', { x: cx - CW / 2 + 2, y: cy - 34, width: CW - 4, height: 68, rx: 5, class: 'off' }, g);
+      letterWave(g, l, cx, cy, 14, 12, 3.8, 1.8);
+      if (same(l, s.l)) el('rect', { x: cx - CW / 2, y: cy - 36, width: CW, height: 72, rx: 7, class: 'cur', id: 'cur1', 'data-l': code(l) }, svg);
+    });
+  });
+  txt(svg, X0 + 4.5 * CW, 252, 'bend 2', 'tiny', CEN);
+  txt(svg, X0 + 13.5 * CW + 16, 252, 'bend 1', 'tiny', CEN);
+  // the chosen letter large: its wave over the house rows (1 | 2 0 1 | 2: past high or low the ring runs on)
+  const l = s.l, j = SEED.jet(l), kd = SEED.kind(l), cx = 250, cy = 425, dx = 150, dy = 40;
+  [2, 1, 0, -1, -2].forEach(h => {
+    const y = cy - h * dy, far = Math.abs(h) === 2;
+    el('line', { x1: 84, y1: y, x2: 416, y2: y, class: far ? 'faintl dash' : 'faintl' }, svg);
+    txt(svg, 62, y, digitAt(h), 'mid p' + digitAt(h), Object.assign({ opacity: far ? 0.45 : 1 }, CEN));
+  });
+  const P = waveOf(l).map((h, k) => [cx + (k - 1) * dx, cy - h * dy]);
+  SEED.arrivals(l).forEach((d, k) => el('line', { x1: P[k][0], y1: P[k][1], x2: P[k + 1][0], y2: P[k + 1][1], class: 'p' + d, 'stroke-width': 5, 'stroke-linecap': 'round' }, svg));
+  P.forEach(([x, y], k) => { dot(svg, x, y, 25, l[k], { 'data-big': k, 'data-v': l[k] }, true); txt(svg, x, 574, ['done', 'doing', 'could'][k], 'lab2', CEN); });
+  const SX = 560, GAP = 86;
+  txt(svg, SX, 300, 'its stands', 'lab2');
+  ['done', 'doing', 'could'].forEach((nm, k) => { txt(svg, SX + 40 + k * GAP, 322, nm, 'tiny', CEN); box(svg, SX + k * GAP, 332, 80, 62, l[k], { 'data-stand': k, 'data-v': l[k] }); });
+  txt(svg, SX, 438, 'its jet', 'lab2');
+  [['b', 'where'], ['a', 'going'], ['c', '−bend']].forEach(([nm, w], k) => {
+    txt(svg, SX + 40 + k * GAP, 460, nm, 'tiny', CEN);
+    box(svg, SX + k * GAP, 470, 80, 62, j[k], { 'data-jet': k, 'data-v': j[k] });
+    txt(svg, SX + 40 + k * GAP, 548, w, 'tiny', CEN);
+  });
+  txt(svg, 850, 380, kd, 'big', { id: 'kind1' });
+  txt(svg, 850, 408, kd === 'noun' ? 'c = 0, a = 0' : kd === 'verb' ? 'c = 0, a ≠ 0' : 'c ≠ 0', 'tiny');
+  txt(svg, 850, 426, 'degree ' + KIND3.indexOf(kd), 'tiny');
+  txt(svg, 850, 500, 'done = b + a + c', 'tiny');
+  txt(svg, 850, 518, 'doing = b', 'tiny');
+  txt(svg, 850, 536, 'could = b − a + c', 'tiny');
+}
+
+// ---- 2 eleven
+function draw2(host, s) {
+  const svg = svgIn(host, 1000, 540, 'pic2'), rs = readingsOf(s.pat);
+  txt(svg, 0, 12, 'two rails, the high on top', 'tiny');
+  PATS.forEach((p, k) => {
+    const y = 26 + k * 126, g = el('g', { 'data-pick': p, 'data-pat': p }, svg);
+    el('rect', { x: 0, y, width: 210, height: 110, rx: 8, class: 'off' }, g);
+    [0, 1].forEach(b => el('rect', { x: 18, y: y + 26 + b * 36, width: 104, height: 22, rx: 11, class: p[b] === '1' ? 'rail lit' : 'rail' }, g));
+    txt(g, 168, y + 56, p, 'pat', CEN);
+    if (p === s.pat) el('rect', { x: -3, y: y - 3, width: 216, height: 116, rx: 10, class: 'cur', id: 'cur2', 'data-pat': p }, svg);
+  });
+  const X1 = 270, X2 = 500, Y0 = 56, DY = 78;
+  txt(svg, X1, 12, 'its shape, said', 'tiny');
+  txt(svg, X2, 12, s.pat + ' reads', 'tiny');
+  rs.forEach((r, i) => {
+    const y = Y0 + i * DY, d = digitOfReading(r), g = el('g', { 'data-reading': i }, svg);
+    el('rect', { x: X1 - 14, y: y - 30, width: 690, height: 60, rx: 6, class: 'off' }, g);
+    txt(g, X1, y, SHAPES[i][1], 'lab2', LEFTC);
+    txt(g, X2, y, r, 'read' + (d === null ? '' : ' p' + d), LEFTC);
+  });
+  // readings that say the same thing, joined; at 11 there is nothing to join
+  groupsOf(rs).forEach((gr, n) => {
+    const x = 968 - n * 16, y0 = Y0 + gr[0] * DY, y1 = Y0 + gr[gr.length - 1] * DY;
+    el('line', { x1: x, y1: y0, x2: x, y2: y1, class: 'greyl', 'data-group': gr.join('') }, svg);
+    gr.forEach(i => el('line', { x1: x - 12, y1: Y0 + i * DY, x2: x, y2: Y0 + i * DY, class: 'greyl' }, svg));
+  });
+  const nd = new Set(rs).size;
+  txt(svg, X1, 528, nd, 'big', { id: 'nd2', 'dominant-baseline': 'auto' });
+  txt(svg, X1 + 26, 528, nd === 6 ? 'different, one per shape' : 'different in six shapes', 'lab2');
+}
+
+// ---- 3 corner-on forgets the level
+function draw3(host, s) {
+  const svg = svgIn(host, 1000, 590, 'pic3'), cx = 320, cy = 295, PITCH = 150, u = s.f / MORPH;
+  const at = (q, f) => { const [x, y] = spotAt(q, f); return [cx + x * PITCH, cy + y * PITCH]; };
+  const eg = el('g', { opacity: u, id: 'edges3' }, svg);
+  RIM.forEach((k, i) => {
+    const a = at(cellsAt(k)[0], MORPH), b = at(cellsAt(RIM[(i + 1) % 6])[0], MORPH);
+    el('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], class: 'greyl' }, eg);
+    el('line', { x1: cx, y1: cy, x2: a[0], y2: a[1], class: 'faintl' }, eg);
+  });
+  el('circle', { cx, cy, r: 72, class: 'hubring' }, eg);
+  CELLS.forEach(q => { const a = at(q, 0), b = at(q, MORPH); el('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], class: 'trail' }, svg); });
+  const ax = el('g', { opacity: 1 - u }, svg);
+  ORD.forEach((v, i) => {
+    txt(ax, cx - 1.5 * PITCH - 34, cy + (i - 1) * PITCH, v, 'mid p' + v, CEN);
+    txt(ax, cx + (i - 1) * PITCH, cy - 1.5 * PITCH - 30, v, 'mid p' + v, CEN);
+  });
+  txt(ax, cx - 1.5 * PITCH - 34, cy - 1.5 * PITCH - 30, 'from', 'tiny', CEN);
+  txt(ax, cx - 1.5 * PITCH - 34, cy - 1.5 * PITCH - 16, 'to →', 'tiny', CEN);
+  CELLS.forEach(q => {
+    const [x, y] = at(q, s.f), k = foldOf(q), hub = k === 'C', st = cellStep(q), pair = cellFrom(q) + '' + cellTo(q);
+    const breath = 40 * Math.sin(Math.PI * u);                     // a cell draws in on the way, so none crosses another
+    const w = 128 + ((hub ? 112 : 100) - 128) * u - breath, h = Math.max(24, 128 + ((hub ? 32 : 100) - 128) * u - breath), rx = Math.min(h / 2, 8 + ((hub ? 16 : 50) - 8) * u);
+    const g = el('g', { 'data-cell': pair, 'data-fold': k, 'data-step': st, 'data-x': x, 'data-y': y }, svg);
+    el('rect', { x: x - w / 2, y: y - h / 2, width: w, height: h, rx, class: 'd' + st }, g);
+    txt(g, x, y + 1, pair, 'dg', Object.assign({}, CEN, fs(r1(22 - (hub ? 6 * u : 0)))));
+  });
+  // the fold, step by step; the rim read round; the hub
+  const RX = 650;
+  txt(svg, RX, 26, 'the square folding corner-on', 'lab2');
+  for (let f = 0; f <= MORPH; f++) el('circle', { cx: RX + 12 + f * 50, cy: 54, r: 9, class: f === s.f ? 'tick on' : 'tick', 'data-pick': f, 'data-f': f }, svg);
+  txt(svg, RX, 82, 'the square', 'tiny');
+  txt(svg, RX + 24 + MORPH * 50, 82, 'the hexagon', 'tiny', { 'text-anchor': 'end' });
+  txt(svg, RX, 128, 'round the rim, the steps', 'lab2');
+  RIM.forEach((k, i) => { const q = cellsAt(k)[0]; box(svg, RX + i * 54, 140, 48, 48, cellStep(q), { 'data-rim': i, 'data-v': cellStep(q) }); txt(svg, RX + 24 + i * 54, 202, cellFrom(q) + '' + cellTo(q), 'tiny', CEN); });
+  txt(svg, RX, 248, 'on the hub, the holds: one step at three levels', 'lab2');
+  cellsAt('C').forEach((q, i) => { box(svg, RX + i * 54, 260, 48, 48, cellStep(q), { 'data-hub': i, 'data-v': cellStep(q) }); txt(svg, RX + 24 + i * 54, 322, cellFrom(q) + '' + cellTo(q), 'tiny', CEN); });
+  // the trit cube down its diagonal: p and p + (k,k,k) on one spot
+  txt(svg, RX, 368, 'the trit cube down its diagonal: 27 on 19 spots', 'lab2');
+  const KX = 820, KY = 478, U = 36, ang = d => d * Math.PI / 180, u1 = [Math.cos(ang(90)), -Math.sin(ang(90))], u2 = [Math.cos(ang(-30)), -Math.sin(ang(-30))];
+  for (const [key, list] of CUBE_SPOTS) {
+    const [d1, d2] = key.split(',').map(Number), x = KX + U * (d1 * u1[0] + d2 * u2[0]), y = KY + U * (d1 * u1[1] + d2 * u2[1]);
+    el('circle', { cx: x, cy: y, r: 3 + 3.2 * list.length, class: 'pt', 'data-spot': key, 'data-stack': list.length }, svg);
+  }
+  txt(svg, KX, 568, 'the middle spot: 000 111 222', 'tiny', CEN);
+  txt(svg, KX, 584, 'a dot as big as its stack', 'tiny', CEN);
+}
+
+// ---- 4 the step tape
+function draw4(host, s) {
+  const svg = svgIn(host, 1000, 570, 'pic4'), st = tapeStands(s), X = i => 70 + i * 140, Y = v => 80 + pos(v) * 80;
+  txt(svg, 0, 22, 'the stands, read from the tape at its level', 'tiny');
+  ORD.forEach(v => { el('line', { x1: 36, y1: Y(v), x2: 960, y2: Y(v), class: 'faintl' }, svg); txt(svg, 14, Y(v), v, 'mid p' + v, CEN); });
+  stepWave(svg, st, st.map((_, i) => X(i)), Y, 80, 4);
+  st.forEach((v, i) => dot(svg, X(i), Y(v), 24, v, { 'data-stand': i, 'data-v': v }, true));
+  if (MARK && MARK.stands) MARK.stands.forEach((m, i) => { if (m) el('circle', { cx: X(i), cy: Y(st[i]), r: 31, class: 'mark', 'data-mark': i }, svg); });
+  const TY = 340;
+  txt(svg, 0, TY - 20, 'the tape, stored: the level, then the steps', 'tiny');
+  box(svg, X(0) - 30, TY, 60, 70, s.level, { 'data-level': s.level });
+  txt(svg, X(0), TY + 88, 'level', 'tiny', CEN);
+  s.steps.forEach((d, i) => {
+    const x = (X(i) + X(i + 1)) / 2;
+    box(svg, x - 30, TY, 60, 70, d, { 'data-tape': i, 'data-v': d, 'data-pick': i });
+    txt(svg, x, TY + 88, d === 0 ? 'hold' : d === 1 ? 'down' : 'up', 'tiny', CEN);
+    if (i === s.at) el('rect', { x: x - 35, y: TY - 5, width: 70, height: 80, rx: 8, class: 'cur', id: 'cur4', 'data-at': i }, svg);
+  });
+  txt(svg, 0, 470, 'the same tape at each level', 'tiny');
+  ORD.forEach((lev, k) => {
+    const ox = 50 + k * 320, sts = SEED.foldSteps(s.steps, lev), g = el('g', { 'data-lev': lev }, svg), my = v => 498 + pos(v) * 18;
+    stepWave(g, sts, sts.map((_, i) => ox + i * 34), my, 18, 2);
+    sts.forEach((v, i) => el('circle', { cx: ox + i * 34, cy: my(v), r: 6, class: 'p' + v }, g));
+    txt(g, ox + 6 * 34 + 24, my(0), 'level ' + lev, 'tiny', LEFTC);
+    if (lev === s.level) el('rect', { x: ox - 16, y: 482, width: 6 * 34 + 92, height: 68, rx: 7, class: 'cur', id: 'curlev', 'data-lev': lev }, svg);
+  });
+}
+
+// ---- 5 the string kinds
+function draw5(host, s) {
+  const svg = svgIn(host, 1000, 590, 'pic5');
+  KINDS.forEach((kd, k) => {
+    const y = 8 + k * 82, g = el('g', { 'data-pick': k, 'data-kind': kd.board }, svg);
+    el('rect', { x: 0, y, width: 320, height: 70, rx: 7, class: 'off' }, g);
+    txt(g, 14, y + 27, kd.board, 'kname');
+    txt(g, 14, y + 50, kd.word, 'tiny');
+    KIND_ROWS[k].forEach((sl, i) => slotShape(g, 134 + i * 38, y + 35, 15, sl));
+    if (k === s.k) el('rect', { x: -3, y: y - 3, width: 326, height: 76, rx: 9, class: 'cur', id: 'cur5', 'data-kind': kd.board }, svg);
+  });
+  const kd = KINDS[s.k], row = KIND_ROWS[s.k], model = readRow(row), marks = new Set(kindMarks(kd.board, row));
+  const X0 = 380, sx = i => X0 + 60 + i * 116, mark = (key, shape) => { if (marks.has(key)) el(shape[0], Object.assign({ class: 'mark', 'data-mark': key }, shape[1]), svg); };
+  txt(svg, X0, 22, 'its stands', 'lab2');
+  row.forEach((sl, i) => { slotShape(svg, sx(i), 82, 34, sl, { 'data-slot': i, 'data-text': slotChar(sl) }); mark('stands:' + i, ['circle', { cx: sx(i), cy: 82, r: 41 }]); });
+  txt(svg, X0, 150, 'its steps', 'lab2');
+  model.steps.forEach((c, i) => {
+    const x = (sx(i) + sx(i + 1)) / 2;
+    readCell(svg, x - 34, 162, 68, 40, c, { 'data-step': i, 'data-text': cellText(c) }, 20);
+    mark('steps:' + i, ['rect', { x: x - 40, y: 156, width: 80, height: 52, rx: 26 }]);
+  });
+  txt(svg, X0, 256, 'its check', 'lab2');
+  model.check.forEach((c, i) => {
+    const x = X0 + 110 + i * 64;
+    readCell(svg, x, 236, 54, 40, c, { 'data-check': i, 'data-text': cellText(c) });
+    mark('check:' + i, ['rect', { x: x - 5, y: 231, width: 64, height: 50, rx: 8 }]);
+  });
+  txt(svg, X0, 330, 'the eight tests', 'lab2');
+  TEST_NAMES.forEach((t, i) => {
+    const x = X0 + 36 + i * 78, c = model.tests[i];
+    lamp(svg, x, 382, 24, c, { 'data-test': t, 'data-text': cellText(c) });
+    txt(svg, x, 424, spoken(t), 'tiny', CEN);
+    mark('tests:' + i, ['circle', { cx: x, cy: 382, r: 31 }]);
+  });
+  txt(svg, X0, 500, KIND_SAY[kd.board], 'mid', { id: 'say5' });
+  txt(svg, X0, 530, 'white: what makes it ' + kd.board, 'tiny');
+}
+
+// ---- 6 two kinds of commutes
+function draw6(host, s) {
+  const svg = svgIn(host, 1000, 560, 'pic6'), cx = 240, cy = 262, R = 180;
+  const spot = (n, rr = R) => { const a = RING_DEG[n] * Math.PI / 180; return [cx + rr * Math.sin(a), cy - rr * Math.cos(a)]; };
+  FOURS.forEach(four => {
+    const pts = four.slice().sort((a, b) => RING_DEG[a] - RING_DEG[b]).map(n => spot(n));
+    el('polygon', { points: ptsOf(pts), class: 'four ' + fourKind(four), 'data-four': fourKind(four), 'data-members': four.join(' ') }, svg);
+  });
+  EIGHT_NAMES.forEach((n, k) => {
+    const [x, y] = spot(n), [kx, ky] = spot(n, R + 56), g = el('g', { 'data-pick': n, 'data-node': n, 'data-keeps': KEEPS8[n] ? 1 : 0 }, svg);
+    el('circle', { cx: x, cy: y, r: 39, class: KEEPS8[n] ? 'node keep' : 'node' }, g);
+    const words = SAY8[n].split(' ');
+    words.forEach((w, i) => txt(g, x, y + 1 + (i - (words.length - 1) / 2) * 14, w, 'nodename', CEN));
+    txt(g, kx, ky, k + 1, 'lab2', CEN);
+    if (MARK && MARK.move === n) el('circle', { cx: x, cy: y, r: 45, class: 'mark', 'data-mark': n }, svg);
+  });
+  [['turns', 'the turns: keep the area'], ['bow', 'the bow tie: folds that commute'], ['half', 'the half flips']].forEach(([k, label], i) => {
+    const y = 516 + i * 18;
+    el('line', { x1: 0, y1: y, x2: 40, y2: y, class: 'four ' + k }, svg);
+    txt(svg, 50, y, label, 'tiny', LEFTC);
+  });
+  txt(svg, 250, 552, 'each four closes; inside one, order is free', 'tiny', LEFTC);
+  // two roads as x and y: five points; every other one, the star
+  const LX = 680, LY = 236, D = 104, at = (a, b) => [LX + (pos(a) - 1) * D, LY + (pos(b) - 1) * D];
+  for (const a of ORD) for (const b of ORD) { const [px, py] = at(a, b); el('circle', { cx: px, cy: py, r: 3.5, class: 'latt' }, svg); }
+  ORD.forEach(v => {
+    el('circle', { cx: at(v, 0)[0], cy: LY + 1.5 * D + 14, r: 6, class: 'p' + v }, svg);
+    el('circle', { cx: LX - 1.5 * D - 14, cy: at(0, v)[1], r: 6, class: 'p' + v }, svg);
+  });
+  txt(svg, LX + 1.5 * D + 26, LY + 1.5 * D + 14, 'x', 'lab2', CEN);
+  txt(svg, LX - 1.5 * D - 14, LY - 1.5 * D - 24, 'y', 'lab2', CEN);
+  const x5 = SEED.stands5(s.x), y5 = SEED.stands5(s.y), pts = x5.map((v, i) => at(v, y5[i])), area = SEED.starArea(s.x, s.y);
+  const path = order => 'M' + order.map(i => pts[i].map(r1).join(',')).join(' L') + ' Z';
+  el('path', { d: path([0, 1, 2, 3, 4]), class: 'pent' }, svg);
+  el('path', { d: path(STAR), class: 'starp d' + area, style: `stroke:var(--g${area})`, id: 'star', 'data-area': area }, svg);
+  const meet = {};
+  pts.forEach((q, i) => { const k = q.join(','); (meet[k] = meet[k] || []).push(i); });
+  Object.values(meet).forEach(ix => {
+    const [px, py] = pts[ix[0]];
+    el('circle', { cx: px, cy: py, r: 6, class: 'inkdot' }, svg);
+    txt(svg, px, py - 17, ix.map(i => STAND5[i]).join(' '), 'tiny halo', CEN);
+  });
+  txt(svg, 905, 52, 'the star\'s area', 'lab2', CEN);
+  txt(svg, 905, 140, area, 'huge p' + area, Object.assign({ id: 'area' }, CEN));
+  if (area === 0) txt(svg, 905, 226, 'order free', 'big p0', Object.assign({ id: 'free' }, CEN));
+  if (MARK && MARK.move) txt(svg, 905, 262, SAY8[MARK.move] + (KEEPS8[MARK.move] ? ': kept' : ': turned over'), 'lab2', Object.assign({ id: 'moved6' }, CEN));
+  [['x', s.x], ['y', s.y]].forEach(([nm, r], i) => {
+    const y = 446 + i * 52;
+    roadGlyph(svg, r, 800, y, 13, 13, 4.5);
+    txt(svg, 850, y, nm + ' ' + code(r), 'lab2', Object.assign({ id: 'road6' + nm }, LEFTC));
+  });
+}
+
+// ---- 7 the keys write walker windows
+function draw7(host, s) {
+  const svg = svgIn(host, 1000, 580, 'pic7'), w = windowAt(s.n), run = chainOf(w), KX = [50, 140, 230, 320, 410, 530];
+  txt(svg, 0, 14, "the keys: the road's four stands, the roll's level L, the tick's tally t", 'tiny');
+  const rowY = v => 82 + pos(v) * 48;
+  ORD.forEach(v => el('line', { x1: 22, y1: rowY(v), x2: 440, y2: rowY(v), class: 'faintl' }, svg));
+  stepWave(svg, w.slice(0, 5), KX.slice(0, 5), rowY, 48, 3);
+  w.slice(0, 5).forEach((v, i) => { dot(svg, KX[i], rowY(v), 17, v, { 'data-key': i, 'data-v': v }, true); txt(svg, KX[i], 42, SIXNAMES[i], 'lab2', CEN); });
+  box(svg, KX[5] - 30, rowY(0) - 30, 60, 60, w[5], { 'data-key': 5, 'data-v': w[5] });
+  txt(svg, KX[5], 42, 't', 'lab2', CEN);
+  KX.forEach((x, i) => el('line', { x1: x, y1: i < 5 ? rowY(1) + 26 : rowY(0) + 36, x2: x, y2: 262, class: 'trail' }, svg));
+  txt(svg, 0, 252, "the walker's window", 'tiny');
+  w.forEach((v, i) => box(svg, KX[i] - 32, 268, 64, 64, v, { 'data-win': i, 'data-v': v }));
+  txt(svg, KX[0], 350, 'oldest', 'tiny', CEN);
+  txt(svg, KX[5], 350, 'newest', 'tiny', CEN);
+  // the chain: the oldest, less each of the others, is the next trit
+  const BY = 420, NX = 640;
+  KX.forEach((x, i) => {
+    el('line', { x1: x, y1: 332, x2: x, y2: BY - 17, class: 'wire p' + w[i] }, svg);
+    if (i < 5) el('line', { x1: x + 17, y1: BY, x2: KX[i + 1] - 17, y2: BY, class: 'wire p' + run[i] }, svg);
+    el('circle', { cx: x, cy: BY, r: 17, class: 'd' + run[i], 'data-run': i }, svg);
+    txt(svg, x, BY + 1, i === 0 ? '+' : '−', 'dg', CEN);
+  });
+  el('polyline', { points: `${KX[5] + 17},${BY} ${NX},${BY} ${NX},${340}`, class: 'wire p' + run[5] }, svg);
+  box(svg, NX - 32, 268, 64, 64, run[5], { 'data-next': run[5] });
+  txt(svg, NX, 254, 'next', 'tiny', CEN);
+  txt(svg, 0, 470, 'next = the oldest less each of the others; space writes it and the oldest goes', 'tiny');
+  // the lap: bead i the first trit of window i, high out, home on the ring, low in; the window marked; the hum left out
+  const RCX = 850, RCY = 286, RR = 140, ang = i => -Math.PI / 2 + 2 * Math.PI * i / LAP.length;
+  BEADS.forEach((v, i) => { const rr = RR + (1 - pos(v)) * 9, a = ang(i); el('circle', { cx: RCX + rr * Math.cos(a), cy: RCY + rr * Math.sin(a), r: 1.7, class: 'p' + v, 'data-bead': i }, svg); });
+  const a0 = ang(s.n - 0.5), a1 = ang(s.n + 5.5), RA = RR + 20;
+  el('path', { d: `M${r1(RCX + RA * Math.cos(a0))},${r1(RCY + RA * Math.sin(a0))} A${RA},${RA} 0 0 1 ${r1(RCX + RA * Math.cos(a1))},${r1(RCY + RA * Math.sin(a1))}`, class: 'arc', id: 'arc7' }, svg);
+  const am = ang(s.n + 2.5);
+  el('line', { x1: RCX + (RR + 16) * Math.cos(am), y1: RCY + (RR + 16) * Math.sin(am), x2: RCX + (RR + 34) * Math.cos(am), y2: RCY + (RR + 34) * Math.sin(am), class: 'arc' }, svg);
+  txt(svg, RCX, RCY - 30, 'the hum', 'tiny', CEN);
+  HUMW.forEach((v, i) => el('rect', { x: RCX - 44 + i * 15, y: RCY - 14, width: 13, height: 13, rx: 2, class: 'd' + v, 'data-hum': i }, svg));
+  txt(svg, RCX, RCY + 18, 'left out', 'tiny', CEN);
+  txt(svg, RCX, RCY + RR + 56, `step ${s.n} of ${LAPLEN}`, 'lab2', Object.assign({ id: 'step7' }, CEN));
+  txt(svg, RCX, RCY + RR + 76, 'one lap from 000001: every six but the hum', 'tiny', CEN);
+}
+
+// ---- 8 its.md is the jet with no bend
+function draw8(host, s) {
+  const svg = svgIn(host, 1000, 590, 'pic8'), GX = 74, GY = 66, CS = 118, on = nineIx(s);
+  txt(svg, 0, 14, 'the nine with no bend: rows a, columns b', 'tiny');
+  ORD.forEach((v, i) => { txt(svg, GX - 26, GY + i * CS + CS / 2, v, 'big p' + v, CEN); txt(svg, GX + i * CS + CS / 2, GY - 22, v, 'big p' + v, CEN); });
+  txt(svg, GX - 26, GY - 22, 'a\\b', 'tiny', CEN);
+  NINE.forEach((q, k) => {
+    const x = GX + pos(q.b) * CS, y = GY + pos(q.a) * CS;
+    const g = el('g', { 'data-pick': k, 'data-nine': code(q.line), 'data-map': code(houseOf(q.map)), 'data-table': code(houseOf(SEED.lineTable(q.line))) }, svg);
+    el('rect', { x: x + 3, y: y + 3, width: CS - 6, height: CS - 6, rx: 7, class: 'off' }, g);
+    letterWave(g, q.line, x + CS / 2, y + CS / 2 - 8, 28, 13, 6, 2.6);
+    txt(g, x + CS / 2, y + CS - 16, spoken(q.name), 'tiny', CEN);
+    if (k === on) el('rect', { x: x + 1, y: y + 1, width: CS - 2, height: CS - 2, rx: 9, class: 'cur', id: 'cur8', 'data-at': k }, svg);
+  });
+  const BX = 470, BYY = 66, BS = 56;
+  txt(svg, BX, 14, 'the 18 bent, dimmed', 'tiny');
+  const dim = el('g', { class: 'dim', id: 'bent' }, svg);
+  BENT.forEach((l, k) => {
+    const x = BX + (k % 6) * BS + BS / 2, y = BYY + Math.floor(k / 6) * BS + BS / 2, g = el('g', { 'data-bent': code(l) }, dim);
+    el('rect', { x: x - BS / 2 + 2, y: y - BS / 2 + 2, width: BS - 4, height: BS - 4, rx: 5, class: 'off' }, g);
+    letterWave(g, l, x, y, 14, 9, 3.4, 1.6);
+  });
+  // the chosen one: its line, and its map beside the line's own table
+  const q = NINE[on], LXX = 560, LYY = 470, P = waveOf(q.line).map((h, k) => [LXX + (k - 1) * 70, LYY - h * 30]);
+  txt(svg, BX, 300, spoken(q.name), 'big', { id: 'name8' });
+  txt(svg, BX, 326, `x → ${q.a}·x + ${q.b}: its line ${code(q.line)}, jet ${q.b} ${q.a} 0`, 'tiny');
+  SEED.arrivals(q.line).forEach((d, k) => el('line', { x1: P[k][0], y1: P[k][1], x2: P[k + 1][0], y2: P[k + 1][1], class: 'p' + d, 'stroke-width': 4, 'stroke-linecap': 'round' }, svg));
+  P.forEach(([x, y], k) => { dot(svg, x, y, 18, q.line[k], {}, true); txt(svg, x, 572, ['done', 'doing', 'could'][k], 'tiny', CEN); });
+  const TX = 740;
+  txt(svg, TX, 372, 'a·x + b', 'tiny', CEN);
+  txt(svg, TX + 120, 372, "the line's table", 'tiny', CEN);
+  ORD.forEach((x, i) => {
+    const y = 384 + i * 58;
+    txt(svg, TX - 52, y + 25, 'x = ' + x, 'tiny', ENDC);
+    box(svg, TX - 30, y, 60, 50, q.map[x], { 'data-mapx': x });
+    txt(svg, TX + 60, y + 25, '=', 'lab2', CEN);
+    box(svg, TX + 90, y, 60, 50, SEED.lineTable(q.line)[x], { 'data-tablex': x });
+  });
+}
+
+// ---- 9 shapes have shapes (a reading)
+const TOPO_DRAW = {
+  line(g, px, py, str) {
+    const y = py + 140;
+    el('line', { x1: px + 26, y1: y, x2: px + 300, y2: y, class: 'greyl' }, g);
+    el('polygon', { points: `${px + 306},${y} ${px + 296},${y - 5} ${px + 296},${y + 5}`, class: 'pt' }, g);
+    str.forEach((v, i) => dot(g, px + 32 + i * 32, y, 11, v, { 'data-b': i }, true));
+    txt(g, px + 32, y + 30, 'first', 'tiny', CEN);
+    txt(g, px + 288, y + 30, 'now', 'tiny', CEN);
+  },
+  ring(g, px, py, str) {
+    const cx = px + 160, cy = py + 142, P = str.map((_, i) => { const a = -Math.PI / 2 + 2 * Math.PI * i / 9; return [cx + 74 * Math.cos(a), cy + 74 * Math.sin(a)]; });
+    el('polygon', { points: ptsOf(P), class: 'greyl' }, g);
+    str.forEach((v, i) => dot(g, P[i][0], P[i][1], 11, v, { 'data-b': i }, true));
+  },
+  grid(g, px, py, str) {
+    str.forEach((v, i) => box(g, px + 160 + (i % 3 - 1) * 52 - 24, py + 142 + (Math.floor(i / 3) - 1) * 52 - 24, 48, 48, v, { 'data-b': i }));
+  },
+  tree(g, px, py, str) {
+    const root = [px + 160, py + 70], mids = [0, 1, 2].map(m => [px + 64 + m * 96, py + 122]), leaf = i => [px + 32 + i * 32, py + 196];
+    mids.forEach((m, k) => { el('line', { x1: root[0], y1: root[1], x2: m[0], y2: m[1], class: 'greyl' }, g); [0, 1, 2].forEach(j => { const [lx, ly] = leaf(3 * k + j); el('line', { x1: m[0], y1: m[1], x2: lx, y2: ly, class: 'greyl' }, g); }); });
+    [root, ...mids].forEach(([x, y]) => el('circle', { cx: x, cy: y, r: 5, class: 'pt' }, g));
+    str.forEach((v, i) => { const [x, y] = leaf(i); dot(g, x, y, 11, v, { 'data-b': i }, true); });
+  },
+  braid(g, px, py, str) {
+    const X = t => px + 70 + t * 90, Y = (v, j) => py + 84 + pos(v) * 52 + (j - 1) * 17, dash = ['none', '7 4', '2 4'];
+    ORD.forEach(v => el('line', { x1: px + 40, y1: py + 84 + pos(v) * 52, x2: px + 280, y2: py + 84 + pos(v) * 52, class: 'faintl' }, g));
+    [0, 1, 2].forEach(j => el('polyline', { points: ptsOf([0, 1, 2].map(t => [X(t), Y(str[3 * t + j], j)])), class: 'greyl', 'stroke-dasharray': dash[j] }, g));
+    str.forEach((v, i) => { const t = Math.floor(i / 3), j = i % 3; dot(g, X(t), Y(v, j), 8, v, { 'data-b': i }, true); });
+    txt(g, px + 70, py + 226, 'three strands, three ticks', 'tiny');
+  },
+  hexagon(g, px, py, str) {
+    const cx = px + 160, cy = py + 142, UNIT = 52, at = q => { const [x, y] = hexSpot(q); return foldOf(q) === 'C' ? [cx, cy + (q[0] - 1) * 22] : [cx + x * UNIT, cy + y * UNIT]; };
+    const rim = RIM.map(k => at(cellsAt(k)[0]));
+    el('polygon', { points: ptsOf(rim), class: 'greyl' }, g);
+    rim.forEach(([x, y]) => el('line', { x1: cx, y1: cy, x2: x, y2: y, class: 'faintl' }, g));
+    el('circle', { cx, cy, r: 36, class: 'hubring' }, g);
+    CELLS.forEach(q => { const i = 3 * q[0] + q[1], [x, y] = at(q); dot(g, x, y, foldOf(q) === 'C' ? 10 : 11, str[i], { 'data-b': i }, true); });
+  },
+};
+function draw9(host, s) {
+  const svg = svgIn(host, 1000, 590, 'pic9'), str = string9(s.k);
+  txt(svg, 0, 14, "one string of nine, off the walker's lap from step " + s.k, 'tiny');
+  str.forEach((v, i) => box(svg, i * 38, 24, 34, 34, v, { 'data-s9': i, 'data-v': v }));
+  txt(svg, 1000, 46, 'a reading, open', 'big', { 'text-anchor': 'end', id: 'reading9' });
+  TOPOS.forEach(([key, name, use], t) => {
+    const px = (t % 3) * 340, py = 82 + Math.floor(t / 3) * 254, g = el('g', { 'data-topo': key }, svg);
+    el('rect', { x: px, y: py, width: 320, height: 238, rx: 8, class: 'off' }, g);
+    txt(g, px + 14, py + 24, name, 'lab2');
+    txt(g, px + 14, py + 42, use, 'tiny');
+    TOPO_DRAW[key](g, px, py, str);
+  });
+}
+
+// ---- 10 the mirror is time reversal
+function draw10(host, s) {
+  const svg = svgIn(host, 1000, 570, 'pic10'), p = s.p, P = partP(p), Q = partQ(p);
+  const wave = (r, top, name, id) => {
+    const st = SEED.stands5(r), g = el('g', { id, 'data-road': code(r) }, svg), X = k => 74 + k * 62, Y = v => top + pos(v) * 30;
+    ORD.forEach(v => el('line', { x1: 50, y1: Y(v), x2: 350, y2: Y(v), class: 'faintl' }, g));
+    el('polyline', { points: ptsOf(st.map((v, k) => [X(k), Y(v)])), class: 'wire0' }, g);
+    st.forEach((v, k) => dot(g, X(k), Y(v), 13, v, {}, true));
+    txt(g, 0, Y(0), name, 'big', LEFTC);
+    txt(g, 372, Y(0), code(r), 'lab2', LEFTC);
+  };
+  STAND5.forEach((nm, k) => txt(svg, 74 + k * 62, 18, nm, 'tiny', CEN));
+  wave(p, 40, 'p', 'p10');
+  txt(svg, 200, 152, '=', 'big', CEN);
+  wave(P, 186, 'P', 'P10');
+  txt(svg, 200, 298, '+', 'big', CEN);
+  wave(Q, 332, 'Q', 'Q10');
+  txt(svg, 0, 432, 'P = (p + mirror p) / 2: the mirror keeps it', 'tiny');
+  txt(svg, 0, 450, 'Q = (p − mirror p) / 2: the mirror turns it round', 'tiny');
+  txt(svg, 0, 468, 'in threes a half is twice', 'tiny');
+  const plane = (list, ox, title, sub, key, cur, was) => {
+    txt(svg, ox, 16, title, 'lab2');
+    txt(svg, ox, 32, sub, 'tiny');
+    ORD.forEach((v, i) => { txt(svg, ox - 12, 98 + i * 82, v, 'tiny p' + v, CEN); txt(svg, ox + 41 + i * 82, 47, v, 'tiny p' + v, CEN); });
+    list.forEach((r, k) => {
+      const x = ox + (k % 3) * 82, y = 57 + Math.floor(k / 3) * 82;
+      const g = el('g', { 'data-pick': key + ':' + k, 'data-plane': key, 'data-cell': k, 'data-road': code(r) }, svg);
+      el('rect', { x: x + 2, y: y + 2, width: 78, height: 78, rx: 6, class: 'off' }, g);
+      roadGlyph(g, r, x + 41, y + 41, 13, 15, 4.5);
+      if (k === was && was !== cur) el('rect', { x: x + 4, y: y + 4, width: 74, height: 74, rx: 6, class: 'was', 'data-was': key }, svg);
+      if (k === cur) el('rect', { x, y, width: 82, height: 82, rx: 8, class: 'cur', id: 'cur10' + key, 'data-at': k }, svg);
+    });
+  };
+  const was = MARK && MARK.was ? MARK.was : null;
+  plane(PLANE_P, 474, 'P: a b b a', 'the nine the mirror keeps: places', 'P', planeAt(PLANE_P, P), was ? planeAt(PLANE_P, was.P) : -1);
+  plane(PLANE_Q, 748, 'Q: c d −d −c', 'the nine it turns round: goings', 'Q', planeAt(PLANE_Q, Q), was ? planeAt(PLANE_Q, was.Q) : -1);
+  txt(svg, 474, 334, 'rows a, columns b', 'tiny');
+  txt(svg, 748, 334, 'rows c, columns d', 'tiny');
+  txt(svg, 474, 384, 'm, the mirror: P stays, Q turns round', MARK && MARK.op === 'm' ? 'lab2 hi' : 'lab2', { id: 'm10' });
+  txt(svg, 474, 410, 'q, the quarter: P and Q trade planes', MARK && MARK.op === 'q' ? 'lab2 hi' : 'lab2', { id: 'q10' });
+  txt(svg, 474, 436, 'inside a plane no area: each one a now', 'tiny');
+  txt(svg, 474, 454, 'dashed: where a key moved it from', 'tiny');
+}
+
+// ---- 11 never 15
+function draw11(host, s) {
+  const svg = svgIn(host, 1000, 590, 'pic11');
+  txt(svg, 0, 14, 'every period a word of the named moves can have (the 8,398,080)', 'tiny');
+  CHIPS.forEach((p, k) => {
+    const x = k * 46, has = PERIODS.includes(p), g = el('g', { 'data-chip': p, 'data-hole': has ? 0 : 1 }, svg);
+    el('rect', has ? { x, y: 24, width: 40, height: 32, rx: 5, class: 'off' } : { x: x + 1, y: 25, width: 38, height: 30, rx: 5, class: 'hole' }, g);
+    txt(g, x + 20, 41, p, has ? 'dg' : 'tiny', CEN);
+  });
+  txt(svg, 14 * 46 + 4, 41, '15 a hole', 'tiny', LEFTC);
+  const TX = 180, TY = 330, TR = 124;
+  txt(svg, 0, 110, 'the turn on the 81', 'lab2');
+  el('circle', { cx: TX, cy: TY, r: 7, class: 'p0', id: 'hub11' }, svg);
+  RINGS16.forEach((ring, k) => {
+    const a = -Math.PI / 2 + 2 * Math.PI * k / 16, rx0 = TX + TR * Math.cos(a), ry0 = TY + TR * Math.sin(a), g = el('g', { 'data-ring': k }, svg);
+    const pts = ring.map((_, m) => { const b = -Math.PI / 2 + 2 * Math.PI * m / 5; return [rx0 + 16 * Math.cos(b), ry0 + 16 * Math.sin(b)]; });
+    el('polygon', { points: ptsOf(pts), class: 'faintl' }, g);
+    pts.forEach(([x, y], m) => el('circle', { cx: x, cy: y, r: 3.4, class: 'pt', 'data-road': code(ring[m]) }, g));
+  });
+  txt(svg, TX, TY + TR + 50, 'the hub, and 16 rings of five', 'tiny', CEN);
+  // the 81 maps that commute with the turn, laid out as the 81 roads are, each with its order
+  const GX = 390, GY = 124, CSZ = 30, at = (r, c) => [GX + c * CSZ + Math.floor(c / 3) * 4, GY + r * CSZ + Math.floor(r / 3) * 4];
+  txt(svg, GX, 98, 'the 81 maps that commute with it,', 'tiny');
+  txt(svg, GX, 112, 'polynomials in the turn, each with its order', 'tiny');
+  SEED.ROADS.forEach(c => {
+    const [r, cc] = gridCell(c), [x, y] = at(r, cc), o = POLY_ORDER.get(code(c)), g = el('g', { 'data-pick': code(c), 'data-poly': code(c), 'data-order': o }, svg);
+    el('rect', { x: x + 1, y: y + 1, width: CSZ - 2, height: CSZ - 2, rx: 3, class: o ? 'off' : 'hole' }, g);
+    txt(g, x + CSZ / 2, y + CSZ / 2 + 1, o || '0', 'ord', CEN);
+  });
+  const [cr, ccol] = gridCell(s.c), [qx, qy] = at(cr, ccol);
+  el('rect', { x: qx - 1, y: qy - 1, width: CSZ + 2, height: CSZ + 2, rx: 4, class: 'cur', id: 'cur11', 'data-at': code(s.c) }, svg);
+  // the chosen map: as a polynomial, as a 4 x 4, its order
+  const a = polyOf(s.c), o = POLY_ORDER.get(code(s.c)), MX = 712;
+  txt(svg, MX, 116, polyText(s.c), 'mid', { id: 'poly11' });
+  a.forEach((row, i) => row.forEach((v, j) => box(svg, MX + j * 32, 130 + i * 32, 30, 30, v, { 'data-m': i + '' + j })));
+  txt(svg, MX + 145, 210, o || '–', 'huge', { id: 'order11', 'dominant-baseline': 'central' });
+  txt(svg, MX + 145, 278, o ? 'its order' : 'zero: never comes home', 'lab2');
+  txt(svg, MX, 300, 'a·turn = turn·a', 'tiny');
+  // every order divides 80; 3 is not among them
+  txt(svg, GX, 440, 'the orders of the 80 that undo: each divides 80', 'tiny');
+  DIVS80.forEach((d, k) => {
+    const x = GX + k * 50, n = ORDER_TALLY[d] || 0, h = 3 + n * 2.6;
+    el('rect', { x, y: 562 - h, width: 40, height: h, rx: 3, class: 'off', 'data-tally': d, 'data-n': n }, svg);
+    if (d === o) el('rect', { x: x - 2, y: 560 - h, width: 44, height: h + 4, rx: 4, class: 'cur', id: 'tally11' }, svg);
+    txt(svg, x + 20, 562 - h - 9, n, 'tiny', CEN);
+    txt(svg, x + 20, 578, d, 'dg', CEN);
+  });
+  const hx = GX + DIVS80.length * 50 + 8;
+  el('rect', { x: hx, y: 520, width: 40, height: 40, rx: 4, class: 'hole', 'data-three': 1 }, svg);
+  txt(svg, hx + 20, 541, '3', 'tiny', CEN);
+  txt(svg, hx + 20, 578, 'none', 'tiny', CEN);
+}
+
+// ---- the list's glyphs: each a small picture of its connection
+function glyph(i) {
+  const g = el('svg', { width: 40, height: 40, viewBox: '0 0 40 40' });
+  if (i === 0) letterWave(g, [0, 2, 0], 20, 24, 12, 8, 3.8, 1.8);
+  if (i === 1) { [0, 1].forEach(b => el('rect', { x: 3, y: 11 + b * 11, width: 17, height: 7, rx: 3.5, class: 'rail lit' }, g)); txt(g, 31, 21, '11', 'gl', CEN); }
+  if (i === 2) {
+    const P6 = RIM.map(k => { const a = RIM_ANG[k] * Math.PI / 180; return [20 + 14 * Math.cos(a), 20 - 14 * Math.sin(a)]; });
+    el('polygon', { points: ptsOf(P6), class: 'faintl' }, g);
+    RIM.forEach((k, m) => el('circle', { cx: P6[m][0], cy: P6[m][1], r: 3.6, class: 'p' + cellStep(cellsAt(k)[0]) }, g));
+    el('circle', { cx: 20, cy: 20, r: 4.6, class: 'p0' }, g);
+  }
+  if (i === 3) {
+    const steps = [1, 2, 0, 1], st = SEED.foldSteps(steps, 0), xs = st.map((_, k) => 5 + k * 7.5), y = v => 6 + pos(v) * 7;
+    stepWave(g, st, xs, y, 7, 1.4);
+    st.forEach((v, k) => el('circle', { cx: xs[k], cy: y(v), r: 2.4, class: 'p' + v }, g));
+    steps.forEach((d, k) => el('rect', { x: xs[k] + 0.6, y: 29, width: 6.2, height: 8, rx: 1.2, class: 'd' + d }, g));
+  }
+  if (i === 4) {
+    [[2, 0, 1, 1, 0], [1, -1, 0, -1, 2], [0, 1, 9, 1, 0]].forEach((row, r) => row.forEach((v, k) => {
+      const x = 6 + k * 7, y = 8 + r * 12;
+      if (v === -1) el('circle', { cx: x, cy: y, r: 2.4, class: 'hole' }, g);
+      else if (v === 9) { el('path', { d: `M${x},${y - 3} A3,3 0 0 0 ${x},${y + 3} Z`, class: 'p0' }, g); el('path', { d: `M${x},${y - 3} A3,3 0 0 1 ${x},${y + 3} Z`, class: 'p2' }, g); }
+      else el('circle', { cx: x, cy: y, r: 3, class: 'p' + v }, g);
+    }));
+  }
+  if (i === 5) {
+    const P5 = [0, 1, 2, 3, 4].map(k => { const a = -Math.PI / 2 + 2 * Math.PI * k / 5; return [20 + 15 * Math.cos(a), 21 + 15 * Math.sin(a)]; });
+    el('polygon', { points: ptsOf(STAR.map(k => P5[k])), class: 'd1', style: 'stroke:var(--g1);stroke-width:1.4;stroke-linejoin:round' }, g);
+  }
+  if (i === 6) {
+    for (let k = 0; k < 30; k++) { const a = -Math.PI / 2 + 2 * Math.PI * k / 30; el('circle', { cx: 20 + 15 * Math.cos(a), cy: 20 + 15 * Math.sin(a), r: 1.6, class: 'p' + BEADS[k * 24] }, g); }
+    el('rect', { x: 15, y: 18, width: 10, height: 4, rx: 1, class: 'd0' }, g);
+  }
+  if (i === 7) NINE.forEach(q => letterWave(g, q.line, 7 + pos(q.b) * 13, 7 + pos(q.a) * 13, 3.6, 1.7, 1.3, 1));
+  if (i === 8) {
+    [0, 1, 2].forEach(k => el('circle', { cx: 6 + k * 6, cy: 7, r: 2.2, class: 'p' + [2, 0, 1][k] }, g));
+    el('line', { x1: 4, y1: 7, x2: 20, y2: 7, class: 'faintl' }, g);
+    [0, 1, 2, 3, 4].forEach(k => { const a = -Math.PI / 2 + 2 * Math.PI * k / 5; el('circle', { cx: 11 + 7 * Math.cos(a), cy: 27 + 7 * Math.sin(a), r: 2, class: 'p' + (k % 3) }, g); });
+    el('line', { x1: 31, y1: 8, x2: 25, y2: 18, class: 'faintl' }, g); el('line', { x1: 31, y1: 8, x2: 37, y2: 18, class: 'faintl' }, g);
+    [[25, 18], [37, 18]].forEach(([x, y], k) => { el('line', { x1: x, y1: y, x2: x - 3, y2: 30, class: 'faintl' }, g); el('line', { x1: x, y1: y, x2: x + 3, y2: 30, class: 'faintl' }, g); el('circle', { cx: x - 3, cy: 30, r: 2, class: 'p' + k }, g); el('circle', { cx: x + 3, cy: 30, r: 2, class: 'p' + (k + 1) }, g); });
+  }
+  if (i === 9) [[1, 12, 4, 2], [22, 12, 2, 1]].forEach(([ox, oy, lit, d]) => { for (let k = 0; k < 9; k++) el('rect', { x: ox + (k % 3) * 6, y: oy + Math.floor(k / 3) * 6, width: 5, height: 5, rx: 1, class: k === lit ? 'p' + d : 'gcell' }, g); });
+  if (i === 10) {
+    [0, 1, 2, 4].forEach(k => el('rect', { x: 1 + k * 8, y: 14, width: 6.5, height: 12, rx: 1.5, class: 'chipg' }, g));
+    el('rect', { x: 25, y: 14, width: 6.5, height: 12, rx: 1.5, class: 'hole' }, g);
+  }
+  return g;
+}
+
+// ---- state, drawing, keys
+let ST = fromHash(location.hash), MARK = null, PLAY = null, TESTING = false, OPENED = null;
+const DRAW = [draw1, draw2, draw3, draw4, draw5, draw6, draw7, draw8, draw9, draw10, draw11];
+// what a key moved, marked white until the next key: the stands a tape edit moved, the move played, the planes left
+function markOf(prev, next, key) {
+  if (prev.at !== next.at) return null;
+  if (next.at === 3) { const m = moved(tapeStands(prev.s), tapeStands(next.s)); return m.some(Boolean) ? { stands: m } : null; }
+  if (next.at === 5) { const n = /^[1-8]$/.test(key) ? EIGHT_NAMES[+key - 1] : key.startsWith('pick:') ? key.slice(5) : null; return n && KEEPS8[n] !== undefined ? { move: n } : null; }
+  if (next.at === 9 && (key === 'm' || key === 'q')) return { op: key, was: { P: partP(prev.s.p), Q: partQ(prev.s.p) } };
+  return null;
+}
+function buildList() {
+  const list = document.getElementById('list');
+  list.textContent = '';
+  LIST.forEach((c, i) => {
+    const e = hel('div', 'entry', list);
+    e.dataset.at = i;
+    hel('div', 'num', e, String(i + 1));
+    e.appendChild(glyph(i));
+    const t = hel('div', '', e);
+    hel('div', 'name', t, c.name);
+    hel('div', 'tag' + (c.tag === 'a reading' ? ' reading' : ''), t, c.tag);
+  });
+}
+function render() {
+  document.querySelectorAll('#list .entry').forEach(e => e.classList.toggle('on', +e.dataset.at === ST.at));
+  const one = document.getElementById('one'), c = LIST[ST.at];
+  one.textContent = '';
+  const head = hel('div', 'head', one);
+  hel('span', 'n', head, String(ST.at + 1));
+  hel('span', 't', head, c.name);
+  hel('span', 'tag' + (c.tag === 'a reading' ? ' reading' : ''), head, c.tag === 'a reading' ? 'a reading, open' : c.tag);
+  const pic = hel('div', '', one);
+  pic.id = 'pic';
+  DRAW[ST.at](pic, ST.s);
+  hel('div', 'note', one, c.say).id = 'say';
+  const links = hel('div', 'links', one);
+  hel('span', 'small', links, 'lives on');
+  linksOf(ST).forEach((lk, k) => { const a = hel('a', k ? '' : 'first', links, lk[0]); a.href = linkUrl(lk); a.dataset.page = lk[0]; });
+  document.getElementById('keys').textContent = KEYS_SAY[ST.at];
+  const h = hashOf(ST);
+  try { if (location.hash !== h) history.replaceState(null, '', h); } catch (err) { /* a page opened where history is shut keeps its hash */ }
+}
+function stopPlay() { if (PLAY) clearInterval(PLAY); PLAY = null; }
+// space on 3: the fold plays to the other end, a step every 140 ms
+function togglePlay() {
+  if (PLAY) { stopPlay(); return; }
+  const dir = ST.s.f >= MORPH ? -1 : 1;
+  const tick = () => {
+    const f = ST.s.f + dir;
+    if (ST.at !== 2 || f < 0 || f > MORPH) { stopPlay(); return; }
+    ST = { at: 2, s: { f } }; MARK = null; render();
+    if (f === 0 || f === MORPH) stopPlay();
+  };
+  PLAY = setInterval(tick, 140);
+  tick();
+}
+function openPage(url) { if (TESTING) OPENED = url; else location.href = url; }
+function go(next, key) { stopPlay(); MARK = markOf(ST, next, key); ST = next; render(); }
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'Enter') { e.preventDefault(); openPage(linkUrl(linksOf(ST)[0])); return; }
+  if (e.key === ' ' && ST.at === 2) { e.preventDefault(); togglePlay(); return; }
+  const next = keyOn(ST, e.key);
+  if (!next) return;
+  e.preventDefault();
+  go(next, e.key);
+});
+document.getElementById('list').addEventListener('click', e => {
+  const t = e.target.closest('.entry');
+  if (t && +t.dataset.at !== ST.at) go({ at: +t.dataset.at, s: OWN[+t.dataset.at].start() }, 'pick');
+});
+document.getElementById('one').addEventListener('click', e => {
+  const t = e.target.closest('[data-pick]');
+  if (!t) return;
+  const next = pickOn(ST, t.dataset.pick);
+  if (next) go(next, 'pick:' + t.dataset.pick);
+});
+window.addEventListener('hashchange', () => { const n = fromHash(location.hash); if (hashOf(n) !== hashOf(ST)) { stopPlay(); MARK = null; ST = n; render(); } });
+buildList();
+render();
+
+// ---- the selftest: real keys and clicks through the listeners above, then a look at what was drawn
+if (/selftest/.test(location.search)) {
+  const opened = location.hash, out = [];
+  let okN = 0, badN = 0;
+  const see = (what, cond) => { if (cond) okN++; else badN++; out.push((cond ? 'ok   ' : 'FAIL ') + what); };
+  const key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+  const keys = ks => ks.forEach(key);
+  const click = e => { if (e) e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); return !!e; };
+  const one = q => document.querySelector(q), all = q => [...document.querySelectorAll(q)];
+  const vals = (q, k = 'v') => all(q).map(e => e.dataset[k]).join('');
+  TESTING = true;
+  try {
+    key('End');
+    see('end: connection 1 at its start, the hash #1/000', location.hash === '#1/000' && ST.at === 0);
+    const entries = all('#list .entry');
+    see('the eleven on the left: a number, a glyph, a name and a tag each', entries.length === 11 && entries.every((e, i) =>
+      e.querySelector('.num').textContent === String(i + 1) && e.querySelector('svg').childNodes.length > 0 &&
+      e.querySelector('.name').textContent === LIST[i].name && e.querySelector('.tag').textContent === LIST[i].tag));
+    see('the tags: 7 counted, 3 derived, 1 a reading (shapes have shapes)', ['counted', 'derived', 'a reading'].map(t => entries.filter(e => e.querySelector('.tag').textContent === t).length).join() === '7,3,1' &&
+      entries[8].querySelector('.tag').textContent === 'a reading');
+    see('3 is named for what the view forgets: corner-on forgets the level', LIST[2].name === 'corner-on forgets the level' &&
+      !new RegExp('\\bac' + ' view\\b', 'i').test(document.body.textContent));
+    see('the chosen one ringed white, the cursor alone in white', one('#list .entry.on').dataset.at === '0' && getComputedStyle(one('#cur1')).stroke === 'rgb(255, 255, 255)');
+    // 1 the jet
+    const band = k => all(`#pic1 g[data-band="${k}"]`);
+    const shapeOf = g => { const ys = [...g.querySelectorAll('circle')].map(c => +c.getAttribute('cy')), d1 = ys[1] - ys[0], d2 = ys[2] - ys[1]; return !d1 && !d2 ? 'noun' : Math.abs(d1 - d2) < 0.01 ? 'verb' : 'merge'; };
+    see('1: 27 waves in three bands, 3 nouns, 6 verbs, 18 merges, each where SEED.kind puts it', KIND3.map(k => band(k).length).join() === '3,6,18' &&
+      KIND3.every(k => band(k).every(g => SEED.kind(digitsOf(g.dataset.l, 3)) === k)));
+    see('1: drawn, the nouns lie flat, the verbs run straight, the merges bend', KIND3.every(k => band(k).every(g => shapeOf(g) === k)));
+    const bigJet = () => vals('#pic1 [data-jet]');
+    see('1: the chosen letter large: stands 000, jet b a c from SEED.jet, a noun', one('#cur1').dataset.l === '000' && vals('#pic1 [data-stand]') === '000' &&
+      bigJet() === code(SEED.jet([0, 0, 0])) && one('#kind1').textContent === 'noun');
+    key('ArrowRight');
+    see('1: right steps along the band to 111, the hash with it', location.hash === '#1/111' && bigJet() === code(SEED.jet([1, 1, 1])));
+    key('ArrowRight');
+    see('1: right again crosses into the verbs, 120: a verb, c = 0', location.hash === '#1/120' && one('#kind1').textContent === 'verb' && bigJet()[2] === '0' && bigJet()[1] !== '0');
+    click(one('#pic1 g[data-l="010"]'));
+    see('1: a click on 010 picks a merge: its jet ' + code(SEED.jet([0, 1, 0])) + ', c not 0', location.hash === '#1/010' && one('#kind1').textContent === 'merge' &&
+      bigJet() === code(SEED.jet([0, 1, 0])) && vals('#pic1 [data-big]') === '010');
+    see('1: every letter is its jet: fromJet(jet) gives the stands back', WALK27.every(l => same(SEED.fromJet(SEED.jet(l)), l)));
+    // 2 eleven
+    key('ArrowDown');
+    const reads = () => all('#pic2 [data-reading] text.read').map(t => t.textContent);
+    see('2: down: 11 is six things at its start, 11', location.hash === '#2/11' && one('#list .entry.on').dataset.at === '1' && one('#cur2').dataset.pat === '11');
+    see('2: at 11 six shapes read six things, none joined', reads().join('|') === readingsOf('11').join('|') && new Set(reads()).size === 6 &&
+      all('#pic2 [data-group]').length === 0 && one('#nd2').textContent === '6');
+    key('ArrowLeft');
+    see('2: left: 10 reads high three times (joined), then paid, 2, left key down', location.hash === '#2/10' && reads().join('|') === readingsOf('10').join('|') &&
+      all('#pic2 [data-group]').length === 1 && one('#pic2 [data-group]').dataset.group === '012' && one('#nd2').textContent === '4');
+    click(one('#pic2 g[data-pat="00"]'));
+    see('2: a click on 00: home twice (dual rail, the split), five different', location.hash === '#2/00' && one('#pic2 [data-group]').dataset.group === '02' && one('#nd2').textContent === '5');
+    // 3 corner-on forgets the level
+    key('ArrowDown');
+    const cells = () => all('#pic3 [data-cell]');
+    see('3: down: the square at its start, nine cells on the grid, rows from, columns to, a cell its step', location.hash === '#3/0' && cells().length === 9 &&
+      cells().every(g => { const [fr, to] = g.dataset.cell.split('').map(Number); return +g.dataset.step === M3(to - fr) && Math.abs(+g.dataset.x - (320 + (pos(to) - 1) * 150)) < 0.2 && Math.abs(+g.dataset.y - (295 + (pos(fr) - 1) * 150)) < 0.2; }));
+    keys(['ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight']);
+    const holds = cells().filter(g => g.dataset.fold === 'C');
+    see('3: six rights fold it (a seventh stays): the three holds on the hub, stacked 22 00 11', location.hash === '#3/6' &&
+      holds.map(g => g.dataset.cell).join(' ') === '22 00 11' && holds.every(g => Math.abs(+g.dataset.x - 320) < 0.2 && g.dataset.step === '0'));
+    const rimRead = cells().filter(g => g.dataset.fold !== 'C').map(g => ({ g, a: (90 - Math.atan2(-(+g.dataset.y - 295), +g.dataset.x - 320) * 180 / Math.PI + 720) % 360 }))
+      .sort((p, q) => p.a - q.a).map(p => p.g.dataset.step).join('');
+    see('3: read round the drawn rim from the top, the steps go 1 2 1 2 1 2', rimRead === '121212' && vals('#pic3 [data-rim]') === '121212');
+    key(' ');
+    see('3: space plays the fold back: it runs, one step taken at once', PLAY !== null && location.hash === '#3/5');
+    key(' ');
+    see('3: space again stops it', PLAY === null);
+    const spots = all('#pic3 [data-spot]');
+    see('3: the trit cube down its diagonal: 27 points on 19 spots, 000 111 222 on the hub', spots.length === 19 &&
+      spots.reduce((n, e) => n + +e.dataset.stack, 0) === 27 && one('#pic3 [data-spot="0,0"]').dataset.stack === '3');
+    click(one('#pic3 [data-f="2"]'));
+    see('3: a click on the fold\'s third tick goes there', location.hash === '#3/2');
+    // 4 the step tape
+    key('ArrowDown');
+    const stands = () => vals('#pic4 [data-stand]'), tape = () => vals('#pic4 [data-tape]');
+    see('4: down: the tape 110221 at level 0, the stands folded from it', location.hash === '#4/110221.0.0' && tape() === '110221' &&
+      stands() === code(SEED.foldSteps(TAPE0, 0)) && one('#pic4 [data-level]').dataset.level === '0');
+    const s0 = stands();
+    key('r');
+    see('4: r: every stand moves, no step does; all seven marked', location.hash === '#4/110221.1.0' && tape() === '110221' &&
+      [...stands()].every((v, i) => v !== s0[i]) && all('#pic4 [data-mark]').length === 7 && one('#curlev').dataset.lev === '1');
+    const s1 = stands();
+    key('ArrowRight');
+    see('4: right turns the first step one on: the stand before it stays, every one after moves', location.hash === '#4/210221.1.0' &&
+      stands()[0] === s1[0] && [...stands()].slice(1).every((v, i) => v !== s1[i + 1]) && all('#pic4 [data-mark]').length === 6);
+    key(' ');
+    see('4: space moves the cursor to the next step', location.hash === '#4/210221.1.1' && one('#cur4').dataset.at === '1');
+    click(one('#pic4 [data-tape="4"]'));
+    const s2 = stands();
+    key('ArrowLeft');
+    see('4: a click puts the cursor on step 4; left turns it one back, moving the last two stands only', location.hash === '#4/210211.1.4' &&
+      stands().slice(0, 5) === s2.slice(0, 5) && stands()[5] !== s2[5] && stands()[6] !== s2[6] && all('#pic4 [data-mark]').length === 2);
+    // 5 the string kinds
+    key('ArrowDown');
+    const marks5 = () => all('#pic5 [data-mark]').map(e => e.dataset.mark).sort().join(' ');
+    const tests5 = () => TEST_NAMES.map(t => one(`#pic5 [data-test="${t}"]`).dataset.text).join('');
+    let kindsOk = true;
+    for (let k = 0; k < KINDS.length; k++) {
+      const row = KIND_ROWS[k], model = readRow(row);
+      kindsOk = kindsOk && location.hash === '#5/' + KINDS[k].board && one('#cur5').dataset.kind === KINDS[k].board &&
+        marks5() === kindMarks(KINDS[k].board, row).slice().sort().join(' ') && tests5() === model.tests.map(cellText).join('') &&
+        vals('#pic5 [data-slot]', 'text') === row.map(slotChar).join('');
+      key('ArrowRight');
+    }
+    see('5: the seven kinds stepped by right: each row drawn, its marks strings.html\'s, its tests read over its fillings', kindsOk && location.hash === '#5/cell');
+    see('5: the cell 20110 lights the eight tests as SEED.TESTS reads it', tests5() === TEST_NAMES.map(t => String(+SEED.TESTS[t]([2, 0, 1, 1, 0]))).join(''));
+    click(one('#pic5 g[data-kind="misfit"]'));
+    see('5: a click on the misfit: the clash split, the check splits where only the clash can move it', location.hash === '#5/misfit' &&
+      one('#pic5 [data-slot="2"]').dataset.text === '(02)' && all('#pic5 [data-check]').some(e => e.dataset.text.includes('|')) &&
+      all('#pic5 [data-mark^="check:"]').length === all('#pic5 [data-check]').filter(e => e.dataset.text.includes('|')).length);
+    // 6 two kinds of commutes
+    key('ArrowDown');
+    const area = () => one('#area').textContent;
+    see('6: down: the eight round the ring, the three closed fours drawn through them', location.hash === '#6/0122.1220' && all('#pic6 [data-node]').length === 8 &&
+      all('#pic6 [data-four]').map(e => e.dataset.four).sort().join() === 'bow,half,turns' &&
+      one('#pic6 [data-four="bow"]').dataset.members === 'pass flip mirror shadow' && one('#pic6 [data-four="turns"]').dataset.members === 'pass quarter flip quarterBack');
+    see('6: the four turns keep the area, the other four turn it over', all('#pic6 [data-node]').filter(e => e.dataset.keeps === '1').map(e => e.dataset.node).join() === 'pass,quarter,flip,quarterBack');
+    const a0 = SEED.starArea([0, 1, 2, 2], [1, 2, 2, 0]);
+    see('6: the star of 0122 and 1220 has area ' + a0, area() === String(a0) && one('#star').dataset.area === String(a0) && !one('#free'));
+    key('2');
+    see('6: 2 plays the quarter on both roads: the area kept, the quarter marked', area() === String(a0) && one('#pic6 [data-mark]').dataset.mark === 'quarter' &&
+      location.hash === '#6/' + code(SEED.quarter([0, 1, 2, 2])) + '.' + code(SEED.quarter([1, 2, 2, 0])));
+    key('5');
+    see('6: 5 plays the mirror: the area turned over', area() === String(M3(-a0)) && one('#moved6').textContent === 'mirror: turned over');
+    click(one('#pic6 g[data-node="flip"]'));
+    see('6: a click on the flip plays it: the area kept', area() === String(M3(-a0)) && one('#pic6 [data-mark]').dataset.mark === 'flip');
+    let n6 = 0;
+    while (area() !== '0' && n6 < 81) { key('ArrowRight'); n6++; }
+    see('6: right steps the second road; at area 0 the star says order free', area() === '0' && !!one('#free') && n6 > 0 && n6 < 81);
+    // 7 the keys write walker windows
+    key('ArrowDown');
+    const keysSix = () => vals('#pic7 [data-key]'), winSix = () => vals('#pic7 [data-win]');
+    see('7: down: one six twice, the keys and the window both 000001', location.hash === '#7/0' && keysSix() === '000001' && winSix() === '000001');
+    see('7: the lap of 728 beads round the hum, left out', all('#pic7 [data-bead]').length === 728 && SEED.walkerLap(SEEDW) === 728 && all('#pic7 [data-hum]').length === 6);
+    key(' ');
+    const w1 = SEED.walkerStep(SEEDW);
+    see('7: space steps the walker: both read ' + code(w1), location.hash === '#7/1' && keysSix() === code(w1) && winSix() === code(w1));
+    see('7: the next trit drawn is the oldest less each of the others', one('#pic7 [data-next]').dataset.next === String(SEED.walkerStep(w1)[5]));
+    keys(['ArrowLeft', 'ArrowLeft']);
+    see('7: two lefts step back round the lap to step 727, the window before the seed', location.hash === '#7/727' && keysSix() === code(LAP[727]) &&
+      code(SEED.walkerStep(LAP[727])) === '000001');
+    // 8 its.md is the jet with no bend
+    key('ArrowDown');
+    const nine = all('#pic8 [data-nine]');
+    see('8: down: the nine by a and b, each map the same as its line\'s table', location.hash === '#8/102' && nine.length === 9 &&
+      nine.every(g => g.dataset.map === g.dataset.table && SEED.jet(digitsOf(g.dataset.nine, 3))[2] === 0));
+    see('8: the 18 bent beside them, dimmed', all('#pic8 [data-bent]').length === 18 && one('#bent').classList.contains('dim') &&
+      all('#pic8 [data-bent]').every(g => SEED.jet(digitsOf(g.dataset.bent, 3))[2] !== 0));
+    see('8: at its start the pass, 102, its map and its table alike', one('#name8').textContent === 'pass' && vals('#pic8 [data-mapx]', 'mapx') === '201' &&
+      all('#pic8 [data-mapx]').map(e => e.textContent).join('') === all('#pic8 [data-tablex]').map(e => e.textContent).join(''));
+    key('ArrowRight');
+    const n8 = NINE[nineIx({ a: 1, b: 0 }) + 1];
+    see('8: right walks the nine to the next in its row: ' + spoken(n8.name) + ', ' + code(n8.line), location.hash === '#8/' + code(n8.line) && one('#name8').textContent === spoken(n8.name));
+    click(one('#pic8 g[data-pick="0"]'));
+    see('8: a click on the first cell picks it', location.hash === '#8/' + code(NINE[0].line) && one('#cur8').dataset.at === '0');
+    // 9 shapes have shapes
+    key('ArrowDown');
+    const str9 = vals('#pic9 [data-s9]');
+    see('9: down: plainly a reading; one string of nine on six shapes', location.hash === '#9/16' && one('#reading9').textContent === 'a reading, open' &&
+      one('#one .head .tag').textContent === 'a reading, open' && all('#pic9 [data-topo]').length === 6 && str9 === code(string9(16)) &&
+      all('#pic9 [data-topo]').every(t => t.querySelectorAll('[data-b]').length === 9));
+    key('ArrowRight');
+    see('9: right: the string moves one along the lap', location.hash === '#9/17' && vals('#pic9 [data-s9]') === str9.slice(1) + BEADS[16 + 9]);
+    // 10 the mirror is time reversal
+    key('ArrowDown');
+    const curAt = k => +one('#cur10' + k).dataset.at;
+    const p0 = [0, 1, 2, 2], P0 = partP(p0), Q0 = partQ(p0);
+    see('10: down: p = P + Q, P lit in its plane, Q in its', location.hash === '#10/0122' && same(SEED.addR(P0, Q0), p0) &&
+      curAt('P') === planeAt(PLANE_P, P0) && curAt('Q') === planeAt(PLANE_Q, Q0) && one('#P10').dataset.road === code(P0) && one('#Q10').dataset.road === code(Q0));
+    key('m');
+    see('10: m, the mirror: P stays, Q turns round (its negative), the old Q dashed', curAt('P') === planeAt(PLANE_P, P0) && curAt('Q') === planeAt(PLANE_Q, SEED.scaleR(2, Q0)) &&
+      one('[data-was="Q"]') !== null && !one('[data-was="P"]'));
+    const p1 = SEED.mirror(p0);
+    key('q');
+    see('10: q, the quarter: P and Q trade planes', curAt('P') === planeAt(PLANE_P, SEED.quarter(partQ(p1))) && curAt('Q') === planeAt(PLANE_Q, SEED.quarter(partP(p1))) &&
+      location.hash === '#10/' + code(SEED.quarter(p1)));
+    click(one('#pic10 g[data-pick="P:4"]'));
+    see('10: a click on the hub of P\'s plane: p is its Q alone', curAt('P') === 4 && same(ST.s.p, partQ(ST.s.p)));
+    // 11 never 15
+    key('ArrowDown');
+    const chips = all('#pic11 [data-chip]'), polys = all('#pic11 [data-poly]');
+    see('11: down: the periods 1 to 24 a map can have, 15 a hole', location.hash === '#11/0100' && chips.length === 14 &&
+      chips.filter(c => c.dataset.hole === '1').map(c => c.dataset.chip).join() === '15');
+    see('11: the turn: the hub and 16 rings of five', !!one('#hub11') && all('#pic11 [data-ring]').length === 16 && all('#pic11 [data-ring]').every(r => r.querySelectorAll('[data-road]').length === 5));
+    see('11: 81 maps commute with it, 80 come home, every order divides 80, none a multiple of 3', polys.length === 81 &&
+      polys.filter(e => +e.dataset.order > 0).length === 80 && polys.every(e => 80 % (+e.dataset.order || 80) === 0 && +e.dataset.order % 3 !== 0 || e.dataset.order === '0') &&
+      polys.filter(e => e.dataset.order === '0').map(e => e.dataset.poly).join() === '0000');
+    see('11: at its start the turn itself, order 5', one('#order11').textContent === '5' && one('#poly11').textContent === 't');
+    key('ArrowRight');
+    see('11: right walks the maps: 0101, its order from the drawing', location.hash === '#11/0101' && one('#order11').textContent === String(POLY_ORDER.get('0101')));
+    // enter, the links
+    const lk = linksOf(ST);
+    key('Enter');
+    see('enter opens the first page at its hash: ' + OPENED, OPENED === linkUrl(lk[0]) && OPENED.startsWith('clocks.html#tab=a&w=t&'));
+    see('the links drawn are the pages it lives on', all('#one .links a').map(a => a.getAttribute('href')).join(' ') === lk.map(linkUrl).join(' '));
+    key(']');
+    see('] steps round from 11 to 1', ST.at === 0 && location.hash === '#1/000');
+    key('[');
+    see('[ steps back to 11', ST.at === 10);
+    click(all('#list .entry')[3]);
+    see('a click on the list picks 4 at its start', location.hash === '#4/110221.0.0' && one('#list .entry.on').dataset.at === '3');
+    history.replaceState(null, '', '#6/1111.2020');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    see('the hash restores which and its state', ST.at === 5 && code(ST.s.x) === '1111' && code(ST.s.y) === '2020' && one('#road6y').textContent === 'y 2020');
+    history.replaceState(null, '', '#12/x');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    see('a hash it cannot read is the start', location.hash === '#1/000' && ST.at === 0);
+    key('ArrowDown'); key('ArrowRight'); key('End');
+    see('end from anywhere: back to 1 at its start', location.hash === '#1/000');
+  } catch (err) { see('threw: ' + err.message, false); }
+  TESTING = false;
+  stopPlay();
+  history.replaceState(null, '', opened || '#1/000');
+  ST = fromHash(location.hash); MARK = null; render();
+  document.getElementById('test').textContent = out.join('\n') + `\n${okN} ok, ${badN} fail`;
+}
+</script>
+</body>
+</html>

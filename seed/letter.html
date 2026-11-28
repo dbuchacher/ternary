@@ -1,0 +1,514 @@
+<!doctype html>
+<!-- letter.html: the letter. a letter is a line of three stands, done doing could: 27 of them. one letter, three codecs:
+     its stands (where it stood each tick), its table (low to done, home to doing, high to could: three chairs to three)
+     and its jet b a c, f(x) = b + a.x + c.x^2: b = doing (where), a = could - done (going), c = minus the bend.
+     the jet sorts them: c = 0 and a = 0 a noun (3), c = 0 and a != 0 a verb (6, undoable), c != 0 a merge (18).
+     tabs: one letter: the 27 in a picker toned by kind, the chosen one ringed; its wave (the three stands unrolled round
+       the now, so a noun lies flat, a verb runs straight, a merge bends), its table, its jet with the polynomial, its kind,
+       its 24 (writer over reader, frame faint, signal bright), its price and stands off home.
+     by kind: 3 nouns, 6 verbs, 18 merges (two lines of nine, bend 2 over bend 1), each drawn as its table. by jet: the
+       9 shapes, rows the bend (-c) and blocks the going, each block one shape at its three levels where.
+     keys: arrows move the place; m mirror, f flip, r relocate one level, and white marks the digits that changed in
+       every codec (the mirror moves going only, relocation where only, the flip all three); [ ] step the tabs; enter
+       opens the letter; end back to 000, the tab kept; a click chooses (on by kind it opens). the hash #tab.stands.key holds it all.
+     rules: seed.js (jet, fromJet, lineTable, bend, kind, fours, mirrorLine, flipLine, relocate, arrivals, stepPrice,
+       walkPrice, offHome, nineName, toSigned); counts as zgen/jet.py; checked by zgen/check_letter.js; ?selftest
+       drives the keys and clicks. house order 2 0 1 on every axis; colours by digit; white only marks and rings. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>the letter</title>
+<link rel="stylesheet" href="seed.css">
+<style>
+  :root { --kn: #4fc1d9; --kv: #8e95f5; --km: #ea6aa8; --kn2: #17505b; --kv2: #2f3473; --km2: #5e1f43; }
+  :root[data-theme="light"] { --kn: #17869e; --kv: #6a4fd0; --km: #bd3a8b; --kn2: #d2edf3; --kv2: #e3ddf9; --km2: #f5d5e9; }
+  main { gap: 16px 28px; }
+  svg { display: block; overflow: visible; }
+  .row { display: flex; flex-wrap: wrap; gap: 16px 34px; align-items: flex-start; width: 100%; }
+  .ops { align-items: center; gap: 10px; }
+  .ops .note { max-width: none; margin-left: 16px; }
+  .panel > .note { max-width: none; }
+  .cap { font: 12px var(--mono); color: var(--grey); margin-bottom: 4px; }
+  svg text.dg { stroke: none; }
+  svg .xs { font-size: 12px; }
+  .sm { font-size: 12px; } .md { font-size: 17px; } .tl { font-size: 22px; } .sd { font-size: 34px; } .jd { font-size: 88px; }
+  .pw { font-size: 28px; }
+  .tile { stroke: none; }
+  .k-noun { fill: var(--kn2); } .k-verb { fill: var(--kv2); } .k-merge { fill: var(--km2); }
+  .kt-noun { fill: var(--kn); color: var(--kn); } .kt-verb { fill: var(--kv); color: var(--kv); } .kt-merge { fill: var(--km); color: var(--km); }
+  [data-l] { cursor: pointer; }
+  .pt { stroke: var(--bg); stroke-width: 2; }
+  .wl { stroke: var(--grey); stroke-width: 1.6; fill: none; }
+  .arw line { stroke-width: 3; stroke-linecap: round; }
+  .arw polygon { stroke-width: 1; stroke-linejoin: round; }
+  .arw.thin line { stroke-width: 1.6; }
+  .arw.mid line { stroke-width: 2.2; }
+  .free line { stroke-dasharray: 7 6; stroke-linecap: butt; }
+  .tarr { stroke: var(--grey); fill: var(--grey); }
+  .hiarw { stroke: var(--hi); fill: var(--hi); }
+  .hiarw line { stroke-width: 4; animation: aflash 1.3s ease-out; }
+  .chair { stroke-width: 2.5; }
+  .ch0 { fill: var(--c0); stroke: var(--g0); } .ch1 { fill: var(--c1); stroke: var(--g1); } .ch2 { fill: var(--c2); stroke: var(--g2); }
+  .band { stroke: var(--faint); stroke-width: 1.5; }
+  .copy { stroke: var(--faint); stroke-width: 1.2; stroke-dasharray: 2 6; }
+  .frame { opacity: .3; }
+  .wedge { opacity: .4; stroke: none; }
+  #bendlab tspan { stroke: var(--bg); stroke-width: 5px; paint-order: stroke; }
+  .ring { fill: none; stroke: var(--hi); stroke-width: 3; pointer-events: none; transition: transform .45s ease-in-out; }
+  .was { fill: none; stroke: var(--hi); stroke-width: 1.5; stroke-dasharray: 4 4; opacity: .55; pointer-events: none; }
+  .mark { fill: none; stroke: var(--hi); stroke-width: 2; pointer-events: none; animation: flash 1.3s ease-out; }
+  .hmark { outline: 2px solid var(--hi); outline-offset: 3px; border-radius: 2px; animation: hflash 1.3s ease-out; }
+  @keyframes flash { from { stroke-width: 4; fill: var(--hi); fill-opacity: .4; } to { stroke-width: 2; fill: var(--hi); fill-opacity: 0; } }
+  @keyframes aflash { from { stroke-width: 7; } to { stroke-width: 4; } }
+  @keyframes hflash { from { outline-width: 4px; background: color-mix(in srgb, var(--hi) 30%, transparent); } to { outline-width: 2px; background: transparent; } }
+  .chip { font: 13px var(--mono); color: var(--grey); background: none; border: 1px solid var(--faint); border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+  .chip.on { color: var(--ink); border-color: var(--hi); }
+  .kindb { min-width: 250px; }
+  .kword { font: 600 54px var(--mono); line-height: 1; }
+  .legend { display: flex; gap: 12px; font: 12px var(--mono); color: var(--grey); margin-top: 10px; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  .legend .on { color: var(--ink); }
+  .stats { display: flex; gap: 30px; margin-top: 16px; }
+  .stat { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+  .stat .n { font: 34px var(--mono); line-height: 1; }
+  .still * { animation: none !important; transition: none !important; }
+  #test { columns: 3 26em; column-gap: 28px; }
+</style>
+</head>
+<body>
+<div id="bar"><a class="home" href="index.html">seed</a><h1>the letter</h1><div class="tabs"><button class="tab" data-tab="one">one letter</button><button class="tab" data-tab="kind">by kind</button><button class="tab" data-tab="jet">by jet</button></div><span class="keys">arrows · m mirror · f flip · r relocate · [ ] tabs · enter · end</span></div>
+<main></main>
+<div id="test"></div>
+<script src="seed.js"></script>
+<script>
+'use strict';
+// ---- rules
+// pure: nothing here touches the page, so node runs it too (zgen/check_letter.js). every count comes from seed.js.
+const ORD = SEED.ORD;                                    // house order on screen: 2 0 1, high first
+const TABS = ['one', 'kind', 'jet'];
+const KINDS = ['noun', 'verb', 'merge'];                 // degree 0, 1, 2 of the jet
+const LETTERS = SEED.LINES;                              // done doing could, 27
+const codeOf = l => l.join('');
+const letterOf = code => code.split('').map(Number);
+const startState = () => ({ tab: 'one', l: [0, 0, 0], op: '' });
+
+// the codecs and the readings beside them, each a list of digits in its drawn order
+const standsOf = l => l.slice();                                               // done doing could
+const tableOf = l => ORD.map(x => SEED.lineTable(l)[x]);                       // where high, home and low land
+const jetOf = l => { const j = SEED.jet(l); return [j[0], j[1], SEED.bend(l)]; };   // where, going, bend (the bend is -c)
+const polyOf = l => SEED.jet(l);                                               // b a c of f(x) = b + a.x + c.x²
+const tellOf = l => { const f = SEED.fours(l); return [...f.writer.flat(), ...f.reader.flat()]; };   // the 24, writer over reader
+const statsOf = l => [SEED.walkPrice(l), SEED.offHome(l)];
+const kindOf = l => [KINDS.indexOf(SEED.kind(l))];
+const READS = { stands: standsOf, table: tableOf, jet: jetOf, poly: polyOf, tell: tellOf, stats: statsOf, kind: kindOf };
+// in a four (view tense where going) the frame is view and tense, and the two boundary goings, always 0: 14 of the 24
+const isFrame = i => { const k = Math.floor((i % 12) / 4), j = i % 4; return j < 2 || (j === 3 && k === (i < 12 ? 0 : 2)); };
+
+// the three keys, what undoes each, and which digits of every reading a key changed
+const OPS = { m: SEED.mirrorLine, f: SEED.flipLine, r: l => SEED.relocate(l, 1) };
+const UNDO = { m: SEED.mirrorLine, f: SEED.flipLine, r: l => SEED.relocate(l, 2) };
+const OPNAME = { m: 'mirror', f: 'flip', r: 'relocate' };
+const diffOf = (x, y) => x.map((v, i) => v !== y[i]);
+const changesOf = (was, now) => Object.fromEntries(Object.keys(READS).map(k => [k, diffOf(READS[k](was), READS[k](now))]));
+const prevOf = st => (st.op ? UNDO[st.op](st.l) : null);
+
+// the wave unrolled round the now: doing at its own height (high +1, home 0, low -1), done and could one step either side
+// of it, so a noun lies flat, a verb runs straight and a merge bends; the ring of three runs on above and below the band
+const waveOf = l => { const [sIn, sOut] = SEED.arrivals(l).map(SEED.toSigned), y = SEED.toSigned(l[1]); return [y - sIn, y, y + sOut]; };
+const digitAt = h => SEED.M(-h);                         // the stand a drawn height is: +1 high, -1 low, and round again
+const HEIGHTS = [2, 1, 0, -1, -2];                       // the drawn rows top to bottom: 1 | 2 0 1 | 2
+const paidOf = l => [SEED.stepPrice(l[0], l[1]), SEED.stepPrice(l[1], l[2])];
+
+// f(x) = b + a.x + c.x² as tri.html wrote it: the constant a digit, each other term a sign (1 is +, 2 is −)
+function polyTerms(l) {
+  const [b, a, c] = SEED.jet(l), out = [];
+  if (b || (!a && !c)) out.push({ k: 0, pow: 0, coef: b });
+  if (a) out.push({ k: 1, pow: 1, coef: a === 1 ? 1 : -1 });
+  if (c) out.push({ k: 2, pow: 2, coef: c === 1 ? 1 : -1 });
+  return out.map((t, i) => ({ ...t, text: t.pow === 0 ? String(t.coef)
+    : (i ? (t.coef > 0 ? ' + ' : ' − ') : (t.coef > 0 ? '' : '−')) + (t.pow === 1 ? 'x' : 'x²') }));
+}
+const polyAt = (terms, x) => SEED.M(terms.reduce((acc, t) => acc + t.coef * x ** t.pow, 0));
+// a table's name: the nine with no bend by its.md's names, a merge by the two chairs it sends to one
+function tableName(l) {
+  const [b, a, c] = SEED.jet(l);
+  if (!c) return SEED.nineName(a, b).replace(/([A-Z])/g, ' $1').toLowerCase();
+  const t = SEED.lineTable(l), pair = ORD.filter(x => t.filter(v => v === t[x]).length === 2);
+  return pair.map(x => SEED.NAME[x]).join(' and ') + ' to ' + SEED.NAME[t[pair[0]]];
+}
+
+// one letter's picker: rows the doing, blocks the done, cells the could, each 2 0 1
+const pickAt = l => ({ row: ORD.indexOf(l[1]), col: 3 * ORD.indexOf(l[0]) + ORD.indexOf(l[2]) });
+const pickLetter = (row, col) => [ORD[Math.floor(col / 3)], ORD[row], ORD[col % 3]];
+// by jet: rows the bend, blocks the going, cells the where, each 2 0 1; a block is one shape (a, c) at its three levels
+const jetAt = l => { const [b, a, bd] = jetOf(l); return { row: ORD.indexOf(bd), col: 3 * ORD.indexOf(a) + ORD.indexOf(b) }; };
+const jetLetter = (row, col) => SEED.fromJet([ORD[col % 3], ORD[Math.floor(col / 3)], SEED.neg(ORD[row])]);
+// by kind: a row a kind, read in the jet grid's order, so each row runs in shapes of three levels
+const KIND_ROWS = KINDS.map(k => LETTERS.filter(l => SEED.kind(l) === k)
+  .sort((x, y) => { const p = jetAt(x), q = jetAt(y); return p.row - q.row || p.col - q.col; }));
+const kindAt = l => { const row = KINDS.indexOf(SEED.kind(l)); return { row, col: KIND_ROWS[row].findIndex(x => codeOf(x) === codeOf(l)) }; };
+// drawn, the 18 merges take two lines of nine, bend 2 over bend 1: four lines of 3, 6, 9 and 9
+const KIND_LINES = [KIND_ROWS[0], KIND_ROWS[1], KIND_ROWS[2].slice(0, 9), KIND_ROWS[2].slice(9)];
+const kindLineAt = l => { const row = KIND_LINES.findIndex(line => line.some(x => codeOf(x) === codeOf(l)));
+  return { row, col: KIND_LINES[row].findIndex(x => codeOf(x) === codeOf(l)) }; };
+
+// the arrows: a grid of 3 rows and 9 columns on one letter and by jet, the four drawn lines by kind; all wrap
+const wrap = (v, n) => ((v % n) + n) % n;
+const STEP = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] };
+function moveOf(tab, l, key) {
+  const d = STEP[key];
+  if (!d) return null;
+  if (tab === 'kind') {
+    const p = kindLineAt(l), row = wrap(p.row + d[0], KIND_LINES.length), line = KIND_LINES[row];
+    return line[d[0] ? Math.min(p.col, line.length - 1) : wrap(p.col + d[1], line.length)].slice();
+  }
+  const p = tab === 'jet' ? jetAt(l) : pickAt(l), row = wrap(p.row + d[0], 3), col = wrap(p.col + d[1], 9);
+  return tab === 'jet' ? jetLetter(row, col) : pickLetter(row, col);
+}
+
+// the hash: tab, the three stands, and the key that brought them (its marks are part of what is on screen)
+const hashOf = st => '#' + st.tab + '.' + codeOf(st.l) + (st.op ? '.' + st.op : '');
+function fromHash(h) {
+  const m = /^#?(one|kind|jet)\.([012]{3})(?:\.([mfr]))?$/.exec(h || '');
+  return m ? { tab: m[1], l: letterOf(m[2]), op: m[3] || '' } : startState();
+}
+// ---- the page
+const MAIN = document.querySelector('main');
+let ST = fromHash(location.hash), FROM = null;
+const r1 = v => Math.round(v * 10) / 10;
+const svgBox = (w, h, body, id) => `<svg${id ? ` id="${id}"` : ''} width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+const tx = (x, y, s, cls, more) => `<text x="${r1(x)}" y="${r1(y)}"${cls ? ` class="${cls}"` : ''}${more ? ' ' + more : ''}>${s}</text>`;
+const MID = 'text-anchor="middle"', END = 'text-anchor="end"';
+function arrow(x1, y1, x2, y2, cls, o = {}) {
+  const { c1 = 0, c2 = 0, head = 10, half = head / 2, attrs = '' } = o;
+  const dx = x2 - x1, dy = y2 - y1, n = Math.hypot(dx, dy) || 1, ux = dx / n, uy = dy / n;
+  const ax = x1 + ux * c1, ay = y1 + uy * c1, bx = x2 - ux * c2, by = y2 - uy * c2, hx = bx - ux * head, hy = by - uy * head;
+  return `<g class="${cls}"${attrs ? ' ' + attrs : ''}><line x1="${r1(ax)}" y1="${r1(ay)}" x2="${r1(hx + ux * 2)}" y2="${r1(hy + uy * 2)}"/>` +
+    `<polygon points="${r1(bx)},${r1(by)} ${r1(hx - uy * half)},${r1(hy + ux * half)} ${r1(hx + uy * half)},${r1(hy - ux * half)}"/></g>`;
+}
+const ringBox = (w, h, [x, y], cls, more) =>
+  `<rect class="${cls}" x="0" y="0" width="${w}" height="${h}" rx="8" style="transform: translate(${r1(x)}px, ${r1(y)}px)"${more ? ' ' + more : ''}/>`;
+const markBox = (x, y, w, h, c, k) =>
+  `<rect class="mark mk" data-c="${c}" data-k="${k}" x="${r1(x)}" y="${r1(y)}" width="${r1(w)}" height="${r1(h)}" rx="4"/>`;
+
+// a wave: the doing point at (ox, oy) less its height, a tick dx, a level dy; with heads the steps are arrows coloured by
+// the step, dashed when free; without, a plain line
+function waveBody(l, ox, oy, dx, dy, o) {
+  const ys = waveOf(l), steps = SEED.arrivals(l), paid = paidOf(l), P = ys.map((h, k) => [ox + (k - 1) * dx, oy - h * dy]);
+  let s = '';
+  for (let k = 0; k < 2; k++) s += o.head
+    ? arrow(P[k][0], P[k][1], P[k + 1][0], P[k + 1][1], `arw ${o.thin ? 'thin ' : ''}p${steps[k]}${paid[k] ? '' : ' free'}`,
+      { c1: o.r + 3, c2: o.r + 3, head: o.head })
+    : `<line class="wl" x1="${r1(P[k][0])}" y1="${r1(P[k][1])}" x2="${r1(P[k + 1][0])}" y2="${r1(P[k + 1][1])}"/>`;
+  P.forEach(([x, y], k) => { s += `<circle class="pt p${l[k]}" cx="${r1(x)}" cy="${r1(y)}" r="${o.r}"/>`; });
+  return { s, P };
+}
+
+// ---- one letter
+function pickerPanel(l, prev) {
+  const W = 44, G = 4, B = 14, X0 = 46, Y0 = 70;
+  const px = col => X0 + col * (W + G) + Math.floor(col / 3) * (B - G), py = row => Y0 + row * (W + G);
+  const ringAt = x => { const p = pickAt(x); return [px(p.col) - 4, py(p.row) - 4]; };
+  let s = tx(0, 16, 'done', 'lab xs') + tx(0, 42, 'could', 'lab xs') + tx(0, 64, 'doing', 'lab xs');
+  for (let b = 0; b < 3; b++) s += tx(px(3 * b + 1) + W / 2, 18, ORD[b], `dg md p${ORD[b]}`, MID);
+  for (let c = 0; c < 9; c++) s += tx(px(c) + W / 2, 44, ORD[c % 3], `dg sm p${ORD[c % 3]}`, MID);
+  for (let r = 0; r < 3; r++) s += tx(18, py(r) + W / 2 + 6, ORD[r], `dg md p${ORD[r]}`, MID);
+  for (const x of LETTERS) {
+    const p = pickAt(x), X = px(p.col), Y = py(p.row);
+    s += `<g data-l="${codeOf(x)}"><rect class="tile k-${SEED.kind(x)}" x="${X}" y="${Y}" width="${W}" height="${W}" rx="6"/>` +
+      waveBody(x, X + W / 2, Y + W / 2, 13, 7.5, { r: 3.4 }).s + '</g>';
+  }
+  if (prev) s += ringBox(W + 8, W + 8, ringAt(prev), 'was');
+  s += ringBox(W + 8, W + 8, ringAt(l), 'ring', `data-at="${codeOf(l)}"`);
+  return { html: `<div class="panel">${svgBox(px(8) + W + 6, py(2) + W + 6, s, 'pick')}</div>`, ringAt };
+}
+function kindBlock(l, ch) {
+  const k = SEED.kind(l), st = statsOf(l), hot = i => (ch && ch.stats[i] ? ` hmark mk" data-c="stats" data-k="${i}` : '');
+  return `<div class="panel kindb"><div class="kword kt-${k}" id="kword">${k}</div><div class="small">degree ${KINDS.indexOf(k)}</div>` +
+    `<div class="legend">${KINDS.map((x, i) => `<span class="${x === k ? 'on' : ''}"><i class="k-${x}" style="background: var(--k${x[0]}2)"></i>${x} ${KIND_ROWS[i].length}</span>`).join('')}</div>` +
+    `<div class="stats"><div class="stat"><span class="n${hot(0)}" id="price">${st[0]}</span><span class="small">price</span></div>` +
+    `<div class="stat"><span class="n${hot(1)}" id="offhome">${st[1]}</span><span class="small">off home</span></div></div></div>`;
+}
+function tellPanel(l, ch) {
+  const d = tellOf(l), X0 = 66, CW = 100, DW = 17, YS = [60, 98];
+  let s = ['done', 'doing', 'could'].map((t, k) => tx(X0 + k * CW + 1.5 * DW, 22, t, 'lab xs', MID)).join('');
+  s += tx(0, YS[0] - 6, 'writer', 'lab xs') + tx(0, YS[1] - 6, 'reader', 'lab xs');
+  d.forEach((v, i) => {
+    const k = Math.floor((i % 12) / 4), j = i % 4, x = X0 + k * CW + j * DW, y = YS[i < 12 ? 0 : 1];
+    s += tx(x, y, v, `dg tl p${v}${isFrame(i) ? ' frame' : ''}`, `${MID} data-i="${i}"`);
+    if (ch && ch.tell[i]) s += markBox(x - 9, y - 21, 18, 27, 'tell', i);
+  });
+  return `<div class="panel"><div class="cap">the 24</div>${svgBox(X0 + 2 * CW + 4 * DW, 110, s, 'tell')}</div>`;
+}
+function wavePanel(l, ch) {
+  const X = [104, 214, 324], OY = 124, DY = 54, RY = h => OY - h * DY;
+  let s = '';
+  for (const h of HEIGHTS) {
+    const band = Math.abs(h) <= 1, d = digitAt(h);
+    s += `<line class="${band ? 'band' : 'copy'}" x1="52" x2="372" y1="${RY(h)}" y2="${RY(h)}"/>`;
+    s += tx(28, RY(h) + 6, d, `dg md p${d}${band ? '' : ' frame'}`, MID);
+  }
+  const P = waveOf(l).map((h, k) => [X[k], RY(h)]), bd = SEED.bend(l);
+  // the bend at doing: a wedge in the turn coloured by the bend, none where the line runs straight; its digit beside
+  let lx = P[1][0], ly = P[1][1] - 30;
+  if (bd) {
+    const u = [P[0][0] - P[1][0], P[0][1] - P[1][1]], v = [P[2][0] - P[1][0], P[2][1] - P[1][1]], R = 32;
+    const au = Math.atan2(u[1], u[0]), av = Math.atan2(v[1], v[0]), sweep = u[0] * v[1] - u[1] * v[0] > 0 ? 1 : 0;
+    const nu = Math.hypot(...u), nv = Math.hypot(...v), bis = [u[0] / nu + v[0] / nv, u[1] / nu + v[1] / nv], nb = Math.hypot(...bis);
+    s += `<path class="wedge p${bd}" id="wedge" d="M${P[1][0]},${P[1][1]} L${r1(P[1][0] + R * Math.cos(au))},${r1(P[1][1] + R * Math.sin(au))} ` +
+      `A${R},${R} 0 0 ${sweep} ${r1(P[1][0] + R * Math.cos(av))},${r1(P[1][1] + R * Math.sin(av))} Z"/>`;
+    lx = P[1][0] + 50 * bis[0] / nb; ly = P[1][1] + 50 * bis[1] / nb + 5;
+  }
+  s += `<text x="${r1(lx)}" y="${r1(ly)}" ${MID} id="bendlab"><tspan class="lab xs">bend </tspan><tspan class="dg md p${bd}">${bd}</tspan></text>`;
+  s += waveBody(l, X[1], OY, X[1] - X[0], DY, { r: 11, head: 13 }).s;
+  ['done', 'doing', 'could'].forEach((t, k) => {
+    s += tx(X[k], 284, l[k], `dg sd p${l[k]}`, `${MID} data-k="${k}"`) + tx(X[k], 308, t, 'lab xs', MID);
+    if (ch && ch.stands[k]) s += `<circle class="mark mk" data-c="stands" data-k="${k}" cx="${P[k][0]}" cy="${P[k][1]}" r="17"/>` + markBox(X[k] - 16, 254, 32, 40, 'stands', k);
+  });
+  return `<div class="panel"><div class="cap">stands</div>${svgBox(380, 314, s, 'wave')}</div>`;
+}
+function tablePanel(l, ch) {
+  const XI = 112, XO = 272, RY = [70, 124, 178], t = tableOf(l), R = 18, TENSE = { 2: 'could', 0: 'doing', 1: 'done' };
+  let s = tx(XI, 26, 'x', 'lab xs', MID) + tx(XO, 26, 'f(x)', 'lab xs', MID);
+  ORD.forEach((x, i) => {
+    s += tx(XI - 30, RY[i] + 5, TENSE[x], 'lab xs', END);
+    const hot = ch && ch.table[i];
+    s += arrow(XI, RY[i], XO, RY[ORD.indexOf(t[i])], `arw ${hot ? 'hiarw mk' : 'tarr'}`,
+      { c1: R + 3, c2: R + 4, head: 13, attrs: `data-from="${x}" data-to="${t[i]}"${hot ? ` data-c="table" data-k="${i}"` : ''}` });
+  });
+  [XI, XO].forEach(cx => ORD.forEach((x, i) => {
+    s += `<circle class="chair ch${x}" cx="${cx}" cy="${RY[i]}" r="${R}"/>` + tx(cx, RY[i] + 7, x, 'dg md', MID);
+  }));
+  s += tx((XI + XO) / 2, 236, tableName(l), 'lab', `${MID} id="tname"`);
+  return `<div class="panel"><div class="cap">table</div>${svgBox(330, 250, s, 'table')}</div>`;
+}
+function jetPanel(l, ch) {
+  const j = jetOf(l), X = [60, 160, 260], terms = polyTerms(l), cw = 16.9;
+  let s = '';
+  ['where', 'going', 'bend'].forEach((w, k) => {
+    s += tx(X[k], 44, w, 'lab', MID) + tx(X[k], 154, j[k], `dg jd p${j[k]}`, `${MID} data-k="${k}"`) + tx(X[k], 190, ['b', 'a', '−c'][k], 'lab xs', MID);
+    if (ch && ch.jet[k]) s += markBox(X[k] - 36, 76, 72, 92, 'jet', k);
+  });
+  // the polynomial beside it, each term in its coefficient's colour (c, not the bend)
+  const jj = SEED.jet(l);
+  s += tx(330, 100, 'f(x) =', 'lab');
+  let x = 330;
+  for (const t of terms) {
+    s += tx(x, 144, t.text.replace(/ /g, '&#160;'), `dg pw p${jj[t.k]}`, `data-k="${t.k}"`);
+    if (ch && ch.poly[t.k]) {
+      const lead = t.text.length - t.text.trimStart().length;
+      s += markBox(x + lead * cw - 4, 116, (t.text.length - lead) * cw + 8, 38, 'poly', t.k);
+    }
+    x += t.text.length * cw;
+  }
+  return `<div class="panel"><div class="cap">jet</div>${svgBox(560, 204, s, 'jet')}</div>`;
+}
+function oneView(l, prev, ch, op) {
+  const pk = pickerPanel(l, prev);
+  const chips = ['m', 'f', 'r'].map(k => `<button class="chip${op === k ? ' on' : ''}" data-op="${k}">${k} ${OPNAME[k]}</button>`).join('');
+  return {
+    ringAt: pk.ringAt,
+    html: `<div class="row">${pk.html}${kindBlock(l, ch)}${tellPanel(l, ch)}</div>` +
+      `<div class="row ops">${chips}<span class="note">white marks what the key changed, in every codec</span></div>` +
+      `<div class="row">${wavePanel(l, ch)}${tablePanel(l, ch)}${jetPanel(l, ch)}</div>`,
+  };
+}
+
+// ---- by kind: each letter its table, small
+function tableGlyph(x, X, Y) {
+  const t = tableOf(x), XI = X + 26, XO = X + 72, RY = i => Y + 20 + i * 29;
+  let s = `<rect class="tile k-${SEED.kind(x)}" x="${X}" y="${Y}" width="98" height="98" rx="8"/>`;
+  ORD.forEach((v, i) => { s += arrow(XI, RY(i), XO, RY(ORD.indexOf(t[i])), 'arw mid tarr', { c1: 10, c2: 11, head: 9 }); });
+  [XI, XO].forEach(cx => ORD.forEach((v, i) => { s += `<circle class="pt p${v}" cx="${cx}" cy="${RY(i)}" r="7"/>`; }));
+  return s + x.map((v, k) => tx(X + 49 + (k - 1) * 16, Y + 120, v, `dg md p${v}`, MID)).join('');
+}
+function kindView(l, prev) {
+  const GW = 98, G = 8, GG = 26, X0 = 120, RH = 136;
+  const gx = i => X0 + i * (GW + G) + Math.floor(i / 3) * (GG - G), gy = line => 6 + line * RH;
+  const ringAt = x => { const p = kindLineAt(x); return [gx(p.col) - 4, gy(p.row) - 4]; };
+  let s = '';
+  KINDS.forEach((k, r) => { s += tx(0, gy(r) + 40, k, `md kt-${k}`) + tx(0, gy(r) + 64, KIND_ROWS[r].length, 'lab'); });
+  KIND_LINES.forEach((line, li) => line.forEach((x, i) => {
+    s += `<g data-l="${codeOf(x)}" data-row="${Math.min(li, 2)}" data-line="${li}" data-col="${i}">${tableGlyph(x, gx(i), gy(li))}</g>`;
+  }));
+  if (prev) s += ringBox(GW + 8, GW + 8, ringAt(prev), 'was');
+  s += ringBox(GW + 8, GW + 8, ringAt(l), 'ring', `data-at="${codeOf(l)}"`);
+  return {
+    ringAt,
+    html: `<div class="panel">${svgBox(gx(8) + GW + 6, gy(3) + 130, s, 'kinds')}<div class="note">each letter as its table, high on top; a click or enter opens it</div></div>`,
+  };
+}
+
+// ---- by jet: the nine shapes, each at its three levels
+function jetView(l, prev) {
+  const CW = 116, CH = 118, G = 6, B = 28, X0 = 66, Y0 = 78, RG = 14;
+  const cx = col => X0 + col * (CW + G) + Math.floor(col / 3) * (B - G), cy = row => Y0 + row * (CH + RG);
+  const ringAt = x => { const p = jetAt(x); return [cx(p.col) - 4, cy(p.row) - 4]; };
+  const right = cx(8) + CW;
+  let s = tx(right + 10, 30, 'going', 'lab xs') + tx(right + 10, 62, 'where', 'lab xs') + tx(30, Y0 - 12, 'bend', 'lab xs', MID);
+  for (let b = 0; b < 3; b++) s += tx(cx(3 * b + 1) + CW / 2, 34, ORD[b], `dg tl p${ORD[b]}`, MID);
+  for (let c = 0; c < 9; c++) s += tx(cx(c) + CW / 2, 62, ORD[c % 3], `dg sm p${ORD[c % 3]}`, MID);
+  for (let r = 0; r < 3; r++) s += tx(30, cy(r) + CH / 2 + 8, ORD[r], `dg tl p${ORD[r]}`, MID);
+  for (const x of LETTERS) {
+    const p = jetAt(x), X = cx(p.col), Y = cy(p.row), oy = Y + 50;
+    s += `<g data-l="${codeOf(x)}" data-row="${p.row}" data-col="${p.col}"><rect class="tile k-${SEED.kind(x)}" x="${X}" y="${Y}" width="${CW}" height="${CH}" rx="7"/>`;
+    for (const h of [1, 0, -1]) s += `<line class="band" x1="${X + 8}" x2="${X + CW - 8}" y1="${oy - h * 17}" y2="${oy - h * 17}"/>`;
+    s += waveBody(x, X + CW / 2, oy, 40, 17, { r: 6, head: 9, thin: true }).s;
+    s += x.map((v, k) => tx(X + CW / 2 + (k - 1) * 14, Y + CH - 10, v, `dg sm p${v}`, MID)).join('') + '</g>';
+  }
+  if (prev) s += ringBox(CW + 8, CH + 8, ringAt(prev), 'was');
+  s += ringBox(CW + 8, CH + 8, ringAt(l), 'ring', `data-at="${codeOf(l)}"`);
+  return {
+    ringAt,
+    html: `<div class="panel">${svgBox(right + 60, cy(2) + CH + 8, s, 'jets')}<div class="note">r slides along a block, m swaps a block with its partner, f turns the grid round its centre</div></div>`,
+  };
+}
+
+const VIEWS = { one: oneView, kind: kindView, jet: jetView };
+function draw() {
+  document.querySelectorAll('#bar .tab').forEach(b => b.classList.toggle('on', b.dataset.tab === ST.tab));
+  const prev = prevOf(ST), ch = prev ? changesOf(prev, ST.l) : null;
+  MAIN.className = 'tab-' + ST.tab;
+  const v = VIEWS[ST.tab](ST.l, prev, ch, ST.op);
+  MAIN.innerHTML = v.html;
+  history.replaceState(null, '', hashOf(ST));
+  // the ring slides from where the letter was
+  const ring = MAIN.querySelector('.ring');
+  if (ring && FROM && codeOf(FROM) !== codeOf(ST.l) && !document.body.classList.contains('still')) {
+    const [fx, fy] = v.ringAt(FROM), [x, y] = v.ringAt(ST.l);
+    ring.style.transition = 'none'; ring.style.transform = `translate(${fx}px, ${fy}px)`;
+    ring.getBoundingClientRect();
+    ring.style.transition = ''; ring.style.transform = `translate(${x}px, ${y}px)`;
+  }
+}
+function act(next) { FROM = next.tab === ST.tab ? ST.l : null; ST = next; draw(); }
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key;
+  if (k === '[' || k === ']') { e.preventDefault(); act({ ...ST, tab: TABS[wrap(TABS.indexOf(ST.tab) + (k === ']' ? 1 : -1), 3)] }); return; }
+  if (k === 'End') { e.preventDefault(); act({ tab: ST.tab, l: [0, 0, 0], op: '' }); return; }
+  if (k === 'Enter' && ST.tab !== 'one') { e.preventDefault(); act({ ...ST, tab: 'one' }); return; }
+  const op = k.length === 1 ? k.toLowerCase() : '';
+  if (OPS[op]) { e.preventDefault(); act({ ...ST, l: OPS[op](ST.l), op }); return; }
+  const next = moveOf(ST.tab, ST.l, k);
+  if (next) { e.preventDefault(); act({ ...ST, l: next, op: '' }); }
+});
+MAIN.addEventListener('click', e => {
+  const chip = e.target.closest('[data-op]');
+  if (chip) { const op = chip.dataset.op; act({ ...ST, l: OPS[op](ST.l), op }); return; }
+  const t = e.target.closest('[data-l]');
+  if (t) act({ tab: ST.tab === 'kind' ? 'one' : ST.tab, l: letterOf(t.dataset.l), op: '' });
+});
+document.querySelector('#bar .tabs').addEventListener('click', e => {
+  const b = e.target.closest('[data-tab]');
+  if (b) act({ ...ST, tab: b.dataset.tab });
+});
+window.addEventListener('hashchange', () => { FROM = null; ST = fromHash(location.hash); draw(); });
+draw();
+
+// ---- the selftest: real key and click events through the listeners above, then what was drawn
+if (/selftest/.test(location.search)) {
+  const opened = location.hash, out = [];
+  let okN = 0, badN = 0;
+  document.body.classList.add('still');
+  const see = (what, cond) => { if (cond) okN++; else badN++; out.push((cond ? 'ok   ' : 'FAIL ') + what); };
+  const key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+  const click = el => el && el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  const one = sel => document.querySelector(sel), all = sel => [...document.querySelectorAll(sel)];
+  const code = () => codeOf(ST.l);
+  const marked = c => [...new Set(all(`.mk[data-c="${c}"]`).map(el => +el.dataset.k))].sort().join('');
+  const textOf = sel => all(sel).map(el => el.textContent).join('');
+  try {
+    click(one('#bar .tab[data-tab="one"]')); key('End');
+    see('end: one letter at the hum, hash #one.000', ST.tab === 'one' && code() === '000' && location.hash === '#one.000');
+    see('the picker: 27 tiles toned 3 noun, 6 verb, 18 merge', all('#pick .tile').length === 27 && all('#pick .k-noun').length === 3 &&
+      all('#pick .k-verb').length === 6 && all('#pick .k-merge').length === 18);
+    see('the nouns sit on the picker\'s diagonal: 222, 000, 111', all('#pick .k-noun').map(el => el.parentNode.dataset.l).sort().join() === '000,111,222' &&
+      [[0, 0], [1, 4], [2, 8]].every(([r, c]) => SEED.kind(pickLetter(r, c)) === 'noun'));
+    see('the ring on 000', one('#pick .ring').dataset.at === '000');
+    see('the hum: flat at home, no bend, f(x) = 0, all home', textOf('#wave .sd') === '000' && !one('#wedge') && textOf('#jet .pw') === '0' && one('#tname').textContent === 'all home');
+    key('ArrowRight');
+    see('right steps the could: 001', code() === '001' && textOf('#wave .sd') === '001');
+    key('ArrowDown');
+    see('down steps the doing: 011', code() === '011' && location.hash === '#one.011');
+    see('011: where 1, going 1, bend 2', textOf('#jet .jd') === '112');
+    see('011: f(x) = 1 + x + x², the polynomial is the table', textOf('#jet .pw').replace(/ /g, ' ') === '1 + x + x²');
+    see('011 is a merge, degree 2, bent at doing', one('#kword').textContent === 'merge' && !!one('#wedge') && one('#bendlab').textContent === 'bend 2');
+    const told = () => { const dg = all('#tell .tl'), at = i => dg.find(el => +el.dataset.i === i).textContent, four = i0 => [0, 1, 2, 3].map(j => at(i0 + j)).join('');
+      return [0, 1, 2].map(k => four(4 * k) + four(12 + 4 * k)).join(''); };
+    see('the 24 read off the drawing is seed\'s tell24', told() === SEED.tell24([0, 1, 1]));
+    see('the 24: 14 frame digits faint, 10 signal bright', all('#tell .tl.frame').length === 14 && all('#tell .tl:not(.frame)').length === 10);
+    see('price and off home as seed counts it', one('#price').textContent === String(SEED.walkPrice([0, 1, 1])) && one('#offhome').textContent === String(SEED.offHome([0, 1, 1])));
+    see('the table: high to could, home to doing, low to done', all('#table .arw').map(g => g.dataset.from + g.dataset.to).join() === '21,01,10');
+    key('m');
+    see('m mirrors 011 to 110, hash #one.110.m', code() === '110' && location.hash === '#one.110.m');
+    see('m: the stands reverse, done and could lit', marked('stands') === '02');
+    see('m: the jet lights going only', marked('jet') === '1' && marked('poly') === '1');
+    see('m: the table lights the arrows from high and low', marked('table') === '02');
+    see('m: the kind and the price stay', marked('kind') === '' && marked('stats') === '' && one('#kword').textContent === 'merge');
+    see('m: the 24 lights signal digits only', all('#tell .mk').every(el => !isFrame(+el.dataset.k)) && all('#tell .mk').length > 0);
+    key('m');
+    see('m again comes back to 011', code() === '011' && marked('jet') === '1');
+    key('r');
+    see('r: 011 to 122, every stand lit, the jet where only', code() === '122' && marked('stands') === '012' && marked('jet') === '0');
+    see('r: the polynomial changes its constant only', marked('poly') === '0' && textOf('#jet .pw').replace(/ /g, ' ') === '2 + x + x²');
+    see('r: the table lights all three arrows', marked('table') === '012');
+    key('f');
+    see('f flips 122 to 211: the jet lights all three', code() === '211' && marked('jet') === '012' && marked('stands') === '012');
+    see('the last key is lit among the chips', one('.chip.on') && one('.chip.on').dataset.op === 'f');
+    click(one('#pick [data-l="102"]'));
+    see('a click chooses 102, the pass: x, a verb, unmarked', code() === '102' && textOf('#jet .pw') === 'x' &&
+      one('#kword').textContent === 'verb' && one('#tname').textContent === 'pass' && all('.mk').length === 0);
+    see('the pass runs straight: no wedge, bend 0', !one('#wedge') && one('#bendlab').textContent === 'bend 0');
+    click(one('.chip[data-op="f"]'));
+    see('the f chip: the pass to 201, −x, swap low high', code() === '201' && textOf('#jet .pw') === '−x' && one('#tname').textContent === 'swap low high');
+    see('f on the pass lights going only: where and bend are 0', marked('jet') === '1');
+    key('ArrowUp');
+    see('up from 201 wraps the doing round to high: 221', code() === '221' && pickAt(ST.l).row === 0);
+    key(']');
+    see('] steps to by kind: rows of 3, 6 and 18 tables', ST.tab === 'kind' && [0, 1, 2].map(r => all(`#kinds [data-row="${r}"]`).length).join() === '3,6,18');
+    see('every small table has three arrows', all('#kinds [data-l]').every(g => g.querySelectorAll('.arw').length === 3));
+    see('by kind: every tile in its row\'s kind, as seed', all('#kinds [data-l]').every(g => g.querySelector('.tile').classList.contains('k-' + KINDS[+g.dataset.row]) &&
+      SEED.kind(letterOf(g.dataset.l)) === KINDS[+g.dataset.row]));
+    see('the ring on 221', one('#kinds .ring').dataset.at === '221');
+    key('ArrowRight');
+    see('right moves along the merges', code() === codeOf(KIND_ROWS[2][kindAt(letterOf('221')).col + 1]));
+    key('m');
+    see('m keeps the kind: the ring stays in the merge row', kindAt(ST.l).row === 2 && !!one('#kinds .was'));
+    click(one('#kinds [data-l="012"]'));
+    see('a click on a table opens it on one letter', ST.tab === 'one' && code() === '012' && one('#kword').textContent === 'verb');
+    key('[');
+    see('[ wraps round to by jet: 27 cells', ST.tab === 'jet' && all('#jets [data-l]').length === 27);
+    see('cells sit by jet: row bend, block going, cell where', all('#jets [data-l]').every(g => {
+      const p = jetAt(letterOf(g.dataset.l)); return p.row === +g.dataset.row && p.col === +g.dataset.col; }));
+    see('middle row: the nine with no bend, nouns in the middle', all('#jets [data-row="1"]').every(g => SEED.bend(letterOf(g.dataset.l)) === 0) &&
+      all('#jets .k-noun').every(t => +t.parentNode.dataset.row === 1 && Math.floor(+t.parentNode.dataset.col / 3) === 1));
+    const at = () => { const g = one(`#jets [data-l="${one('#jets .ring').dataset.at}"]`); return [+g.dataset.row, +g.dataset.col]; };
+    const p0 = at();
+    key('r');
+    const p1 = at();
+    see('r slides the ring one cell along its block', p1[0] === p0[0] && Math.floor(p1[1] / 3) === Math.floor(p0[1] / 3) && p1[1] % 3 === (p0[1] + 1) % 3);
+    key('m');
+    const p2 = at();
+    see('m swaps the block with its partner', p2[0] === p1[0] && p2[1] % 3 === p1[1] % 3 && Math.floor(p2[1] / 3) === 2 - Math.floor(p1[1] / 3));
+    key('f');
+    const p3 = at();
+    see('f turns the grid round its centre', p3[0] === 2 - p2[0] && p3[1] === 8 - p2[1] && !!one('#jets .was'));
+    key('ArrowDown');
+    see('down moves a row of the jet grid', at()[0] === (p3[0] + 1) % 3 && at()[1] === p3[1]);
+    key('Enter');
+    see('enter opens it on one letter', ST.tab === 'one');
+    history.replaceState(null, '', '#jet.120.r'); window.dispatchEvent(new HashChangeEvent('hashchange'));
+    see('hash round trip: #jet.120.r is by jet at 120, from 012', ST.tab === 'jet' && code() === '120' && ST.op === 'r' &&
+      one('#jets .ring').dataset.at === '120' && !!one('#jets .was') && location.hash === '#jet.120.r');
+    key('End');
+    see('end keeps the tab and goes back to 000', ST.tab === 'jet' && code() === '000' && location.hash === '#jet.000');
+  } catch (err) { see('selftest ran through: ' + err.message, false); }
+  // back to the state the address named, so a render shows it
+  history.replaceState(null, '', opened || '#one.000'); FROM = null; ST = fromHash(location.hash); draw();
+  document.getElementById('test').textContent = `selftest ${okN} ok, ${badN} fail\n` + out.join('\n');
+}
+</script>
+</body>
+</html>

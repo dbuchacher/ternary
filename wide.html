@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>wide</title>
+<!-- wide.html (11-07 late), new and small on maxi's word: "lets start a new html file to start easy", then his picture of one
+     block, "just do this one actually": three rows 2 0 1 of [2 1 0] [centre] [0 1 2], single digits as the picture has them,
+     home the centre 0. the arrows walk every box, wrapping; end goes home. beside it one hex, one.html's: its six triangles
+     the three rows' bow ties through one centre; a trit box lights a point of its side's triangle, its 0 the hub, its 2 the
+     top corner, its 1 the bottom, the side bright and the mirror dim; a centre box outlines its row's two triangles; a box
+     wears the colour of the triangle it lights. ?selftest presses the keys and prints what held. -->
+<style>
+  :root { color-scheme: light dark; --bg:#fff; --ink:#222; --grey:#8a877f; --cell:#e9e5da; --off:#f3f1ec; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg:#1a1917; --ink:#e8e6e0; --grey:#9a988f; --cell:#33322e; --off:#232220; }
+  }
+  :root[data-theme="dark"] { --bg:#1a1917; --ink:#e8e6e0; --grey:#9a988f; --cell:#33322e; --off:#232220; }
+  html, body { margin:0; background:var(--bg); color:var(--ink); }
+  body { font:16px ui-monospace, "DejaVu Sans Mono", Menlo, monospace; }
+  #app { padding:24px 20px; }
+  .row { display:flex; flex-wrap:wrap; gap:24px 48px; align-items:center; }
+  #boxes svg, #boxes2 svg, #boxes3 svg { display:block; height:auto; }
+  #hex svg, #hex2 svg { display:block; width:520px; max-width:100%; height:auto; }   /* the hex, and under it the same enlarged */
+  #hex3 svg, #hex4 svg, #hex5 svg, #hex6 svg { display:block; width:640px; max-width:100%; height:auto; }   /* the next sizes, 4, 8, 16, 32 times the small */
+  #boxes4 svg, #boxes5 svg, #boxes6 svg { display:block; height:auto; }
+  .ns .biglat, .ns .bighex, .ns .tborder, .ns .pt.on { vector-effect:non-scaling-stroke; }   /* past three the lines keep their width */
+  .ns .biglat { stroke-width:0.6; stroke-dasharray:none; opacity:.6; } .ns .bighex { stroke-width:3; } .ns .tborder, .ns .pt.on { stroke-width:3; }
+  .big { pointer-events:none; }
+  .biglat { stroke:var(--grey); stroke-width:1.5; stroke-dasharray:6 6; }   /* the big hex's 24 triangles */
+  .bighex { fill:none; stroke:#c0504a; stroke-width:5; stroke-linejoin:round; }   /* his red outline */
+  .cell { fill:var(--cell); stroke:var(--bg); stroke-width:2; cursor:pointer; }
+  .cell.mid { fill:var(--off); stroke:var(--grey); stroke-width:1; }
+  .cell[style] { fill-opacity:.6; }                  /* a coloured box at one.html's strength */
+  .lab { fill:var(--ink); font:26px ui-monospace, "DejaVu Sans Mono", Menlo, monospace; pointer-events:none; }
+  .lab.mid { fill:var(--grey); }
+  .grp { fill:none; stroke:var(--grey); stroke-width:1.5; }
+  .cur { fill:none; stroke:var(--ink); stroke-width:4; pointer-events:none; }
+  .tri { fill-opacity:.38; stroke:var(--grey); stroke-width:1; }
+  .tri.dim { fill-opacity:.66; } .tri.bright { fill-opacity:1; }
+  .tborder { fill:none; stroke:var(--ink); stroke-width:4; stroke-linejoin:round; }
+  .pt { fill:var(--grey); }
+  .pt.on { fill:none; stroke:var(--ink); stroke-width:4; }
+  .pole { fill:var(--grey); font:16px ui-monospace, "DejaVu Sans Mono", Menlo, monospace; }
+  .strcell { fill:var(--cell); }                     /* the bit string: I, it, you */
+  .strt { fill:var(--ink); font:56px ui-monospace, "DejaVu Sans Mono", Menlo, monospace; }
+  .strb { fill:var(--grey); font:24px ui-monospace, "DejaVu Sans Mono", Menlo, monospace; }
+  #test { color:var(--grey); font-size:13px; margin-top:10px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="row"><div><div id="boxes"></div><div id="test"></div></div><div id="hex"></div></div>
+  <div class="row"><div id="boxes2"></div><div id="hex2"></div></div>   <!-- the copies: the chart, and the hex enlarged -->
+  <div class="row"><div id="boxes3"></div><div id="hex3"></div></div>   <!-- the next size, three digits -->
+  <div class="row"><div id="boxes4"></div><div id="hex4"></div></div>   <!-- four, five and six digits: to tri.html's depth -->
+  <div class="row"><div id="boxes5"></div><div id="hex5"></div></div>
+  <div class="row"><div id="boxes6"></div><div id="hex6"></div></div>
+</div>
+<script>
+'use strict';
+// ---- the rules: pure, so node runs them too (zgen/check_wide.js)
+const ROWS = ['2', '0', '1'];                         // the rows, top to bottom
+const COLS = [...[2, 1, 0].map(d => ({ side: 'L', d })), { side: 'C', d: null }, ...[0, 1, 2].map(d => ({ side: 'R', d }))];
+const W = COLS.length;
+const place = (r, c) => ({ r, c });                   // r: the row's index; c: the box's index
+const nameOf = q => COLS[q.c].side === 'C' ? ROWS[q.r] : String(COLS[q.c].d);
+const START = () => place(1, 3);                      // the centre 0
+const move = (q, key) => key === 'ArrowRight' ? place(q.r, (q.c + 1) % W) : key === 'ArrowLeft' ? place(q.r, (q.c + W - 1) % W)
+  : key === 'ArrowUp' ? place((q.r + 2) % 3, q.c) : key === 'ArrowDown' ? place((q.r + 1) % 3, q.c) : key === 'End' ? START() : q;
+// the hex: its six triangles, by row and side, [top corner, bottom corner]; a box's point: 0 the hub, 2 the top, 1 the bottom
+const COMBROWS = [{ L: ['T', 'LT'], R: ['RB', 'B'] }, { L: ['LT', 'LB'], R: ['RT', 'RB'] }, { L: ['LB', 'B'], R: ['T', 'RT'] }];
+const POLENAMES = { LT: '2', T: '1', RT: '2', RB: '1', B: '2', LB: '1' };
+const pointOf = q => { const col = COLS[q.c]; if (col.side === 'C') return null;
+  return col.d === 0 ? 'C' : COMBROWS[q.r][col.side][col.d === 2 ? 0 : 1]; };
+// colour, one.html's: each rim corner a colour of its.md's cube, a triangle running between its two corners
+const POLEBITS = { T: '100', RT: '110', RB: '010', B: '011', LB: '001', LT: '101' };
+const LEVEL = { '0': 70, '1': 210 };
+const rgbOf = k => [...POLEBITS[k]].map(b => LEVEL[b]);
+const triRgb = (r, side) => { const [a, b] = COMBROWS[r][side].map(rgbOf); return a.map((x, i) => (x + b[i]) / 2); };
+// the bit string, one.html's: what I, it and you each read. I the box as it stands; you reversed and every digit flipped (law
+// 7.15), the rows 2 and 1 trading, a side box's digit flipped and its side traded; it minus both, on one trit the 0 always.
+// the string runs I, it, you, it in the middle and ternary always; I and you show their two rails on top on a side box, the
+// trit under; on a centre box the trit on top over 11
+const RAIL = ['00', '01', '10'];                      // a trit on two rails: home lights neither, low the low rail, high the high
+const bitsOf = q => COLS[q.c].side === 'C' ? '11' : RAIL[COLS[q.c].d];
+const flipRow = r => [2, 1, 0][r];
+const flipCol = c => [5, 6, 4, 3, 2, 0, 1][c];        // left 2 to right 1, left 1 to right 2, left 0 to right 0, and back
+const readingsOf = q => [['I', q], ['it', START()], ['you', place(flipRow(q.r), flipCol(q.c))]].map(([who, f]) => {
+  const side = who !== 'it' && COLS[f.c].side !== 'C'; return { who, digit: nameOf(f), bits: bitsOf(f), top: side ? 'bits' : 'trit' }; });
+// the hash: the row's digit, then the side box if not the centre: #0 home, #2.R1
+const hashOf = q => `#${ROWS[q.r]}` + (COLS[q.c].side === 'C' ? '' : `.${COLS[q.c].side}${COLS[q.c].d}`);
+const ALL = [0, 1, 2].flatMap(r => COLS.map((_, c) => place(r, c)));
+const fromHash = h => ALL.find(q => hashOf(q) === h) || START();
+const same = (a, b) => a.r === b.r && a.c === b.c;
+
+// ---- the page
+let CUR = fromHash(location.hash);
+const CELL = 54, GAP = 12, ROWPX = 60, PADL = 16, PADT = 16;
+const boxX = c => PADL + c * CELL + GAP * ((c > 2) + (c > 3));
+const rowY = r => PADT + r * ROWPX;
+const css = c => `rgb(${c.map(Math.round).join(',')})`;
+// the number chart; the copy beside the enlarged hex (maxi: "also dupe the sq number chart thing") is the chart alone, without
+// the bit string, showing the same place
+// the copy is double digits (maxi: "these are double digits thought"): each box its digit then a 0, one column up, as its.md
+// writes it, "00 10 20 are the same as 0 1 2" and "1 10 100": the small 0 is the large 00 (the wit's reading of its.md for it)
+// each size n digits (maxi: "these are double digits thought", then "add next layer of 3 digits; so its the next even larger
+// hex"): a box its digit then n − 1 zeros, a column up each, as its.md writes it, "00 10 20 are the same as 0 1 2" and "1 10 100"
+const wideOf = (p, n) => nameOf(p) + '0'.repeat(n - 1);
+// the bit string, at every size laid as the single one: on a side box the rails on top, the digits under; on a centre the
+// digits on top, the rails under; each added 0 home on a side box, 00, and 11 on a centre ("the hub is the hub is the hub")
+// the string box and its fonts by size, so n digits' rails fit on top (3n − 1 characters)
+const SWOF = { 1: 112, 2: 144, 3: 200, 4: 200, 5: 230, 6: 260 }, BITFONT = { 2: 34, 3: 28, 4: 24, 5: 22, 6: 20 }, UNDERFONT = { 5: 20, 6: 18 };
+const NMAX = 6;                                        // to tri.html's depth (maxi: "lets go to at least tris width"): six digits, five splits
+const cwOf = n => Math.max(CELL, Math.ceil(15.6 * n + 12));   // a box wide enough for n digits at 26px
+function boxesSvg(q, withString, n = 1) {
+  const cw = cwOf(n), bx = c => PADL + c * cw + GAP * ((c > 2) + (c > 3));
+  const w = bx(W - 1) + cw + PADL, hb = rowY(2) + CELL + PADT, SW = SWOF[n], SY = hb + 24, h = withString ? SY + 112 + 8 : hb;
+  const SX = bx(3) + cw / 2, x0 = Math.min(0, SX - 1.5 * SW - 4), x1 = Math.max(w, SX + 1.5 * SW + 4);   // the string centred on the centre column
+  let s = `<svg viewBox="${x0} 0 ${x1 - x0} ${h}" width="${x1 - x0}" height="${h}" style="width:${(x1 - x0) / (boxX(W - 1) + CELL + PADL) * 440}px">`;   // every chart at the first chart's scale
+  s += `<rect class="grp" x="${PADL - 8}" y="${PADT - 8}" width="${w - 2 * PADL + 16}" height="${hb - 2 * PADT + 16}" rx="8"/>`;
+  if (withString) readingsOf(q).forEach((g, i) => { const x = SX + (i - 1) * SW, digits = g.digit + '0'.repeat(n - 1);
+    const rails = [g.bits, ...Array(n - 1).fill(g.bits === '11' ? '11' : '00')].join(' ');
+    const top = n === 1 ? (g.top === 'bits' ? g.bits : g.digit) : g.top === 'bits' ? rails : digits;
+    const under = n === 1 ? (g.top === 'bits' ? g.digit : g.bits) : g.top === 'bits' ? digits : rails;
+    const fs = n > 1 && g.top === 'bits' ? ` style="font-size:${BITFONT[n]}px"` : '', us = UNDERFONT[n] ? ` style="font-size:${UNDERFONT[n]}px"` : '';
+    s += `<rect class="strcell" data-who="${g.who}" x="${x - SW / 2 + 4}" y="${SY}" width="${SW - 8}" height="112" rx="8"/>` +
+      `<text class="strt" data-top="${g.top}" x="${x}" y="${SY + 66}" text-anchor="middle"${fs}>${top}</text>` +
+      `<text class="strb" x="${x}" y="${SY + 98}" text-anchor="middle"${us}>${under}</text>`; });
+  for (let r = 0; r < 3; r++) COLS.forEach((col, c) => { const p = place(r, c), mid = col.side === 'C';
+    const hue = mid ? '' : ` style="fill:${css(triRgb(r, col.side))}"`;
+    s += `<rect class="cell${mid ? ' mid' : ''}" data-box="${hashOf(p)}" x="${bx(c)}" y="${rowY(r)}" width="${cw}" height="${CELL}"${hue}/>` +
+      `<text class="lab${mid ? ' mid' : ''}" x="${bx(c) + cw / 2}" y="${rowY(r) + CELL / 2 + 9}" text-anchor="middle">${wideOf(p, n)}</text>`; });
+  return s + `<rect class="cur" x="${bx(q.c) + 2}" y="${rowY(q.r) + 2}" width="${cw - 4}" height="${CELL - 4}"/></svg>`;
+}
+const H = { C: [0, 0], T: [0, -200], RT: [173.2, -100], RB: [173.2, 100], B: [0, 200], LB: [-173.2, 100], LT: [-173.2, -100] };   // on the big hex's lattice
+// the hex at each size (maxi: "keep this; then dupe it; then we englarge it ... instead of being 1 tri its 4 tris that make a
+// larger one; so the smaller one would be 0; while the larger is 00", "same file; i just asked to see both", then the next
+// layers, "the next even larger hex", to tri.html's depth): at n digits each triangle is drawn at every size up to 2^(n−1),
+// each the colour of the small one it holds at the hub, all lit with it, nested, the 0 within the 00 within the 000 and on;
+// the white sits on the largest (maxi: "why are the white and shit now doing the large purple part?"); the hex laid over
+// with its triangles' lines is twice the small one for one digit, and the hex's own size from two on
+const triAttr = m => ({ 1: 'data-tri', 2: 'data-bigtri', 4: 'data-bigtri4' })[m] || `data-tri${m}`;
+const overOf = n => n === 1 ? 2 : 2 ** (n - 1);
+function hexSvg(q, n) {
+  const S = 2 ** (n - 1), O = overOf(n), V = O * 200 + 80, k880 = V / 440;   // k880: how much smaller a unit draws than on the first hex
+  let h = `<svg class="${n >= 4 ? 'ns' : ''}" viewBox="${-V} ${-V} ${2 * V} ${2 * V}" width="${2 * V}" height="${2 * V}">`;
+  const col = COLS[q.c], sp = (k, m) => H[k].map(x => m * x).join(',');
+  for (let m = S; m >= 1; m /= 2) [0, 1, 2].forEach(r => ['L', 'R'].forEach(side => { const [a, b] = COMBROWS[r][side];
+    const lit = r === q.r && col.side !== 'C' ? (col.side === side ? ' bright' : ' dim') : '';
+    h += `<polygon class="tri${lit}" ${triAttr(m)}="${r}${side}" style="fill:${css(triRgb(r, side))}" points="0,0 ${sp(a, m)} ${sp(b, m)}"/>`; }));
+  h += bigHex(O);
+  if (col.side === 'C') ['L', 'R'].forEach(side => h += `<polygon class="tborder" data-border="${q.r}${side}" points="0,0 ${COMBROWS[q.r][side].map(k => sp(k, S)).join(' ')}"/>`);
+  if (n < 4) for (const [k, [x, y]] of Object.entries(H)) {   // the small hex's points and pole names, too small to read past three
+    h += `<circle class="pt" cx="${x}" cy="${y}" r="5"/>`;
+    if (k !== 'C') h += `<text class="pole" x="${x * 1.12}" y="${y * 1.12 + 6}" text-anchor="middle">${POLENAMES[k]}</text>`;
+  }
+  const k = pointOf(q); if (k) h += `<circle class="pt on" data-on="${k}" cx="${S * H[k][0]}" cy="${S * H[k][1]}" r="${n >= 4 ? 11 * k880 : 11}"/>`;
+  return h + '</svg>';
+}
+// the big hex laid over to look at (maxi: "just layer the big hex over top the visual here; i just want to look at it"): his
+// red outline round the hub, o times the small one, with its small triangles' lines, 9·o² + 3·o of them round 6·o² triangles;
+// each lattice point joined to its three neighbours ahead; nothing lit, nothing to click
+function bigHex(o) {
+  const u = [173.2, -100], v = [0, -200], at = (i, j) => [i * u[0] + j * v[0], i * u[1] + j * v[1]];
+  const inHex = (i, j) => Math.max(Math.abs(i), Math.abs(j), Math.abs(i + j)) <= o, f = x => x.toFixed(1);
+  let s = '<g class="big">';
+  for (let i = -o; i <= o; i++) for (let j = -o; j <= o; j++) if (inHex(i, j))
+    for (const [di, dj] of [[1, 0], [0, 1], [1, -1]]) if (inHex(i + di, j + dj)) { const a = at(i, j), b = at(i + di, j + dj);
+      s += `<line class="biglat" x1="${f(a[0])}" y1="${f(a[1])}" x2="${f(b[0])}" y2="${f(b[1])}"/>`; }
+  const BIG = [[0, 1], [1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1]].map(([i, j]) => at(o * i, o * j));   // T RT RB B LB LT
+  return s + `<polygon class="bighex" points="${BIG.map(p => p.map(f).join(',')).join(' ')}"/></g>`;
+}
+function draw() {
+  for (let n = 1; n <= NMAX; n++) {
+    document.getElementById(n === 1 ? 'boxes' : 'boxes' + n).innerHTML = boxesSvg(CUR, true, n);
+    document.getElementById(n === 1 ? 'hex' : 'hex' + n).innerHTML = hexSvg(CUR, n);
+  }
+  history.replaceState(null, '', hashOf(CUR));
+}
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'End'].includes(e.key)) return;
+  e.preventDefault(); CUR = move(CUR, e.key); draw();
+});
+for (const id of ['boxes', 'boxes2', 'boxes3', 'boxes4', 'boxes5', 'boxes6']) document.getElementById(id).addEventListener('click', e => { const t = e.target.closest('[data-box]'); if (t) { CUR = fromHash(t.dataset.box); draw(); } });
+draw();
+
+// ---- the selftest: real key and click events through the listeners above
+if (/selftest/.test(location.search)) {
+  let ok = 0, bad = 0; const fails = [];
+  const see = (what, cond) => { if (cond) ok++; else { bad++; fails.push(what); } };
+  const key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+  const on = () => (document.querySelector('#hex .pt.on') || { dataset: {} }).dataset.on;
+  key('End');
+  see('end is home, the centre 0: the hash #0, its row outlined on the hex', location.hash === '#0' && document.querySelectorAll('#hex .tborder').length === 2 && !on());
+  see('one block: three rows of 2 1 0, the centre, 0 1 2; centres 2 0 1', document.querySelectorAll('#boxes .cell').length === 21 &&
+    [...document.querySelectorAll('#boxes .lab')].map(t => t.textContent).join('') === '2102012' + '2100012' + '2101012');
+  key('ArrowRight');
+  see('right of home is the right 0, on the hub', location.hash === '#0.R0' && on() === 'C');
+  key('ArrowRight');
+  see('then the right 1, its triangle bottom corner', location.hash === '#0.R1' && on() === 'RB');
+  key('ArrowUp');
+  see('up: the 2 row right 1, the bottom corner of the 2 row right triangle', location.hash === '#2.R1' && on() === 'B');
+  key('ArrowUp');
+  see('up again wraps to the 1 row', location.hash === '#1.R1' && on() === 'RT');
+  document.querySelector('#boxes [data-box="#2.L2"]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  see('a click stands there: the 2 row left 2, the top corner', location.hash === '#2.L2' && on() === 'T');
+  const str = () => [...document.querySelectorAll('#boxes .strt')].map(t => t.textContent).join(' ') + ' / ' + [...document.querySelectorAll('#boxes .strb')].map(t => t.textContent).join(' ');
+  see('the bit string there: I its rails 10 over 2, it 0 over 11, you 01 over 1, the right 1 of the 1 row', str() === '10 0 01 / 2 11 1');
+  key('End');
+  see('the bit string at home: 0 0 0 over 11 11 11, I it you', str() === '0 0 0 / 11 11 11' &&
+    [...document.querySelectorAll('#boxes .strcell')].map(r => r.dataset.who).join(' ') === 'I it you');
+  key('ArrowRight');
+  see('on the right 0: I 00 over 0, it 0, you the left 0, 00 over 0', str() === '00 0 00 / 0 11 0');
+  see('the big hex laid over: one outline, twice the size, and the 42 lines of its 24 triangles', document.querySelectorAll('#hex .bighex').length === 1 &&
+    document.querySelectorAll('#hex .biglat').length === 42);
+  see('both: the hex as it was, no big triangles; beside it the copy enlarged, six big triangles each the colour of the small one it holds, the stood row lit on both',
+    document.querySelectorAll('#hex [data-bigtri]').length === 0 && document.querySelectorAll('#hex2 [data-bigtri]').length === 6 && document.querySelectorAll('#hex2 [data-tri]').length === 6 &&
+    [...document.querySelectorAll('#hex2 [data-bigtri]')].every(t => t.style.fill === document.querySelector(`#hex2 [data-tri="${t.dataset.bigtri}"]`).style.fill) &&
+    document.querySelector('#hex2 [data-bigtri="1R"]').classList.contains('bright') && document.querySelector('#hex2 [data-bigtri="1L"]').classList.contains('dim'));
+  const labs = id => [...document.querySelectorAll(`#${id} .lab`)].map(t => t.textContent).join('');
+  const labList = id => [...document.querySelectorAll(`#${id} .lab`)].map(t => t.textContent);
+  see('the chart duplicated beside the enlarged hex, double digits: each label its digit then 0 (the centre 00, the 2 row 20 10 00 20 00 10 20); no bit string; the same box stood on',
+    document.querySelectorAll('#boxes2 .cell').length === 21 && labList('boxes2').every((t, i) => t === labList('boxes')[i] + '0') &&
+    labList('boxes2').slice(0, 7).join(' ') === '20 10 00 20 00 10 20' && labList('boxes2')[10] === '00' && document.querySelectorAll('#boxes2 .strcell').length === 3 &&
+    document.querySelector('#boxes2 .cur').getAttribute('x') === document.querySelector('#boxes .cur').getAttribute('x') &&
+    document.querySelector('#boxes2 .cur').getAttribute('y') === document.querySelector('#boxes .cur').getAttribute('y'));
+  document.querySelector('#boxes2 [data-box="#1.L2"]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  see('a click on the copy stands there too', location.hash === '#1.L2');
+  const str2 = () => [...document.querySelectorAll('#boxes2 .strt')].map(t => t.textContent).join(' ') + ' / ' + [...document.querySelectorAll('#boxes2 .strb')].map(t => t.textContent).join(' ');
+  see('the double-digit string at the 1 row left 2, binary on top on a side box: I 10 00 over 20, it 00 over 11 11, you 01 00 over 10', str2() === '10 00 00 01 00 / 20 11 11 10');
+  const pt = id => { const c = document.querySelector(`#${id} .pt.on`); return [+c.getAttribute('cx'), +c.getAttribute('cy')]; };
+  see('the white on the enlarged hex sits on the big corner, twice as far out as on the small hex', (() => { const a = pt('hex'), b = pt('hex2');
+    return Math.abs(b[0] - 2 * a[0]) < 0.5 && Math.abs(b[1] - 2 * a[1]) < 0.5 && Math.hypot(...a) > 100; })());
+  const str3 = () => [...document.querySelectorAll('#boxes3 .strt')].map(t => t.textContent).join(' ') + ' / ' + [...document.querySelectorAll('#boxes3 .strb')].map(t => t.textContent).join(' ');
+  const labs3 = [...document.querySelectorAll('#boxes3 .lab')].map(t => t.textContent);
+  see('three digits: the chart each digit then 00 (the 2 row 200 100 000 200 000 100 200), and its string at the 1 row left 2: I 10 00 00 over 200, it 000 over 11 11 11, you 01 00 00 over 100',
+    document.querySelectorAll('#boxes3 .cell').length === 21 && labs3.every((t, i) => t === labList('boxes')[i] + '00') && labs3.slice(0, 7).join(' ') === '200 100 000 200 000 100 200' &&
+    str3() === '10 00 00 000 01 00 00 / 200 11 11 11 100');
+  see('the next hex: every triangle at four times, twice and once, nested; the white four times out; its lines 156, the 96 triangles of the hex four times the small',
+    document.querySelectorAll('#hex3 [data-bigtri4]').length === 6 && document.querySelectorAll('#hex3 [data-bigtri]').length === 6 && document.querySelectorAll('#hex3 [data-tri]').length === 6 &&
+    document.querySelectorAll('#hex3 .biglat').length === 156 && (() => { const a = pt('hex'), c = pt('hex3'); return Math.abs(c[0] - 4 * a[0]) < 0.5 && Math.abs(c[1] - 4 * a[1]) < 0.5; })());
+  const strN = n => [...document.querySelectorAll(`#boxes${n} .strt`)].map(t => t.textContent).join(' ') + ' / ' + [...document.querySelectorAll(`#boxes${n} .strb`)].map(t => t.textContent).join(' ');
+  see('four, five and six digits: each chart its digit then n − 1 zeros, and its string at the 1 row left 2, I its rails then 00s over the digits',
+    [4, 5, 6].every(n => { const z = '0'.repeat(n - 1), zz = Array(n - 1).fill('00').join(' '), cc = Array(n - 1).fill('11').join(' ');
+      const labs = [...document.querySelectorAll(`#boxes${n} .lab`)].map(t => t.textContent);
+      return document.querySelectorAll(`#boxes${n} .cell`).length === 21 && labs.every((t, i) => t === labList('boxes')[i] + z) &&
+        strN(n) === `10 ${zz} 0${z} 01 ${zz} / 2${z} 11 ${cc} 1${z}`; }));
+  see('the hexes to tri.html depth: at n digits the triangles nested at 2^(n-1) down to 1; the white 2^(n-1) out; lines 9o² + 3o for o 8, 16, 32 (600, 2352, 9312)',
+    [[4, 8], [5, 16], [6, 32]].every(([n, o]) => document.querySelectorAll(`#hex${n} .tri`).length === 6 * n && document.querySelectorAll(`#hex${n} .biglat`).length === 9 * o * o + 3 * o &&
+      (() => { const a = pt('hex'), c = pt('hex' + n); return Math.abs(c[0] - o * a[0]) < 1 && Math.abs(c[1] - o * a[1]) < 1; })()));
+  key('End');
+  see('at home: the double string 00 00 00 over 11 11 three times; the row outline on the big triangles there, the small ones here',
+    str2() === '00 00 00 / 11 11 11 11 11 11' && document.querySelectorAll('#hex2 .tborder').length === 2 &&
+    [...document.querySelectorAll('#hex2 .tborder')].every(t => t.getAttribute('points').includes('346.4')) &&
+    [...document.querySelectorAll('#hex .tborder')].every(t => !t.getAttribute('points').includes('346.4')) &&
+    str3() === '000 000 000 / 11 11 11 11 11 11 11 11 11' && [...document.querySelectorAll('#hex3 .tborder')].every(t => t.getAttribute('points').includes('692.8')) &&
+    [4, 5, 6].every(n => strN(n).startsWith(Array(3).fill('0'.repeat(n)).join(' ') + ' / ')) && document.querySelectorAll('#hex6 .tborder').length === 2 &&
+    [...document.querySelectorAll('#hex6 .tborder')].every(t => t.getAttribute('points').includes('5542.4')));
+  key('End');
+  document.getElementById('test').textContent = `selftest ${ok} ok, ${bad} FAIL` + (fails.length ? ': ' + fails.join('; ') : '');
+}
+</script>
+</body>
+</html>

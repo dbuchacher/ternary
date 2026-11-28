@@ -1,0 +1,484 @@
+<!doctype html>
+<!-- trit.html: one trit, the smallest unit: 0 home, 1 low, 2 high (its.md # three; 10-strings: one trit, what 11 means,
+     the three zeros). tabs:
+     a, values: the three stands 2 0 1, the cursor on one; beside it the value four ways (digit, signed, name, mark);
+        then its.md's poles, ⊤ over every value and F under: high carries ⊤ (bit 1), low carries F (bit 0), home no bit.
+     b, rails: one pair of bits on a 2x2 (the high rail lit on top, the low rail lit on the right); the reading of each
+        pattern under six declared shapes, the chosen column lit, the 11 column a meaning per shape; under it the step's
+        3x3 of rail xors, rows from, columns to: 00 hold, 01 or 10 paid, 11 the flip.
+     c, codecs: the trit on wires, dual rail, maxi's rails, 1-of-3, each wire on the row of the value it carries (two rails
+        leave home's row empty), lit or faint over three moments (from, between, to); t plays the step from silence (from home on dual rail, which has none); maxi's home lifts two rails and a read
+        caught between sees 10 or 01, a pole: the torn moment, hatched.
+     d, the tick: the strip 2 0 1 and past a gap the box 10; two bits count 00 01 10, then 11, which is 3, 10 in threes: the
+        lap counted, the carry. a toggles all time now: the lap closes to 0 and the box never lights.
+     keys: up down or 0 1 2 the value (left right too on values); arrows the pattern on rails; left right the moment on codecs,
+     t plays; left right the tick, a all time now; [ and ] step the tabs; end the start of the place, the tab kept.
+     the hash holds it all: tab.value.pattern.moment.tick.time, e.g. #c.0.11.1.0.line.
+     rules (seed.js): ORD NAME toSigned M CODECS readPair dualXor. house order 2 0 1; 0 green, 1 yellow, 2 peach; white the
+     cursor. zgen/check_trit.js runs the rules; ?selftest drives the keys and clicks and prints what held. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>one trit</title>
+<link rel="stylesheet" href="seed.css">
+<style>
+  main > .note { flex: 1 0 100%; max-width: none; }
+  svg { display: block; }
+  svg text, svg line, svg polyline, svg circle { pointer-events: none; }
+  svg text.p0, svg text.p1, svg text.p2 { stroke: none; }
+  svg .off { fill: var(--off); }
+  svg .hit { fill: transparent; }
+  svg [data-act] { cursor: pointer; }
+  svg .hole { fill: none; stroke: var(--faint); stroke-width: 1.5; stroke-dasharray: 5 4; }
+  svg .frame { fill: none; stroke: var(--faint); stroke-width: 1.5; }
+  svg text.dim { fill: var(--faint); }
+  svg text.gt { fill: var(--grey); }
+  svg text.digit { font-size: 48px; }
+  svg text.digit2 { font-size: 28px; }
+  svg text.way { font-size: 28px; }
+  svg text.pole { font-size: 38px; }
+  svg text.bits { font-size: 15px; }
+  svg text.cell { font-size: 13px; }
+  svg text.rowlab { font-size: 14px; }
+  svg text.head { font-size: 18px; }
+  svg text.title { font-size: 15px; }
+  svg text.read { font-size: 14px; }
+  svg .wire { stroke-width: 5; stroke-linecap: round; fill: none; }
+  svg .faintline { stroke: var(--faint); stroke-width: 3; }
+  svg .later { stroke: var(--faint); stroke-width: 2; stroke-dasharray: 2 7; }
+  svg .torn { stroke-width: 1; stroke-dasharray: 4 4; pointer-events: none; }
+  svg [data-dot] { pointer-events: none; }
+  svg .guide { stroke: var(--faint); stroke-width: 1; }
+  svg .guide.never { stroke-dasharray: 3 6; }
+  svg .path { fill: none; stroke: var(--grey); stroke-width: 2; }
+</style>
+</head>
+<body>
+<div id="bar"><a class="home" href="index.html">seed</a><h1>one trit</h1><div class="tabs"><button class="tab" data-tab="a">values</button><button class="tab" data-tab="b">rails</button><button class="tab" data-tab="c">codecs</button><button class="tab" data-tab="d">the tick</button></div><span class="keys"></span></div>
+<main></main>
+<div id="test"></div>
+<script src="seed.js"></script>
+<script>
+'use strict';
+// ---- rules
+// pure: nothing here touches the page, so node runs it too (zgen/check_trit.js). on screen 2 0 1, high on top and on the left.
+const HOUSE = SEED.ORD;
+const TABS = ['a', 'b', 'c', 'd'];
+
+// a, values: the value four ways; a bit is the trit with home deleted (its.md # three): high bit 1 the ceiling ⊤, low bit 0 the floor F
+const WAYS = ['digit', 'signed', 'name', 'mark'];
+function writeAs(v, way) {
+  const s = SEED.toSigned(v), sign = s > 0 ? '+' : s < 0 ? '−' : '';
+  if (way === 'digit') return String(v);
+  if (way === 'signed') return s === 0 ? '0' : sign + Math.abs(s);
+  if (way === 'name') return SEED.NAME[v];
+  return s === 0 ? '0' : sign;
+}
+const bitOf = v => (v === 0 ? null : (SEED.toSigned(v) + 1) / 2);
+const POLES = ['F', '⊤'];
+
+// b, rails: one pair of bits, read once its shape is declared
+const PATS = ['00', '01', '10', '11'];                                  // counting order
+const SHAPES = [['stand-dual', 'stand · dual rail'], ['stand-maxi', "stand · maxi's rails"], ['stand-split', 'stand · the split'],
+  ['step', 'step'], ['count', 'count'], ['gesture', 'gesture']];
+const READ = SHAPES.map(([shape]) => PATS.map(p => SEED.readPair(p, shape)));   // rows the shapes, columns the patterns
+const digitOfReading = r => (SEED.NAME.includes(r) ? SEED.NAME.indexOf(r) : /^[012]$/.test(r) ? +r : null);
+const twoLines = r => { const i = r.indexOf(': '), j = r.indexOf(' ('); return i > 0 ? [r.slice(0, i + 1), r.slice(i + 2)] : j > 0 ? [r.slice(0, j), r.slice(j + 1)] : [r]; };
+const PAD = [['10', '11'], ['00', '01']];                               // the 2x2: high rail lit on top, low rail lit on the right
+const movePat = (p, key) => ({ ArrowUp: '1' + p[1], ArrowDown: '0' + p[1], ArrowLeft: p[0] + '0', ArrowRight: p[0] + '1' })[key] || p;
+const XOR = HOUSE.map(x => HOUSE.map(y => SEED.dualXor(x, y)));         // the step's rails: rows from, columns to, both 2 0 1
+const xorKind = x => (x === '00' ? 'hold' : x === '11' ? 'flip' : 'paid');
+const xorCount = kind => XOR.flat().filter(x => xorKind(x) === kind).length;
+
+// c, codecs: the trit on wires; the step starts from silence, or from home where a codec has no silence (dual rail)
+const CODECKEYS = ['dual', 'maxi', 'oneHot'];
+const fromOf = key => SEED.CODECS[key].silence || SEED.CODECS[key].stand[0];
+const toOf = (key, v) => SEED.CODECS[key].stand[v];
+const risers = (key, v) => [...fromOf(key)].map((b, i) => (b !== toOf(key, v)[i] ? i : -1)).filter(i => i >= 0);
+const wireDigit = (key, i) => SEED.CODECS[key].stand.findIndex(p => p[i] === '1' && p.indexOf('1') === p.lastIndexOf('1'));
+const wiresTopDown = key => [...fromOf(key)].map((_, i) => i).sort((a, b) => HOUSE.indexOf(wireDigit(key, a)) - HOUSE.indexOf(wireDigit(key, b)));
+const MOMENTS = ['from', 'between', 'to'];
+function momentPats(key, v, m) {                                        // what a read can see at moment m: one pattern, or more when torn
+  const r = risers(key, v), a = fromOf(key), b = toOf(key, v);
+  if (m === 0) return [a];
+  if (m >= r.length) return [b];
+  return r.map(i => [...a].map((x, j) => (j === i ? b[j] : x)).join(''));   // one riser up, either one
+}
+const readOn = (key, p) => { const c = SEED.CODECS[key], v = c.stand.indexOf(p); return v >= 0 ? SEED.NAME[v] : p === c.silence ? 'silence' : 'never'; };
+
+// d, the tick: two bits count 00 01 10, then 11, which is 3, 10 in threes: the lap counted. all time now: the lap closes to 0
+const TICKS = 12, BOX = 3;
+const placeAt = (k, now) => (now ? SEED.M(k) : k % 4);
+const inThrees = n => n.toString(3);
+
+// the state, the keys, the hash
+const START = () => ({ tab: 'a', v: 0, pat: '00', m: 2, k: 0, now: false });
+function keyMove(st, key) {
+  const s = Object.assign({}, st);
+  if (key === 'End') return Object.assign(START(), { tab: st.tab });
+  if (key === '[' || key === ']') { s.tab = TABS[(TABS.indexOf(s.tab) + (key === ']' ? 1 : 3)) % 4]; return s; }
+  const up = HOUSE[(HOUSE.indexOf(s.v) + 2) % 3], down = HOUSE[(HOUSE.indexOf(s.v) + 1) % 3];
+  if (s.tab === 'a' || s.tab === 'c') {
+    if (/^[012]$/.test(key)) s.v = +key;
+    if (key === 'ArrowUp' || (s.tab === 'a' && key === 'ArrowLeft')) s.v = up;
+    if (key === 'ArrowDown' || (s.tab === 'a' && key === 'ArrowRight')) s.v = down;
+  }
+  if (s.tab === 'b') s.pat = movePat(s.pat, key);
+  if (s.tab === 'c') {
+    if (key === 'ArrowLeft') s.m = Math.max(0, s.m - 1);
+    if (key === 'ArrowRight') s.m = Math.min(2, s.m + 1);
+    if (key === 't') s.m = 0;
+  }
+  if (s.tab === 'd') {
+    if (key === 'ArrowRight') s.k = (s.k + 1) % TICKS;
+    if (key === 'ArrowLeft') s.k = (s.k + TICKS - 1) % TICKS;
+    if (key === 'a') s.now = !s.now;
+  }
+  return s;
+}
+const hashOf = s => [s.tab, s.v, s.pat, s.m, s.k, s.now ? 'now' : 'line'].join('.');
+function fromHash(h) {
+  const f = String(h || '').replace(/^#/, '').split('.'), s = START();
+  if (TABS.includes(f[0])) s.tab = f[0];
+  if (/^[012]$/.test(f[1] || '')) s.v = +f[1];
+  if (PATS.includes(f[2])) s.pat = f[2];
+  if (/^[012]$/.test(f[3] || '')) s.m = +f[3];
+  if (/^\d{1,2}$/.test(f[4] || '') && +f[4] < TICKS) s.k = +f[4];
+  if (f[5] === 'now' || f[5] === 'line') s.now = f[5] === 'now';
+  return s;
+}
+// ---- the page
+const NS = 'http://www.w3.org/2000/svg';
+const stage = document.querySelector('main'), bar = document.getElementById('bar');
+const KEYHINT = {
+  a: '↑ ↓ or 0 1 2 the value · [ ] tabs · end',
+  b: 'arrows the pattern · [ ] tabs · end',
+  c: '↑ ↓ or 0 1 2 the value · ← → the moment · t play · [ ] tabs · end',
+  d: '← → the tick · a all time now · [ ] tabs · end',
+};
+const NOTES = {
+  a: 'the trit is relative, the bits are absolute: high carries ⊤, low carries F, home no bit',
+  b: 'read a column down: 00 gives the three zeros (home, silence, hold), 11 a meaning for each shape',
+  c: "one wire rises on dual rail and 1-of-3; home on maxi's rails lifts two, and a read between sees a pole",
+  d: 'time as a line: 11 is 3, 10 in threes, the lap counted. all time now: the lap closes to 0',
+};
+function mk(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) if (attrs[k] !== undefined && attrs[k] !== null) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function tx(parent, x, y, s, cls, attrs) { const e = mk('text', Object.assign({ x, y, class: cls }, attrs || {}), parent); e.textContent = s; return e; }
+const ctr = extra => Object.assign({ 'text-anchor': 'middle' }, extra || {});
+const sheet = (w, h) => mk('svg', { width: w, height: h, viewBox: `0 0 ${w} ${h}` }, stage);
+
+let state = START(), playTimer = null;
+
+function draw() {
+  stage.textContent = '';
+  stage.dataset.tab = state.tab;
+  bar.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === state.tab));
+  bar.querySelector('.keys').textContent = KEYHINT[state.tab];
+  ({ a: drawValues, b: drawRails, c: drawCodecs, d: drawTick })[state.tab]();
+  const note = document.createElement('div');
+  note.className = 'note';
+  note.textContent = NOTES[state.tab];
+  stage.appendChild(note);
+  try { history.replaceState(null, '', '#' + hashOf(state)); } catch (err) { /* a page opened where history is shut keeps its hash */ }
+}
+
+// a: the strip, the four ways, the poles
+function drawValues() {
+  const cs = 116, top = 60, x0 = 24, colW = [90, 120, 132, 90];
+  const gx = x0 + cs + 26, gw = colW.reduce((a, b) => a + b, 0);
+  const colX = colW.map((w, j) => gx + colW.slice(0, j).reduce((a, b) => a + b, 0) + w / 2);
+  const px = gx + gw + 90, svg = sheet(px + 3 * cs + 100, top + 3 * cs + 16), y = r => top + r * cs;
+  tx(svg, x0 + cs / 2 - 3, top - 18, 'trit', 'lab', ctr());
+  WAYS.forEach((w, j) => tx(svg, colX[j], top - 18, w, 'lab', ctr()));
+  HOUSE.forEach((v, r) => {
+    mk('rect', { x: x0, y: y(r) + 3, width: cs - 6, height: cs - 6, rx: 8, class: 'd' + v, 'data-act': 'v', 'data-v': v, 'data-cell': 'strip' }, svg);
+    tx(svg, x0 + cs / 2 - 3, y(r) + cs / 2 + 17, String(v), 'digit', ctr());
+    mk('rect', { x: gx, y: y(r) + 3, width: gw, height: cs - 6, rx: 8, class: 'off', 'data-act': 'v', 'data-v': v }, svg);
+    WAYS.forEach((w, j) => tx(svg, colX[j], y(r) + cs / 2 + 10, writeAs(v, w), 'way p' + v, ctr({ 'data-way': w, 'data-v': v })));
+  });
+  mk('rect', { x: x0 - 5, y: y(HOUSE.indexOf(state.v)) - 2, width: gx + gw - x0 + 10, height: cs + 4, rx: 11, class: 'cur', 'data-cur': state.v }, svg);
+  // the poles: ⊤ the ceiling over every value, F the floor under; a value and the pole it carries are one block
+  HOUSE.forEach((v, c) => {
+    const x = px + c * cs, b = bitOf(v), r0 = b === 1 ? 0 : 1, rows = b === null ? 1 : 2;
+    mk('rect', { x: x + 3, y: y(r0) + 3, width: cs - 6, height: rows * cs - 6, rx: 8, class: 'd' + v, 'data-act': 'v', 'data-v': v, 'data-cell': 'poles' }, svg);
+    tx(svg, x + cs / 2, y(1) + cs / 2 + 17, String(v), 'digit', ctr());
+    [[0, 1], [2, 0]].forEach(([r, bit]) => {
+      const lit = b === bit;
+      if (!lit) mk('rect', { x: x + 8, y: y(r) + 8, width: cs - 16, height: cs - 16, rx: 6, class: 'hole' }, svg);
+      tx(svg, x + cs / 2, y(r) + cs / 2 + 13, POLES[bit], lit ? 'pole' : 'pole dim', ctr({ 'data-pole': POLES[bit], 'data-v': v, 'data-lit': lit ? 1 : 0 }));
+      tx(svg, x + cs - 14, y(r) + cs - 14, String(bit), lit ? 'lab' : 'lab dim', { 'text-anchor': 'end' });
+    });
+  });
+  mk('rect', { x: px + HOUSE.indexOf(state.v) * cs - 2, y: y(0) - 2, width: cs + 4, height: 3 * cs + 4, rx: 11, class: 'cur', 'data-cur': state.v }, svg);
+  [['absolute', 0], ['relative', 1], ['absolute', 2]].forEach(([w, r]) => tx(svg, px + 3 * cs + 14, y(r) + cs / 2 + 5, w, 'lab'));
+}
+
+// b: a pattern drawn as its two rails, the high rail over the low, each lit or faint, its bits between
+function glyph(svg, x, y, w, h, bits, fs, attrs) {
+  const g = mk('g', attrs || {}, svg);
+  mk('rect', { x, y, width: w, height: h, rx: 7, class: 'off' }, g);
+  [[0, 2, y + h * 0.2], [1, 1, y + h * 0.8]].forEach(([i, d, ly]) =>
+    mk('line', { x1: x + 10, x2: x + w - 10, y1: ly, y2: ly, class: bits[i] === '1' ? 'wire p' + d : 'wire faintline' }, g));
+  tx(g, x + w / 2, y + h / 2 + fs * 0.36, bits, 'bits', ctr({ style: `font-size:${fs}px` }));
+  return g;
+}
+function drawRails() {
+  const pc = 96, ox = 52, oy = 64;
+  const pad = sheet(ox + 2 * pc + 12, oy + 2 * pc + 50);
+  PAD.forEach((row, r) => row.forEach((p, c) => glyph(pad, ox + c * pc + 4, oy + r * pc + 4, pc - 8, pc - 8, p, 30, { 'data-act': 'pat', 'data-pat': p, 'data-pad': r + '' + c })));
+  const pr = PAD.findIndex(row => row.includes(state.pat)), pq = PAD[pr].indexOf(state.pat);
+  mk('rect', { x: ox + pq * pc, y: oy + pr * pc, width: pc, height: pc, rx: 10, class: 'cur', 'data-cur': state.pat }, pad);
+  ['1', '0'].forEach((b, r) => tx(pad, ox - 10, oy + r * pc + pc / 2 + 5, b, 'lab', ctr()));
+  ['0', '1'].forEach((b, c) => tx(pad, ox + c * pc + pc / 2, oy + 2 * pc + 18, b, 'lab', ctr()));
+  tx(pad, ox - 32, oy + pc, 'high rail', 'lab', ctr({ transform: `rotate(-90 ${ox - 32} ${oy + pc})` }));
+  tx(pad, ox + pc, oy + 2 * pc + 40, 'low rail', 'lab', ctr());
+
+  const lw = 204, cw = 200, rh = 50, hh = 64, xs = 62, xx = lw + 34, xy = hh + SHAPES.length * rh + 54;
+  const grid = sheet(lw + 4 * cw + 8, xy + 3 * xs + 10);
+  PATS.forEach((p, j) => glyph(grid, lw + j * cw + (cw - 88) / 2, 6, 88, 50, p, 18, { 'data-act': 'pat', 'data-pat': p }));
+  SHAPES.forEach(([shape, name], i) => {
+    const yy = hh + i * rh;
+    tx(grid, lw - 12, yy + rh / 2 + 5, name, 'rowlab', { 'text-anchor': 'end' });
+    PATS.forEach((p, j) => {
+      const r = READ[i][j], d = digitOfReading(r), ls = twoLines(r);
+      const g = mk('g', { 'data-act': 'pat', 'data-pat': p, 'data-shape': shape, 'data-read': r }, grid);
+      mk('rect', { x: lw + j * cw + 3, y: yy + 3, width: cw - 6, height: rh - 6, rx: 6, class: d === null ? 'off' : 'd' + d }, g);
+      ls.forEach((s, n) => tx(g, lw + j * cw + cw / 2, yy + rh / 2 + 5 + (n - (ls.length - 1) / 2) * 15, s, 'cell', ctr()));
+    });
+  });
+  mk('rect', { x: lw + PATS.indexOf(state.pat) * cw, y: 2, width: cw, height: hh + SHAPES.length * rh, rx: 9, class: 'cur', 'data-cur': state.pat }, grid);
+  // the step, every pair of stands: the xor of their dual rails, rows from, columns to
+  tx(grid, lw - 12, xy + 1.5 * xs + 5, 'step, every pair', 'rowlab', { 'text-anchor': 'end' });
+  tx(grid, xx - 16, xy - 12, 'from', 'lab', ctr());
+  tx(grid, xx + 3 * xs + 10, xy - 12, 'to', 'lab');
+  HOUSE.forEach((v, i) => {
+    tx(grid, xx + i * xs + xs / 2, xy - 12, String(v), 'head p' + v, ctr());
+    tx(grid, xx - 16, xy + i * xs + xs / 2 + 6, String(v), 'head p' + v, ctr());
+  });
+  XOR.forEach((row, r) => row.forEach((x, c) => {
+    glyph(grid, xx + c * xs + 3, xy + r * xs + 3, xs - 6, xs - 6, x, 15, { 'data-act': 'pat', 'data-pat': x, 'data-xor': x, 'data-kind': xorKind(x), 'data-from': HOUSE[r], 'data-to': HOUSE[c] });
+    if (x === state.pat) mk('rect', { x: xx + c * xs, y: xy + r * xs, width: xs, height: xs, rx: 9, class: 'cur', 'data-curx': x }, grid);
+  }));
+  [['00', 'hold'], ['01 10', 'paid'], ['11', 'flip']].forEach(([bits, kind], n) => {
+    const ly = xy + 30 + n * 50, lx = xx + 3 * xs + 48;
+    tx(grid, lx, ly, bits, 'bits');
+    tx(grid, lx + 64, ly, kind === 'flip' ? 'the flip' : kind, 'lab');
+    tx(grid, lx + 150, ly, String(xorCount(kind)), 'bits', { 'data-count': kind });
+  });
+}
+
+// c: the strip, then each codec's wires over the three moments
+function drawCodecs() {
+  const cs = 64, top = 84, strip = sheet(88, top + 3 * cs + 10);
+  HOUSE.forEach((v, r) => {
+    mk('rect', { x: 14, y: top + r * cs + 3, width: cs - 6, height: cs - 6, rx: 7, class: 'd' + v, 'data-act': 'v', 'data-v': v, 'data-cell': 'strip' }, strip);
+    tx(strip, 14 + cs / 2 - 3, top + r * cs + cs / 2 + 10, String(v), 'digit2', ctr());
+  });
+  mk('rect', { x: 9, y: top + HOUSE.indexOf(state.v) * cs - 2, width: cs + 4, height: cs + 4, rx: 10, class: 'cur', 'data-cur': state.v }, strip);
+  CODECKEYS.forEach(codecPanel);
+}
+function codecPanel(key) {
+  const code = SEED.CODECS[key], wires = wiresTopDown(key), lh = 64, sw = 104, x0 = 40, top = 84;
+  const lanesEnd = top + 3 * lh, H = lanesEnd + 84, svg = sheet(x0 + 3 * sw + 14, H);   // a wire on its value's row: two rails leave home's row empty
+  svg.setAttribute('data-codec', key);
+  const defs = mk('defs', {}, svg);
+  [0, 1, 2].forEach(d => { const pt = mk('pattern', { id: `hatch-${key}-${d}`, width: 7, height: 7, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, defs); mk('rect', { width: 2.5, height: 7, class: 'p' + d }, pt); });
+  tx(svg, x0, 22, code.name, 'title');
+  tx(svg, x0, 42, code.silence ? 'silence ' + code.silence : 'no silence: ' + fromOf(key) + ' is home', 'lab');
+  const pats = MOMENTS.map((_, m) => momentPats(key, state.v, m));
+  MOMENTS.forEach((name, m) => {
+    mk('rect', { x: x0 + m * sw, y: top - 22, width: sw, height: H - top + 18, class: 'hit', 'data-act': 'm', 'data-m': m }, svg);
+    tx(svg, x0 + m * sw + sw / 2, top - 6, name, 'lab', ctr());
+  });
+  wires.forEach(w => {
+    const d = wireDigit(key, w), ylo = top + HOUSE.indexOf(d) * lh + lh - 14, yhi = ylo - 28;
+    tx(svg, x0 - 18, ylo - 8, String(d), 'head p' + d, ctr());
+    let prev = null;
+    MOMENTS.forEach((_, m) => {
+      const xa = x0 + m * sw, xb = xa + sw;
+      if (m > state.m) { mk('line', { x1: xa + 6, x2: xb - 6, y1: ylo, y2: ylo, class: 'later' }, svg); prev = null; return; }
+      const levels = new Set(pats[m].map(p => p[w]));
+      if (levels.size > 1) { mk('rect', { x: xa + 3, y: yhi, width: sw - 6, height: ylo - yhi, class: 'torn p' + d, style: `fill:url(#hatch-${key}-${d})`, 'data-torn': d }, svg); prev = null; return; }
+      const up = levels.has('1');
+      if (prev !== null && prev !== up) mk('line', { x1: xa, x2: xa, y1: ylo, y2: yhi, class: 'wire p' + d }, svg);
+      mk('line', { x1: xa + (m ? 0 : 4), x2: xb - (m === 2 ? 4 : 0), y1: up ? yhi : ylo, y2: up ? yhi : ylo, class: up ? 'wire p' + d : 'wire faintline', 'data-wire': d, 'data-m': m, 'data-lit': up ? 1 : 0 }, svg);
+      prev = up;
+    });
+  });
+  MOMENTS.forEach((_, m) => {
+    if (m > state.m) return;
+    const cx = x0 + m * sw + sw / 2;
+    pats[m].forEach((p, i) => {
+      const r = readOn(key, p), d = SEED.NAME.indexOf(r);
+      tx(svg, cx, lanesEnd + 20 + i * 38, p, 'bits', ctr({ 'data-bits': p, 'data-m': m }));
+      tx(svg, cx, lanesEnd + 37 + i * 38, r, d >= 0 ? 'read p' + d : 'read gt', ctr({ 'data-read': r, 'data-m': m }));
+    });
+  });
+  mk('rect', { x: x0 + state.m * sw, y: top - 24, width: sw, height: H - top + 20, rx: 9, class: 'cur', 'data-curm': state.m }, svg);
+}
+
+// d: the box past a gap, the strip, and the ticks laid out
+function drawTick() {
+  const cs = 66, x0 = 28, top = 44, gap = 26, tw = 68, bw = cs - 6;
+  const yRow = r => top + cs + gap + r * cs, yOf = p => (p === BOX ? top : yRow(HOUSE.indexOf(p)));
+  const t0 = x0 + cs + 200, H = yRow(3) + 56, svg = sheet(t0 + TICKS * tw + 16, H);
+  const here = placeAt(state.k, state.now), lit = here === BOX;
+  // the box: 11, which is 3, 10 in threes; lit only as the lap is counted
+  if (lit) [1, 0].forEach((d, i) => mk('rect', { x: x0 + i * bw / 2, y: top + 3, width: bw / 2, height: bw, class: 'd' + d }, svg));
+  mk('rect', { x: x0, y: top + 3, width: bw, height: bw, class: state.now ? 'hole' : 'frame', 'data-box': lit ? 'lit' : 'dark' }, svg);
+  [...inThrees(BOX)].forEach((ch, i) => tx(svg, x0 + bw / 4 + i * bw / 2, top + cs / 2 + 10, ch, lit ? 'digit2' : 'digit2 dim', ctr()));
+  HOUSE.forEach((v, r) => {
+    mk('rect', { x: x0, y: yRow(r) + 3, width: bw, height: bw, rx: 8, class: 'd' + v }, svg);
+    tx(svg, x0 + bw / 2, yRow(r) + cs / 2 + 10, String(v), 'digit2', ctr());
+  });
+  [BOX, ...HOUSE].forEach(p => tx(svg, x0 + cs + 8, yOf(p) + cs / 2 + 5, PATS[p], p === here ? 'bits' : 'bits gt'));
+  twoLines(SEED.readPair(PATS[BOX], 'count')).forEach((s, i) => tx(svg, x0 + cs + 40, top + cs / 2 - 3 + i * 17, s, lit ? 'cell' : 'cell gt'));
+  mk('rect', { x: x0 - 5, y: yOf(here) - 2, width: bw + 10, height: bw + 10, rx: here === BOX ? 4 : 11, class: 'cur', 'data-cur': here }, svg);
+  // the ticks
+  tx(svg, t0 + 8, 18, state.now ? 'all time now: the lap closes to 0' : 'time laid as a line: the lap counted', 'lab', { 'data-mode': state.now ? 'now' : 'line' });
+  [BOX, ...HOUSE].forEach(p => mk('line', { x1: t0, x2: t0 + TICKS * tw, y1: yOf(p) + cs / 2, y2: yOf(p) + cs / 2, class: p === BOX && state.now ? 'guide never' : 'guide' }, svg));
+  const dots = [...Array(TICKS).keys()].map(j => ({ j, p: placeAt(j, state.now), x: t0 + j * tw + tw / 2 }));
+  mk('polyline', { points: dots.map(o => o.x + ',' + (yOf(o.p) + cs / 2)).join(' '), class: 'path' }, svg);
+  dots.forEach(o => {
+    const cy = yOf(o.p) + cs / 2;
+    mk('rect', { x: t0 + o.j * tw, y: top - 4, width: tw, height: H - top, class: 'hit', 'data-act': 'k', 'data-k': o.j }, svg);
+    if (o.p === BOX) { const g = mk('g', { 'data-dot': BOX }, svg); [1, 0].forEach((d, i) => mk('rect', { x: o.x - 10 + i * 10, y: cy - 8, width: 10, height: 16, class: 'p' + d }, g)); }
+    else mk('circle', { cx: o.x, cy, r: 8, class: 'p' + o.p, 'data-dot': o.p }, svg);
+    tx(svg, o.x, H - 30, String(o.j), o.j === state.k ? 'bits' : 'lab', ctr());
+    tx(svg, o.x, H - 10, PATS[o.p], o.j === state.k ? 'bits' : 'cell gt', ctr());
+  });
+  const me = dots[state.k];
+  mk('circle', { cx: me.x, cy: yOf(me.p) + cs / 2, r: 15, class: 'cur', 'data-curk': state.k }, svg);
+}
+
+// the play: t sets the first moment, then the wires rise a moment at a time
+function playStep() { if (state.m < 2) { state.m++; draw(); } if (state.m >= 2) stopPlay(); }
+function stopPlay() { if (playTimer !== null) { clearInterval(playTimer); playTimer = null; } }
+function startPlay() { stopPlay(); playTimer = setInterval(playStep, 700); }
+function load() { stopPlay(); state = fromHash(location.hash); draw(); }
+
+const KEYS = ['End', '[', ']', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', '0', '1', '2', 't', 'a'];
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || !KEYS.includes(e.key)) return;
+  e.preventDefault();
+  stopPlay();
+  state = keyMove(state, e.key);
+  draw();
+  if (e.key === 't' && state.tab === 'c') startPlay();
+});
+stage.addEventListener('click', e => {
+  const t = e.target.closest('[data-act]');
+  if (!t) return;
+  stopPlay();
+  const act = t.dataset.act;
+  if (act === 'v') state.v = +t.dataset.v;
+  if (act === 'pat') state.pat = t.dataset.pat;
+  if (act === 'm') state.m = +t.dataset.m;
+  if (act === 'k') state.k = +t.dataset.k;
+  draw();
+});
+bar.addEventListener('click', e => { const b = e.target.closest('.tab'); if (!b) return; stopPlay(); state.tab = b.dataset.tab; draw(); });
+window.addEventListener('hashchange', () => { if (hashOf(fromHash(location.hash)) !== hashOf(state)) load(); });
+load();
+
+// ---- the selftest: real key and click events through the listeners above, then what was drawn
+if (/selftest/.test(location.search)) {
+  const out = [], opened = location.hash;
+  let okN = 0, badN = 0;
+  const ok = (name, c) => { if (c) okN++; else badN++; out.push((c ? 'ok   ' : 'FAIL ') + name); };
+  const key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+  const click = el => { if (el) el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); return !!el; };
+  const one = s => document.querySelector(s), all = s => [...document.querySelectorAll(s)];
+  const onTab = () => one('#bar .tab.on').dataset.tab;
+  const curs = () => all('main [data-cur]').map(e => e.dataset.cur);
+  try {
+    history.replaceState(null, '', '#' + hashOf(START())); load();
+    // the tabs
+    ok('four tabs, values on at the start', all('#bar .tab').length === 4 && onTab() === 'a' && stage.dataset.tab === 'a');
+    key(']'); ok('] steps to rails', onTab() === 'b' && stage.dataset.tab === 'b');
+    key('['); key('['); ok('[ twice laps back to the tick', onTab() === 'd');
+    click(one('#bar .tab[data-tab="a"]')); ok('a click on the values tab', onTab() === 'a');
+    // a, values
+    const order = all('main rect[data-cell="strip"]').sort((p, q) => p.getAttribute('y') - q.getAttribute('y')).map(r => r.dataset.v).join('');
+    ok('the strip stands 2 0 1, high on top', order === '201');
+    ok('the cursor starts at home, on the strip and the poles', curs().join() === '0,0');
+    key('ArrowUp'); ok('up from home is high', curs().join() === '2,2');
+    key('ArrowUp'); ok('up from high laps to low', curs().join() === '1,1');
+    key('ArrowDown'); ok('down from low laps to high', curs().join() === '2,2');
+    key('ArrowRight'); ok('right goes down the house order: high to home', curs().join() === '0,0');
+    key('1'); ok('key 1 stands on low', curs().join() === '1,1');
+    const ways = v => WAYS.map(w => one(`main text[data-way="${w}"][data-v="${v}"]`).textContent).join(' ');
+    ok('written four ways: 2 +1 high +, 0 0 home 0, 1 −1 low −', ways(2) === '2 +1 high +' && ways(0) === '0 0 home 0' && ways(1) === '1 −1 low −');
+    const lit = all('main text[data-pole][data-lit="1"]').map(e => e.dataset.v + e.dataset.pole).sort().join(' ');
+    ok('high carries ⊤, low carries F, home no pole', lit === '1F 2⊤' && all('main text[data-pole]').length === 6);
+    click(one('main rect[data-cell="poles"][data-v="2"]')); ok('a click on the poles stands on 2', curs().join() === '2,2' && location.hash.startsWith('#a.2.'));
+    // b, rails
+    key(']');
+    ok('the pad holds the four patterns, 10 11 over 00 01', all('main g[data-pad]').sort((p, q) => p.dataset.pad.localeCompare(q.dataset.pad)).map(g => g.dataset.pat).join(' ') === '10 11 00 01');
+    click(one('main g[data-pad][data-pat="11"]'));
+    ok('a click on 11 lights its column', curs().join() === '11,11');
+    const column = p => all(`main g[data-shape][data-pat="${p}"]`);
+    const col11 = column('11');
+    ok('the 11 column reads each shape as seed.js says', col11.length === 6 && col11.every((g, i) => g.textContent.replace(/\s/g, '') === SEED.readPair('11', SHAPES[i][0]).replace(/\s/g, '')));
+    ok('11: six shapes, six readings, never home the hub the flip the carry both keys', new Set(col11.map(g => g.dataset.read)).size === 6);
+    ok('the 00 column holds the three zeros: home, silence, hold', ['home', 'silence', 'hold'].every(z => column('00').some(g => g.dataset.read === z)));
+    const kinds = k => all(`main g[data-kind="${k}"]`).length;
+    ok('the step 3x3: 3 holds, 4 paid, 2 flips', kinds('hold') === 3 && kinds('paid') === 4 && kinds('flip') === 2);
+    ok('11 outlines the two flips, low to high and high to low', all('main rect[data-curx]').length === 2 && all('main g[data-xor="11"]').map(g => g.dataset.from + g.dataset.to).sort().join() === '12,21');
+    key('ArrowDown'); ok('down drops the high rail: 01', curs()[0] === '01' && all('main rect[data-curx]').length === 2);
+    key('ArrowLeft'); ok('left drops the low rail: 00, the three holds outlined', curs()[0] === '00' && all('main rect[data-curx]').length === 3);
+    key('ArrowUp'); ok('up lifts the high rail: 10', curs()[0] === '10');
+    key('ArrowUp'); ok('up again stays', curs()[0] === '10');
+    // c, codecs
+    key(']'); key('0');
+    const reads = (c, m) => all(`main svg[data-codec="${c}"] text[data-read][data-m="${m}"]`).map(e => e.textContent).join(' ');
+    const litW = (c, m) => all(`main svg[data-codec="${c}"] line[data-lit="1"][data-m="${m}"]`).map(e => e.dataset.wire).sort().join(' ');
+    const moment = () => all('main rect[data-curm]').map(e => e.dataset.curm).join();
+    ok('three codecs: dual rail, maxi\'s rails, 1-of-3', all('main svg[data-codec]').map(s => s.dataset.codec).join() === 'dual,maxi,oneHot');
+    ok('the wires stand 2 1, 2 1, 2 0 1 top down', ['dual', 'maxi', 'oneHot'].map(c => all(`main svg[data-codec="${c}"] text.head`).map(e => e.textContent).join('')).join() === '21,21,201');
+    key('t');
+    ok('t plays from the first moment, silence where a codec has it', moment() === '0,0,0' && reads('dual', 0) === 'home' && reads('maxi', 0) === 'silence' && reads('oneHot', 0) === 'silence' && playTimer !== null);
+    playStep();
+    ok('between: home on maxi\'s rails is torn, a read sees high or low', moment() === '1,1,1' && reads('maxi', 1) === 'high low' && all('main svg[data-codec="maxi"] [data-torn]').length === 2);
+    ok('between: dual rail moves nothing at home, 1-of-3 has lifted its home wire', reads('dual', 1) === 'home' && litW('dual', 1) === '' && litW('oneHot', 1) === '0' && reads('oneHot', 1) === 'home');
+    playStep();
+    ok('to: maxi\'s home lights both rails, the play stops', moment() === '2,2,2' && litW('maxi', 2) === '1 2' && reads('maxi', 2) === 'home' && playTimer === null);
+    key('ArrowLeft'); key('1');
+    ok('low: one wire on every codec, nothing torn', moment() === '1,1,1' && all('main [data-torn]').length === 0 && ['dual', 'maxi', 'oneHot'].every(c => litW(c, 1) === '1' && reads(c, 1) === 'low'));
+    key('ArrowLeft'); key('ArrowLeft'); ok('left stops at the first moment', moment() === '0,0,0' && all('main line.later').length > 0);
+    click(one('main svg[data-codec="maxi"] rect[data-act="m"][data-m="2"]')); ok('a click on a moment stands there', moment() === '2,2,2');
+    // d, the tick
+    key(']');
+    const box = () => one('main rect[data-box]').dataset.box;
+    ok('the tick starts at home, the box dark', box() === 'dark' && curs().join() === '0');
+    key('ArrowRight'); key('ArrowRight'); ok('two ticks: 01 then 10, high', curs().join() === '2' && box() === 'dark');
+    key('ArrowRight'); ok('the third: 11, which is 3, 10 in threes, the box lights', curs().join() === '3' && box() === 'lit');
+    ok('twelve ticks on a line carry three times', all('main [data-dot="3"]').length === 3 && one('main [data-mode]').dataset.mode === 'line');
+    key('ArrowRight'); ok('then home again', curs().join() === '0' && box() === 'dark');
+    key('ArrowLeft'); key('a'); ok('all time now: the same tick is home, the lap closed to 0', curs().join() === '0' && box() === 'dark' && one('main [data-mode]').dataset.mode === 'now');
+    let dark = true;
+    for (let i = 0; i < TICKS; i++) { key('ArrowRight'); if (box() !== 'dark' || all('main [data-dot="3"]').length) dark = false; }
+    ok('all time now: twelve ticks and the 11 box never lights', dark);
+    click(one('main rect[data-act="k"][data-k="5"]')); ok('a click on tick 5, all time now, stands on 2', one('main [data-curk]').dataset.curk === '5' && curs().join() === '2');
+    key('End'); ok('end: the start again, the tab kept', onTab() === 'd' && curs().join() === '0' && one('main [data-mode]').dataset.mode === 'line');
+    // the hash: the whole state, and a refresh restores it
+    const probe = { tab: 'c', v: 0, pat: '01', m: 1, k: 7, now: true };
+    history.replaceState(null, '', '#' + hashOf(probe)); load();
+    ok('the hash restores the whole state: codecs at the torn moment', onTab() === 'c' && hashOf(state) === hashOf(probe) && curs().join() === '0' && moment() === '1,1,1' && all('main [data-torn]').length === 2);
+    history.replaceState(null, '', '#b.9.xx'); window.dispatchEvent(new HashChangeEvent('hashchange'));
+    ok('a hash out of range falls back part by part', onTab() === 'b' && state.v === 0 && state.pat === '00');
+  } catch (err) {
+    ok('the selftest ran through: ' + err.message, false);
+  }
+  history.replaceState(null, '', opened || '#' + hashOf(START())); load();
+  document.getElementById('test').textContent = out.join('\n') + `\n${okN} ok, ${badN} fail`;
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,906 @@
+<!doctype html>
+<!-- factory.html: the map is code. maxi (10-13): "we are making a programming languague that is geometic shapes; and these
+     geomentric shapes are actually bits and trits and shit underneath", "a map and the map will be code", "think of it
+     ending up looking like a factorio game". a floor of tiles; trits ride it as tokens, a cell a tick.
+     the tiles: a belt carries its token a cell a tick and sends its trit through one of the six as it comes on, the plain
+     belt the pass; a drum is a ring of the six turning a slot a tick (a walker, a clock the data runs through); a fork sends
+     0 straight on, 2 to or's side (its left), 1 to and's side (its right); a cross lets two lines run over each other; a copy
+     puts its token out twice, straight on and to its left; a sum takes one from behind and one from its left side and puts
+     out a + b, the medium's sum; a source is a drum of trits; a sink keeps the tape, the run's log.
+     a tick: every token picks its way; one token onto a cell a tick, straight on first, then from the left side, then the
+     right, then the older; it moves if its cell is free after the tick, a ring of tokens turning together, two never
+     trading cells head-on; copies and sums wait for their tokens and for room; a token that cannot move waits, so
+     back-pressure loses nothing. the god view: every tile's possible trits read from the map alone.
+     tabs. a the factory: the floor (16 x 10), the tools (each of the six with its strip, where 2, 0, 1 land), the cell under
+     the cursor (what it does, what the god view says it can carry), the tapes at the foot; the run is read from the floor
+     and the tick, so an edit re-reads it at the same tick (designing, time law 9). b presets: seven machines on their own
+     boards, live, each tape running out beside its sink: a wire; two steps fold into one; a fork sorts; a loop is a clock;
+     fizzbuzz takes two lines; a running sum; the walker, built (five copies hold the window, five flips holding home, five
+     sums, a sixth copy to the tape), its tape over seed.js's walker from 000001. c design and run: one line of the six;
+     left of it every input at once, re-read in place on an edit (dc, the god view); right of it the run, one token a
+     tick, a log that only grows, the edit one more entry in it (ac/t).
+     keys: [ ] the tabs; end the start (on a: the run's start, then the start floor); space runs and pauses; n one tick.
+     a: arrows the cursor; 1 to 6 the six (i'm it's doing done going gone), 7 fork, 8 copy, 9 sum, 0 drum, s source,
+     t sink, c cross; enter puts the tile or turns it, x clears, a click puts; g the god view. b: arrows pick; 1 to 7, enter
+     or a click load a machine onto the floor. c: up down walk the line; left right turn its step (an edit), 1 to 6 set it;
+     n a tick of the run; a click picks a step. the hash holds the tab, the floor and every tab's place and tick.
+     rules: seed.js for every computation (nineMap, nineName, M, ORD, walkerStep); the page's pure rules sit in one block
+     ahead of the page part. ?selftest drives the keys and clicks and prints ok or FAIL; zgen/check_factory.js holds the
+     rules to the page's counts under node. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>the map is code</title>
+<link rel="stylesheet" href="seed.css">
+<style>
+  svg { display: block; }
+  .note { max-width: none; }
+  .row { display: flex; gap: 26px; align-items: flex-start; flex-wrap: wrap; }
+  svg .tiny { font-size: 11px; fill: var(--grey); }
+  svg .lbl { font-size: 13px; fill: var(--ink); }
+  svg text.p0, svg text.p1, svg text.p2, svg tspan.p0, svg tspan.p1, svg tspan.p2 { stroke: none; }
+  svg text.halo, svg text.halo tspan { paint-order: stroke; stroke: var(--dark); stroke-width: 3px; stroke-linejoin: round; }
+  svg .cellbg { fill: none; stroke: var(--faint); stroke-width: 1; opacity: .55; }
+  svg .tok { stroke: var(--dark); stroke-width: 1.5; }
+  svg .ln { fill: none; }
+  @keyframes slide { from { transform: translate(var(--fx), var(--fy)); } }
+  svg .tok.sl { animation: slide 150ms linear; }
+  [data-click] { cursor: pointer; }
+  #gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 30px; width: 100%; }
+  #gallery .col { display: flex; flex-direction: column; gap: 14px; }
+  #gallery .wide { grid-column: 1 / -1; }
+  .board { border-radius: 6px; padding: 4px 6px; outline: 2px solid transparent; }
+  .board.on { outline-color: var(--hi); }
+  .board .name { font: 13px var(--mono); color: var(--grey); margin-bottom: 4px; }
+  .board .name b { color: var(--ink); font-weight: normal; margin-right: 8px; }
+  #test { columns: 3; column-gap: 28px; }
+</style>
+</head>
+<body>
+<div id="bar"><a class="home" href="index.html">seed</a><h1>the map is code</h1><div class="tabs"><button class="tab" data-tab="a" data-click="tab:a">a the factory</button><button class="tab" data-tab="b" data-click="tab:b">b presets</button><button class="tab" data-tab="c" data-click="tab:c">c design and run</button></div><span class="keys" id="keys"></span></div>
+<main id="main"></main>
+<div id="test"></div>
+<script src="seed.js"></script>
+<script>
+'use strict';
+// ---- rules
+// the six, keys 1 to 6 as six.html has them (i'm it's doing done going gone): key e is the pair b a with b = (e - 1) >> 1,
+// a = 1 + (e - 1) % 2, and sends x to a.x + b (SEED.nineMap). a keep has a 1, a flip a 2; the pass (key 1) is the plain belt
+const ORD = SEED.ORD;
+const WORDS = ["i'm", "it's", 'doing', 'done', 'going', 'gone'];
+const SIX = [1, 2, 3, 4, 5, 6].map(e => {
+  const b = (e - 1) >> 1, a = 1 + (e - 1) % 2;
+  return { e, a, b, pair: '' + b + a, map: SEED.nineMap(a, b), name: SEED.nineName(a, b), word: WORDS[e - 1] };
+});
+const send = (e, v) => SIX[e - 1].map[v];
+const sixOf = m => SIX.findIndex(q => q.map.every((v, i) => v === m[i])) + 1;          // 0 when m is not one of the six
+const after = (e2, e1) => sixOf([0, 1, 2].map(x => send(e2, send(e1, x))));             // e2 after e1
+const foldLine = es => es.reduce((g, e) => after(e, g), 1);                             // a line of steps folds to one
+
+// the floor: COLS x ROWS cells, a tile keyed 'x,y'. ways 0 right, 1 down, 2 left, 3 up, as the screen has them
+const COLS = 16, ROWS = 10, MAXTICK = 20000;
+const DX = [1, 0, -1, 0], DY = [0, 1, 0, -1];
+const leftOf = d => (d + 3) % 4, rightOf = d => (d + 1) % 4, backOf = d => (d + 2) % 4;
+const cell = (x, y) => x + ',' + y;
+const uncell = k => k.split(',').map(Number);
+const byYX = (p, q) => { const a = uncell(p), b = uncell(q); return a[1] - b[1] || a[0] - b[0]; };
+// the tiles; a tile is never changed once made, a new one replaces it. a belt carries one of the six (e), the pass plain;
+// a drum is a ring of the six turning a slot a tick; a source a ring of trits put out every rate ticks (rate 0: once, at 0)
+const BELT = (d, e = 1) => ({ k: 'belt', d, e });
+const DRUM = (d, ring) => ({ k: 'drum', d, ring: ring.slice() });
+const FORK = d => ({ k: 'fork', d });
+const CROSS = () => ({ k: 'cross', d: 0 });
+const COPY = d => ({ k: 'copy', d });
+const SUM = d => ({ k: 'sum', d });
+const SOURCE = (d, ring, rate) => ({ k: 'source', d, ring: ring.slice(), rate });
+const SINK = () => ({ k: 'sink', d: 0 });
+const RIDES = { belt: 1, drum: 1, fork: 1, cross: 1, source: 1 };                    // the tiles a token rides on
+// where a token on a riding tile goes: a fork by its trit (0 straight on, 2 to or's side, the left, 1 to and's side, the
+// right), a cross straight over, the rest the tile's way
+const wayOut = (tl, v, h) => tl.k === 'fork' ? (v === 0 ? tl.d : v === 2 ? leftOf(tl.d) : rightOf(tl.d)) : tl.k === 'cross' ? h : tl.d;
+// can a token heading h come on: never onto a source, never head-on; a sink, copy and cross from any side; a sum from
+// behind (slot a) or from its left side (slot b). a copy or sum puts out only onto a riding tile (not a source) or a sink
+const takes = (tl, h) => !tl || tl.k === 'source' ? false : tl.k === 'sink' || tl.k === 'copy' || tl.k === 'cross' ? true
+  : tl.k === 'sum' ? (h === tl.d || h === rightOf(tl.d)) : tl.d !== backOf(h);
+const putsOn = (tl, h) => !!tl && (tl.k === 'sink' || (!!RIDES[tl.k] && tl.k !== 'source' && (tl.k === 'cross' || tl.d !== backOf(h))));
+const slotAt = (tl, t) => t % tl.ring.length;
+const land = (tl, v, t) => tl.k === 'belt' ? send(tl.e, v) : tl.k === 'drum' ? send(tl.ring[slotAt(tl, t)], v) : v;
+const fires = (tl, t) => tl.rate === 0 ? t === 0 : t % tl.rate === 0;
+const handAt = (tl, t) => (tl.rate === 0 ? 0 : Math.floor(t / tl.rate)) % tl.ring.length;
+const IDX = new WeakMap();
+function index(map) {
+  let r = IDX.get(map);
+  if (!r) {
+    const ks = Object.keys(map).sort(byYX);
+    r = { keys: ks, sources: ks.filter(k => map[k].k === 'source'), sinks: ks.filter(k => map[k].k === 'sink') };
+    IDX.set(map, r);
+  }
+  return r;
+}
+
+// the world: the tick, the tokens (a trit v on cell x,y heading h; a smaller id is older), what copies and sums hold
+// (slots a and b), each sink's tape (an append-only log), and the counts made, copied, summed, sunk
+const FRESH = () => ({ tick: 0, nextId: 0, tokens: [], hold: {}, tapes: {}, made: 0, copied: 0, summed: 0, sunk: 0 });
+const tapeOf = (w, k) => { const o = w.tapes[k]; return o ? o.arr.slice(0, o.len) : []; };
+const tapeLen = (w, k) => (w.tapes[k] ? w.tapes[k].len : 0);
+const heldOf = w => Object.keys(w.hold).reduce((s, k) => s + (w.hold[k].a != null ? 1 : 0) + (w.hold[k].b != null ? 1 : 0), 0);
+const inFlight = w => w.tokens.length + heldOf(w);
+// one tick, a function from the world to the next; neither is changed. (1) every token picks its way and whether the next
+// cell takes it; (2) one token onto a riding cell a tick: straight on first, then from the tile's left side, then its
+// right, then the older; (3) a winner moves if its cell is free after the tick, a ring of tokens moving together, never
+// two trading cells; (4) movers take their step, or go into a tape or a slot; (5) copies and sums put out when there is
+// room; (6) sources put out on a free cell; the tick counts on. a token that cannot move waits: nothing is lost
+function tick(map, w) {
+  const t = w.tick, toks = w.tokens, n = toks.length, on = {};
+  toks.forEach((q, i) => { on[cell(q.x, q.y)] = i; });
+  const hold = Object.assign({}, w.hold), tapes = Object.assign({}, w.tapes);
+  let nextId = w.nextId, made = w.made, copied = w.copied, summed = w.summed, sunk = w.sunk;
+  const sinkTo = (k, v) => {
+    const o = tapes[k] || { arr: [], len: 0 }, arr = o.arr.length === o.len ? o.arr : o.arr.slice(0, o.len);
+    arr.push(v); tapes[k] = { arr, len: o.len + 1 }; sunk++;
+  };
+  const want = toks.map(q => {
+    const tl = map[cell(q.x, q.y)];
+    if (!tl || !RIDES[tl.k]) return null;
+    const d = wayOut(tl, q.v, q.h), nx = q.x + DX[d], ny = q.y + DY[d], nk = cell(nx, ny), nt = map[nk];
+    if (!takes(nt, d)) return null;
+    let slot = null;
+    if (nt.k === 'copy') { if (hold[nk]) return null; }
+    else if (nt.k === 'sum') { slot = d === nt.d ? 'a' : 'b'; if (hold[nk] && hold[nk][slot] != null) return null; }
+    return { d, nx, ny, nk, nt, slot };
+  });
+  const rank = i => { const q = want[i]; return q.nt.k === 'cross' || q.nt.k === 'copy' || q.d === q.nt.d ? 0 : q.d === rightOf(q.nt.d) ? 1 : 2; };
+  const best = {};
+  want.forEach((q, i) => { if (!q || q.nt.k === 'sink' || q.nt.k === 'sum') return; const b = best[q.nk]; if (b === undefined || rank(i) < rank(b)) best[q.nk] = i; });
+  const wins = i => !!want[i] && (want[i].nt.k === 'sink' || want[i].nt.k === 'sum' || best[want[i].nk] === i);
+  const st = new Array(n).fill(0);                                                 // 0 open, 1 on the way, 2 moves, 3 waits
+  const moves = i => {
+    if (!wins(i)) return false;
+    if (st[i] === 1 || st[i] === 2) return true;
+    if (st[i] === 3) return false;
+    st[i] = 1;
+    const j = on[want[i].nk], me = cell(toks[i].x, toks[i].y);
+    const r = j === undefined || (!(want[j] && want[j].nk === me) && moves(j));    // two never trade cells head-on
+    st[i] = r ? 2 : 3;
+    return r;
+  };
+  const next = [];
+  toks.forEach((q, i) => {
+    if (!moves(i)) { next.push(q); return; }
+    const m = want[i], nt = m.nt;
+    if (nt.k === 'sink') sinkTo(m.nk, q.v);
+    else if (nt.k === 'copy') hold[m.nk] = { a: q.v, b: null };
+    else if (nt.k === 'sum') hold[m.nk] = Object.assign({ a: null, b: null }, hold[m.nk], { [m.slot]: q.v });
+    else next.push({ id: q.id, v: land(nt, q.v, t), x: m.nx, y: m.ny, h: m.d });
+  });
+  const occ = {};
+  next.forEach(q => { occ[cell(q.x, q.y)] = true; });
+  const room = (x, y, d) => { const k = cell(x + DX[d], y + DY[d]), tl = map[k]; return putsOn(tl, d) && (tl.k === 'sink' || !occ[k]); };
+  const give = (x, y, d, v) => {
+    const px = x + DX[d], py = y + DY[d], k = cell(px, py), tl = map[k];
+    if (tl.k === 'sink') sinkTo(k, v);
+    else { next.push({ id: nextId++, v: land(tl, v, t), x: px, y: py, h: d }); occ[k] = true; }
+  };
+  Object.keys(hold).sort(byYX).forEach(k => {
+    const h = hold[k], tl = map[k], [x, y] = uncell(k);
+    if (tl.k === 'copy') {
+      if (h.a != null && room(x, y, tl.d) && room(x, y, leftOf(tl.d))) { give(x, y, tl.d, h.a); give(x, y, leftOf(tl.d), h.a); delete hold[k]; copied++; }
+    } else if (h.a != null && h.b != null && room(x, y, tl.d)) { give(x, y, tl.d, SEED.M(h.a + h.b)); delete hold[k]; summed++; }
+  });
+  index(map).sources.forEach(k => {
+    const tl = map[k];
+    if (!fires(tl, t) || occ[k]) return;
+    const [x, y] = uncell(k);
+    next.push({ id: nextId++, v: tl.ring[handAt(tl, t)], x, y, h: tl.d }); occ[k] = true; made++;
+  });
+  return { tick: t + 1, nextId, tokens: next, hold, tapes, made, copied, summed, sunk };
+}
+const runTo = (map, n, w) => { w = w || FRESH(); while (w.tick < n) w = tick(map, w); return w; };
+
+// the god view, from the map alone: for every tile the trits it can ever carry, as a mask (bit v the trit v). a fixpoint
+// from every source's ring through every step and every slot of every drum, forks split by trit, copies both ways, sums
+// every pair. a riding tile's set is what sits on it after its step, a copy's and a sink's what comes in, a sum's both slots
+const bitsOf = m => [0, 1, 2].filter(v => (m >> v) & 1);
+const maskOf = vs => vs.reduce((m, v) => m | (1 << v), 0);
+const imageMask = (e, m) => maskOf(bitsOf(m).map(v => send(e, v)));
+const landMask = (tl, m) => tl.k === 'belt' ? imageMask(tl.e, m) : tl.k === 'drum' ? tl.ring.reduce((r, e) => r | imageMask(e, m), 0) : m;
+const pairMask = (a, b) => maskOf(bitsOf(a).flatMap(i => bitsOf(b).map(j => SEED.M(i + j))));
+function godView(map) {
+  const G = {}, ks = index(map).keys;
+  let changed = true;
+  const slot = k => G[k] || (G[k] = { h: [0, 0, 0, 0], a: 0, b: 0, c: 0 });
+  const orIn = (o, f, m) => { if ((o[f] | m) !== o[f]) { o[f] |= m; changed = true; } };
+  const flow = (x, y, d, m, out) => {
+    const nk = cell(x + DX[d], y + DY[d]), nt = map[nk];
+    if (!m || !(out ? putsOn(nt, d) : takes(nt, d))) return;
+    const g = slot(nk);
+    if (nt.k === 'sink' || nt.k === 'copy') orIn(g, 'c', m);
+    else if (nt.k === 'sum') orIn(g, d === nt.d ? 'a' : 'b', m);
+    else orIn(g.h, d, landMask(nt, m));
+  };
+  index(map).sources.forEach(k => orIn(slot(k).h, map[k].d, maskOf(map[k].ring)));
+  for (let pass = 0; changed && pass < 1000; pass++) {
+    changed = false;
+    ks.forEach(k => {
+      const tl = map[k], g = G[k];
+      if (!g) return;
+      const [x, y] = uncell(k);
+      if (RIDES[tl.k]) g.h.forEach((m, h) => {
+        if (!m) return;
+        if (tl.k === 'fork') bitsOf(m).forEach(v => flow(x, y, wayOut(tl, v, h), 1 << v, false));
+        else flow(x, y, wayOut(tl, 0, h), m, false);
+      });
+      else if (tl.k === 'copy') { flow(x, y, tl.d, g.c, true); flow(x, y, leftOf(tl.d), g.c, true); }
+      else if (tl.k === 'sum' && g.a && g.b) flow(x, y, tl.d, pairMask(g.a, g.b), true);
+    });
+  }
+  const mask = {};
+  ks.forEach(k => { const g = G[k], tl = map[k]; mask[k] = !g ? 0 : RIDES[tl.k] ? g.h[0] | g.h[1] | g.h[2] | g.h[3] : tl.k === 'sum' ? g.a | g.b : g.c; });
+  return mask;
+}
+
+// the presets, each on its own small board (w x h), built by code
+const put = (m, x, y, tl) => { m[cell(x, y)] = tl; };
+const lay = (m, x, y, d, count, e) => { for (let i = 0; i < count; i++) put(m, x + DX[d] * i, y + DY[d] * i, BELT(d, e || 1)); };
+const SEEDWIN = [0, 0, 0, 0, 0, 1];                                                    // the walker's window 000001, oldest first
+const PRESETS = [
+  { name: 'a wire', w: 9, h: 1, build(m) { put(m, 0, 0, SOURCE(0, [2, 0, 1], 1)); lay(m, 1, 0, 0, 7); put(m, 8, 0, SINK()); } },
+  { name: 'two steps fold into one', w: 7, h: 2, build(m) {          // doing then gone, and done alone: one tape twice
+    put(m, 0, 0, SOURCE(0, [2, 0, 1], 1)); put(m, 1, 0, BELT(0)); put(m, 2, 0, BELT(0, 3)); put(m, 3, 0, BELT(0)); put(m, 4, 0, BELT(0, 6)); put(m, 5, 0, BELT(0)); put(m, 6, 0, SINK());
+    put(m, 0, 1, SOURCE(0, [2, 0, 1], 1)); lay(m, 1, 1, 0, 2); put(m, 3, 1, BELT(0, 4)); lay(m, 4, 1, 0, 2); put(m, 6, 1, SINK()); } },
+  { name: 'a fork sorts', w: 8, h: 5, build(m) {                     // 2 up, 0 straight on, 1 down: three sinks, a trit each
+    put(m, 0, 2, SOURCE(0, [2, 0, 1, 1, 0, 2, 0, 1, 2, 2, 1, 0], 1)); lay(m, 1, 2, 0, 3); put(m, 4, 2, FORK(0)); lay(m, 5, 2, 0, 2); put(m, 7, 2, SINK());
+    put(m, 4, 1, BELT(3)); lay(m, 4, 0, 0, 3); put(m, 7, 0, SINK());
+    put(m, 4, 3, BELT(1)); lay(m, 4, 4, 0, 3); put(m, 7, 4, SINK()); } },
+  { name: 'a loop is a clock', w: 3, h: 5, build(m) {                // a ring of belts, one doing in it, fed full from above;
+    put(m, 1, 0, SOURCE(1, [0], 1));                                  // a copy taps every token passing into the tape
+    put(m, 0, 1, BELT(0)); put(m, 1, 1, BELT(0)); put(m, 2, 1, BELT(1)); put(m, 2, 2, BELT(1, 3)); put(m, 2, 3, BELT(2));
+    put(m, 1, 3, COPY(2)); put(m, 0, 3, BELT(3)); put(m, 0, 2, BELT(3)); put(m, 1, 4, SINK()); } },
+  { name: 'fizzbuzz takes two lines', w: 7, h: 2, build(m) {         // a drum of three (doing once), a drum of five (going once)
+    put(m, 0, 0, SOURCE(0, [0], 1)); put(m, 1, 0, BELT(0)); put(m, 2, 0, DRUM(0, [1, 3, 1])); lay(m, 3, 0, 0, 3); put(m, 6, 0, SINK());
+    put(m, 0, 1, SOURCE(0, [0], 1)); put(m, 1, 1, BELT(0)); put(m, 2, 1, DRUM(0, [1, 5, 1, 1, 1])); lay(m, 3, 1, 0, 3); put(m, 6, 1, SINK()); } },
+  { name: 'a running sum', w: 8, h: 3, build(m) {                    // a copy keeps the inputs; a sum, a copy and a loop the total
+    put(m, 0, 2, SOURCE(0, [1, 2, 2, 0, 1, 1, 2, 0, 2, 1], 5)); put(m, 1, 2, COPY(0)); put(m, 2, 2, BELT(0)); put(m, 3, 2, SUM(0)); put(m, 4, 2, BELT(0));
+    put(m, 5, 2, COPY(0)); put(m, 6, 2, BELT(0)); put(m, 7, 2, SINK()); put(m, 1, 1, BELT(3)); put(m, 1, 0, SINK());
+    put(m, 5, 1, BELT(2)); put(m, 4, 1, BELT(2)); put(m, 3, 1, BELT(1)); put(m, 3, 0, SOURCE(1, [0], 0)); } },
+  { name: 'the walker, built', w: 14, h: 6, build(m) {               // write next the oldest of six minus each of the others
+    const chain = [10, 8, 6, 4, 2];                                   // five copies hold the window, newest first; a seed after
+    put(m, 11, 0, SOURCE(1, [SEEDWIN[5]], 0)); put(m, 11, 1, BELT(2));  // each fires once at 0 (000001); each copy hands down
+    chain.forEach((x, i) => { put(m, x, 1, COPY(2)); put(m, x - 1, 1, BELT(2)); put(m, x - 1, 0, SOURCE(1, [SEEDWIN[4 - i]], 0)); });
+    put(m, 0, 1, BELT(1)); put(m, 0, 2, BELT(1)); put(m, 0, 3, BELT(1)); put(m, 0, 4, BELT(0)); put(m, 1, 4, BELT(0));
+    chain.forEach(x => { put(m, x, 2, BELT(1, 2)); put(m, x, 3, BELT(1)); put(m, x, 4, SUM(0)); if (x < 10) put(m, x + 1, 4, BELT(0)); });
+    put(m, 11, 4, BELT(0)); put(m, 12, 4, COPY(1)); put(m, 12, 5, SINK());   // through it's (x to -x) into five sums; a copy
+    put(m, 13, 4, BELT(3)); put(m, 13, 3, BELT(3)); put(m, 13, 2, BELT(3)); put(m, 13, 1, BELT(2)); put(m, 12, 1, BELT(2)); } },
+];                                                                    // sends the new trit to the tape and round to the chain
+const presetMap = i => { const m = {}; PRESETS[i].build(m); return m; };
+// a preset on the floor: its board in the middle
+function placed(i) {
+  const p = PRESETS[i], ox = (COLS - p.w) >> 1, oy = (ROWS - p.h) >> 1, m = presetMap(i), out = {};
+  Object.keys(m).forEach(k => { const [x, y] = uncell(k); out[cell(x + ox, y + oy)] = m[k]; });
+  return out;
+}
+// the walker's stream from 000001, from seed.js: the trit each step writes
+const walkerStream = n => { const out = []; let w = SEEDWIN.slice(); for (let i = 0; i < n; i++) { w = SEED.walkerStep(w); out.push(w[w.length - 1]); } return out; };
+
+// a: the floor. the start: a source of 2 0 1, doing, it's, a fork into three sinks (2 up, 0 on, 1 down)
+function startFloor() {
+  const m = {};
+  put(m, 1, 4, SOURCE(0, [2, 0, 1], 1)); put(m, 2, 4, BELT(0)); put(m, 3, 4, BELT(0, 3)); put(m, 4, 4, BELT(0)); put(m, 5, 4, BELT(0, 2));
+  lay(m, 6, 4, 0, 2); put(m, 8, 4, FORK(0));
+  put(m, 8, 3, BELT(3)); put(m, 8, 2, BELT(3)); lay(m, 8, 1, 0, 5); put(m, 13, 1, SINK());
+  lay(m, 9, 4, 0, 4); put(m, 13, 4, SINK());
+  put(m, 8, 5, BELT(1)); put(m, 8, 6, BELT(1)); lay(m, 8, 7, 0, 5); put(m, 13, 7, SINK());
+  return m;
+}
+// the tools: 1 to 6 the six on a belt, 7 fork, 8 copy, 9 sum, 0 drum (doing, then the pass twice: a clock of three),
+// s source (2 0 1, a trit a tick), t sink, c cross
+const TOOLS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 's', 't', 'c'];
+const TOOLNAME = { '7': 'fork', '8': 'copy', '9': 'sum', '0': 'drum', s: 'source', t: 'sink', c: 'cross' };
+const toolName = key => TOOLNAME[key] || SIX[+key - 1].word;
+function toolTile(key, d) {
+  if (/^[1-6]$/.test(key)) return BELT(d, +key);
+  return key === '7' ? FORK(d) : key === '8' ? COPY(d) : key === '9' ? SUM(d) : key === '0' ? DRUM(d, [3, 1, 1])
+    : key === 's' ? SOURCE(d, [2, 0, 1], 1) : key === 't' ? SINK() : CROSS();
+}
+const toolOf = tl => tl.k === 'belt' ? String(tl.e) : { fork: '7', copy: '8', sum: '9', drum: '0', source: 's', sink: 't', cross: 'c' }[tl.k];
+const turns = tl => tl.k !== 'sink' && tl.k !== 'cross';
+const withTile = (map, k, tl) => { const m = Object.assign({}, map); if (tl) m[k] = tl; else delete m[k]; return m; };
+const startA = () => ({ map: startFloor(), x: 1, y: 7, tool: '1', d: 0, tick: 0, god: false });
+// enter or a click: a tile of the tool's own kind turns a quarter (the tool takes its way), any other cell gets the tool
+function putAt(s, x, y) {
+  const k = cell(x, y), old = s.map[k], o = Object.assign({}, s, { x, y });
+  if (old && toolOf(old) === s.tool) {
+    if (!turns(old)) return o;
+    const d = (old.d + 1) % 4;
+    return Object.assign(o, { map: withTile(s.map, k, Object.assign({}, old, { d })), d });
+  }
+  return Object.assign(o, { map: withTile(s.map, k, toolTile(s.tool, s.d)) });
+}
+function pressA(s, key) {
+  const o = Object.assign({}, s);
+  if (key === 'ArrowLeft') o.x = Math.max(0, s.x - 1);
+  else if (key === 'ArrowRight') o.x = Math.min(COLS - 1, s.x + 1);
+  else if (key === 'ArrowUp') o.y = Math.max(0, s.y - 1);
+  else if (key === 'ArrowDown') o.y = Math.min(ROWS - 1, s.y + 1);
+  else if (TOOLS.includes(key)) o.tool = key;
+  else if (key === 'Enter') return putAt(s, s.x, s.y);
+  else if (key === 'x' || key === 'Delete' || key === 'Backspace') { if (!s.map[cell(s.x, s.y)]) return s; o.map = withTile(s.map, cell(s.x, s.y), null); }
+  else if (key === 'n') o.tick = Math.min(MAXTICK, s.tick + 1);
+  else if (key === 'g') o.god = !s.god;
+  else if (key === 'End') return s.tick > 0 ? Object.assign(o, { tick: 0 }) : startA();
+  else return s;
+  return o;
+}
+
+// b: the presets, one lit; they share a tick. loading puts the lit one on the floor at that tick
+const startB = () => ({ pick: 0, tick: 0 });
+function pressB(s, key) {
+  const n = PRESETS.length;
+  if (key === 'ArrowLeft' || key === 'ArrowUp') return { pick: (s.pick + n - 1) % n, tick: s.tick };
+  if (key === 'ArrowRight' || key === 'ArrowDown') return { pick: (s.pick + 1) % n, tick: s.tick };
+  if (key === 'n') return { pick: s.pick, tick: Math.min(MAXTICK, s.tick + 1) };
+  if (key === 'End') return startB();
+  return s;
+}
+
+// c: design and run. one program, a line of the six. the state keeps the acts in order: an edit (a step of the line set
+// to one of the six) or a tick of the run (the next input, 2 0 1 round, sent through the line as it stands then).
+// designing reads the line as it stands now, every input at once; running reads the acts in order, so an edit reaches
+// only the ticks after it, and is an entry itself
+const LINE0 = [3, 2, 5, 6, 1, 4, 3, 2], NLINE = LINE0.length, MAXACTS = 3000;
+const ticks = n => Array.from({ length: n }, () => ({ tick: true }));
+const startC = () => ({ at: 0, acts: ticks(9) });
+const setStep = (line, i, e) => line.map((x, j) => j === i ? e : x);
+const lineNow = s => s.acts.reduce((line, a) => a.edit ? setStep(line, a.i, a.e) : line, LINE0.slice());
+const trip = (line, v) => line.reduce((r, e) => (r.push(send(e, r[r.length - 1])), r), [v]);   // the trit after each step
+const designOf = line => ORD.map(v => trip(line, v));
+function runOf(acts) {
+  let line = LINE0.slice(), n = 0, ver = 0;
+  return acts.map(a => {
+    if (a.edit) { const from = line[a.i]; line = setStep(line, a.i, a.e); ver++; return { edit: true, i: a.i, from, e: a.e, ver }; }
+    const v = ORD[n++ % 3];
+    return { v, trip: trip(line, v), ver };
+  });
+}
+function pressC(s, key) {
+  if (key === 'ArrowUp') return { at: Math.max(0, s.at - 1), acts: s.acts };
+  if (key === 'ArrowDown') return { at: Math.min(NLINE - 1, s.at + 1), acts: s.acts };
+  if (key === 'End') return startC();
+  if (s.acts.length >= MAXACTS) return s;
+  const cur = lineNow(s)[s.at];
+  const e = key === 'ArrowRight' ? cur % 6 + 1 : key === 'ArrowLeft' ? (cur + 4) % 6 + 1 : /^[1-6]$/.test(key) ? +key : 0;
+  if (e) return e === cur ? s : { at: s.at, acts: s.acts.concat([{ edit: true, i: s.at, e }]) };
+  if (key === 'n') return { at: s.at, acts: s.acts.concat([{ tick: true }]) };
+  return s;
+}
+
+// the whole state, its keys, and the hash: tab / a's cursor, tool, way, tick, god / b's pick and tick / c's step and acts
+// (a run of ticks a number, an edit e, its step, its key) / the floor, a tile x y kind way and more, joined by '.'
+const TABS = ['a', 'b', 'c'];
+const startState = () => ({ tab: 'a', a: startA(), b: startB(), c: startC() });
+const loadPreset = (s, i) => Object.assign({}, s, { tab: 'a', a: Object.assign({}, s.a, { map: placed(i), tick: s.b.tick }), b: { pick: i, tick: s.b.tick } });
+function press(s, key) {
+  if (key === '[' || key === ']') return Object.assign({}, s, { tab: TABS[(TABS.indexOf(s.tab) + (key === ']' ? 1 : 2)) % 3] });
+  if (s.tab === 'a') return Object.assign({}, s, { a: pressA(s.a, key) });
+  if (s.tab === 'b') {
+    if (/^[1-9]$/.test(key) && +key <= PRESETS.length) return loadPreset(s, +key - 1);
+    if (key === 'Enter') return loadPreset(s, s.b.pick);
+    return Object.assign({}, s, { b: pressB(s.b, key) });
+  }
+  return Object.assign({}, s, { c: pressC(s.c, key) });
+}
+const B36 = '0123456789abcdefghijklmnopqrstuvwxyz';
+function tileCode(k, tl) {
+  const [x, y] = uncell(k), at = x.toString(16) + y;
+  return tl.k === 'belt' ? at + 'b' + tl.d + tl.e : tl.k === 'drum' ? at + 'm' + tl.d + tl.ring.join('') : tl.k === 'fork' ? at + 'f' + tl.d
+    : tl.k === 'cross' ? at + 'x' : tl.k === 'copy' ? at + 'c' + tl.d : tl.k === 'sum' ? at + 'a' + tl.d
+    : tl.k === 'source' ? at + 'o' + tl.d + B36[tl.rate] + tl.ring.join('') : at + 'k';
+}
+const mapCode = map => index(map).keys.map(k => tileCode(k, map[k])).join('.') || '-';
+const TILE = /^([0-9a-f])([0-9])(?:b([0-3])([1-6])|m([0-3])([1-6]{1,9})|f([0-3])|(x)|c([0-3])|a([0-3])|o([0-3])([0-9a-z])([012]{1,12})|(k))$/;
+function mapFrom(code) {
+  const map = {};
+  if (code === '-') return map;
+  for (const part of code.split('.')) {
+    const m = TILE.exec(part);
+    if (!m || parseInt(m[1], 16) >= COLS) return null;
+    map[cell(parseInt(m[1], 16), +m[2])] = m[3] ? BELT(+m[3], +m[4]) : m[5] ? DRUM(+m[5], [...m[6]].map(Number)) : m[7] ? FORK(+m[7])
+      : m[8] ? CROSS() : m[9] ? COPY(+m[9]) : m[10] ? SUM(+m[10]) : m[11] ? SOURCE(+m[11], [...m[13]].map(Number), B36.indexOf(m[12])) : SINK();
+  }
+  return map;
+}
+function actsCode(acts) {
+  let out = '', run = 0;
+  for (const a of acts) { if (a.tick) run++; else { if (run) out += run; run = 0; out += 'e' + a.i + a.e; } }
+  return out + (run ? run : '');
+}
+function actsFrom(code) {
+  const acts = [], re = /e([0-7])([1-6])|(\d{1,4})/g;
+  let m, pos = 0;
+  while ((m = re.exec(code))) {
+    if (m.index !== pos) return null;
+    pos = re.lastIndex;
+    if (m[3]) acts.push(...ticks(Math.min(+m[3], MAXACTS)));
+    else acts.push({ edit: true, i: +m[1], e: +m[2] });
+    if (acts.length > MAXACTS) return null;
+  }
+  return pos === code.length ? acts : null;
+}
+const hashOf = s => [s.tab, [s.a.x, s.a.y, s.a.tool + s.a.d, s.a.tick, s.a.god ? 1 : 0].join('.'), s.b.pick + '.' + s.b.tick,
+  s.c.at + '.' + actsCode(s.c.acts), mapCode(s.a.map)].join('/');
+function fromHash(h) {
+  const s = startState(), parts = String(h || '').replace(/^#/, '').split('/');
+  if (TABS.includes(parts[0])) s.tab = parts[0];
+  let m = /^(\d{1,2})\.(\d)\.([0-9stc])([0-3])\.(\d{1,5})\.([01])$/.exec(parts[1] || '');
+  if (m && +m[1] < COLS) Object.assign(s.a, { x: +m[1], y: +m[2], tool: m[3], d: +m[4], tick: Math.min(MAXTICK, +m[5]), god: m[6] === '1' });
+  m = /^(\d)\.(\d{1,5})$/.exec(parts[2] || '');
+  if (m && +m[1] < PRESETS.length) s.b = { pick: +m[1], tick: Math.min(MAXTICK, +m[2]) };
+  m = /^([0-7])\.([0-9e]*)$/.exec(parts[3] || '');
+  if (m) { const acts = actsFrom(m[2]); if (acts) s.c = { at: +m[1], acts }; }
+  if (parts[4]) { const map = mapFrom(parts[4]); if (map) s.a.map = map; }
+  return s;
+}
+// ---- the page
+const NS = 'http://www.w3.org/2000/svg';
+const SELFTEST = /[?&]selftest\b/.test(location.search);
+function mk(tag, at, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in at) if (at[k] !== undefined && at[k] !== null) e.setAttribute(k, at[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const el = (tag, cls, parent) => { const e = document.createElement(tag); if (cls) e.className = cls; if (parent) parent.appendChild(e); return e; };
+function say(parent, x, y, s, at) { const e = mk('text', Object.assign({ x, y }, at || {}), parent); e.textContent = s; return e; }
+function digits(parent, x, y, ds, size) {
+  const e = mk('text', { x, y, 'font-size': size, 'text-anchor': 'middle', class: 'halo' }, parent);
+  ds.forEach(v => { mk('tspan', { class: 'p' + v }, e).textContent = String(v); });
+  return e;
+}
+const svgOf = (parent, w, h) => mk('svg', { width: w, height: h, viewBox: `0 0 ${w} ${h}` }, parent);
+const f1 = v => +v.toFixed(1);
+const pts = list => list.map(([x, y]) => f1(x) + ',' + f1(y)).join(' ');
+
+// a tile's glyph in the cell at x0, y0 of size s, drawn heading right and turned to its way. t is the next tick (a
+// drum's hand, a source's), tape the sink's last trits. every part goes on in order, the turned ones turned one by one
+function glyph(g, tl, x0, y0, s, t, tape) {
+  const cx = x0 + s / 2, cy = y0 + s / 2, r = s / 2, turn = `rotate(${tl.d * 90} ${f1(cx)} ${f1(cy)})`;
+  const tg = mk('g', { 'data-tile': tl.k, 'data-d': tl.d, 'data-e': tl.e }, g);
+  const P = (u, v) => [cx + u * r, cy + v * r];
+  const GREY = 'var(--grey)', INK = 'var(--grey)', SOFT = 'color-mix(in srgb, var(--grey) 55%, transparent)';
+  const base = fill => mk('rect', { x: f1(x0 + 1), y: f1(y0 + 1), width: f1(s - 2), height: f1(s - 2), rx: f1(s * 0.1), style: `fill:${fill}` }, tg);
+  const arm = (u1, v1, u2, v2, colour, wd) => mk('line', { x1: f1(P(u1, v1)[0]), y1: f1(P(u1, v1)[1]), x2: f1(P(u2, v2)[0]), y2: f1(P(u2, v2)[1]),
+    transform: turn, style: `stroke:${colour};stroke-width:${wd};stroke-linecap:round` }, tg);
+  const tip = (u, v, du, dv, colour, sz) => mk('polygon', { points: pts([P(u, v), P(u - du * sz - dv * sz * 0.75, v - dv * sz + du * sz * 0.75),
+    P(u - du * sz + dv * sz * 0.75, v - dv * sz - du * sz * 0.75)]), transform: turn, style: `fill:${colour}` }, tg);
+  const ring = (R, op) => mk('circle', { cx: f1(cx), cy: f1(cy), r: f1(R), class: 'ln', style: `stroke:${GREY};stroke-width:1.2;opacity:${op}` }, tg);
+  const round = (n, R) => i => [cx + R * Math.sin(2 * Math.PI * i / n), cy - R * Math.cos(2 * Math.PI * i / n)];
+  const wd = f1(Math.max(1.6, s * 0.06));
+  if (tl.k === 'belt' && tl.e === 1) {
+    base('var(--off)');
+    mk('path', { d: `M${pts([P(-0.17, -0.3)])} L${pts([P(0.15, 0)])} L${pts([P(-0.17, 0.3)])}`, class: 'ln', transform: turn,
+      style: `stroke:${GREY};stroke-width:${wd};opacity:.6;stroke-linejoin:round;stroke-linecap:round` }, tg);
+  } else if (tl.k === 'belt') {
+    const q = SIX[tl.e - 1];
+    base('var(--off)');
+    mk('rect', { x: f1(x0 + s * 0.12), y: f1(y0 + s * 0.12), width: f1(s * 0.76), height: f1(s * 0.76), rx: f1(s * 0.14), class: 'd' + q.a }, tg);
+    tip(0.99, 0, 1, 0, `var(--g${q.a})`, 0.24);
+    digits(tg, f1(cx), f1(y0 + s * 0.34), [q.b, q.a], f1(Math.max(8, s * 0.25)));
+  } else if (tl.k === 'drum') {
+    base('var(--off)');
+    const n = tl.ring.length, cur = slotAt(tl, t), at = round(n, r * 0.6);
+    ring(r * 0.6, 0.6);
+    mk('line', { x1: f1(cx), y1: f1(cy), x2: f1(at(cur)[0]), y2: f1(at(cur)[1]), style: `stroke:${INK};stroke-width:${wd}` }, tg);
+    tl.ring.forEach((e, i) => mk('circle', { cx: f1(at(i)[0]), cy: f1(at(i)[1]), r: f1(r * (i === cur ? 0.2 : 0.13)),
+      style: e === 1 ? `fill:var(--faint);stroke:${GREY};stroke-width:1` : `fill:var(--g${SIX[e - 1].a})` }, tg));
+    tip(0.99, 0, 1, 0, GREY, 0.2);
+  } else if (tl.k === 'fork') {
+    base('var(--off)');
+    arm(-0.95, 0, 0, 0, SOFT, wd); arm(0, 0, 0.78, 0, 'var(--g0)', wd); arm(0, 0, 0, -0.78, 'var(--g2)', wd); arm(0, 0, 0, 0.78, 'var(--g1)', wd);
+    tip(0.99, 0, 1, 0, 'var(--g0)', 0.22); tip(0, -0.99, 0, -1, 'var(--g2)', 0.22); tip(0, 0.99, 0, 1, 'var(--g1)', 0.22);
+    mk('circle', { cx: f1(cx), cy: f1(cy), r: f1(r * 0.14), style: `fill:${GREY}` }, tg);
+  } else if (tl.k === 'cross') {
+    base('var(--off)');
+    arm(-0.95, 0, -0.32, 0, GREY, wd); arm(0.32, 0, 0.95, 0, GREY, wd); arm(0, -0.95, 0, 0.95, GREY, wd);
+  } else if (tl.k === 'copy') {
+    base('var(--off)');
+    arm(-0.95, 0, -0.25, 0, SOFT, wd); arm(0.2, 0, 0.74, 0, INK, wd); arm(0, -0.2, 0, -0.74, INK, wd);
+    tip(0.99, 0, 1, 0, INK, 0.24); tip(0, -0.99, 0, -1, INK, 0.24);
+    mk('rect', { x: f1(cx - r * 0.24), y: f1(cy - r * 0.24), width: f1(r * 0.48), height: f1(r * 0.48), rx: 2, style: `fill:var(--dark);stroke:${INK};stroke-width:1.2` }, tg);
+  } else if (tl.k === 'sum') {
+    base('var(--off)');
+    arm(-0.95, 0, -0.45, 0, SOFT, wd); arm(0, -0.95, 0, -0.45, SOFT, wd); arm(0.45, 0, 0.74, 0, INK, wd); tip(0.99, 0, 1, 0, INK, 0.24);
+    mk('circle', { cx: f1(cx), cy: f1(cy), r: f1(r * 0.44), style: `fill:var(--dark);stroke:${INK};stroke-width:1.3` }, tg);
+    mk('path', { d: `M${pts([P(-0.22, 0)])} L${pts([P(0.22, 0)])} M${pts([P(0, -0.22)])} L${pts([P(0, 0.22)])}`, class: 'ln', style: `stroke:${INK};stroke-width:${wd}` }, tg);
+  } else if (tl.k === 'source') {
+    base('var(--dark)');
+    const n = tl.ring.length, spent = tl.rate === 0 && t > 0, cur = handAt(tl, t), R = r * 0.55, at = round(n, R), dot = Math.min(r * 0.17, Math.PI * R / n * 0.42);
+    if (n > 1) ring(R, 0.5);
+    tl.ring.forEach((v, i) => {
+      const c = n === 1 ? [cx, cy] : at(i);
+      mk('circle', { cx: f1(c[0]), cy: f1(c[1]), r: f1(n === 1 ? r * 0.26 : i === cur ? dot * 1.45 : dot), class: 'p' + v, style: spent ? 'opacity:.25' : null }, tg);
+    });
+    tip(0.99, 0, 1, 0, GREY, 0.22);
+  } else {
+    base('var(--dark)');
+    mk('rect', { x: f1(x0 + s * 0.14), y: f1(y0 + s * 0.14), width: f1(s * 0.72), height: f1(s * 0.72), rx: f1(s * 0.08), class: 'ln', style: `stroke:${GREY};stroke-width:1.2` }, tg);
+    const last = (tape || []).slice(-3), q = s * 0.17;
+    last.forEach((v, i) => mk('rect', { x: f1(cx - 1.5 * q + i * q + 1), y: f1(cy - q * 0.8), width: f1(q - 2), height: f1(q * 1.6), class: 'p' + v }, tg));
+  }
+  return tg;
+}
+
+// a floor: the cells, the tiles, what copies and sums hold, the tokens (sliding from where the last tick had them), the god
+// view's sets, the cursor, and a layer of cells to click
+function drawFloor(svg, map, w, o) {
+  const s = o.s, X = x => o.x0 + x * s, Y = y => o.y0 + y * s;
+  const fl = mk('g', { 'data-floor': o.name || '' }, svg);
+  for (let y = 0; y < o.rows; y++) for (let x = 0; x < o.cols; x++) mk('rect', { x: X(x) + 0.5, y: Y(y) + 0.5, width: s - 1, height: s - 1, rx: 3, class: 'cellbg' }, fl);
+  index(map).keys.forEach(k => {
+    const [x, y] = uncell(k), tl = map[k];
+    glyph(fl, tl, X(x), Y(y), s, w.tick, tl.k === 'sink' ? tapeOf(w, k).slice(-3) : null).setAttribute('data-at', k);
+  });
+  Object.keys(w.hold).forEach(k => {
+    const [x, y] = uncell(k), h = w.hold[k], tl = map[k], cx = X(x) + s / 2, cy = Y(y) + s / 2;
+    [['a', backOf(tl.d)], ['b', leftOf(tl.d)]].forEach(([f, d]) => {
+      if (h[f] == null) return;
+      const off = tl.k === 'copy' ? 0 : s * 0.3;
+      mk('circle', { cx: f1(cx + DX[d] * off), cy: f1(cy + DY[d] * off), r: f1(s * 0.13), class: 'tok p' + h[f], 'data-held': k + ':' + f, 'data-v': h[f] }, fl);
+    });
+  });
+  const before = {};
+  if (o.prev) o.prev.tokens.forEach(q => { before[q.id] = q; });
+  w.tokens.forEach(q => {
+    const cx = X(q.x) + s / 2, cy = Y(q.y) + s / 2;
+    const c = mk('circle', { cx: f1(cx), cy: f1(cy), r: f1(s * 0.18), class: 'tok p' + q.v, 'data-token': q.id, 'data-v': q.v, 'data-at': cell(q.x, q.y) }, fl);
+    if (!o.prev) return;
+    const p = before[q.id], tl = map[cell(q.x, q.y)];
+    const from = p ? [p.x, p.y] : tl && tl.k === 'source' ? null : [q.x - DX[q.h], q.y - DY[q.h]];
+    if (from && (from[0] !== q.x || from[1] !== q.y)) { c.setAttribute('class', c.getAttribute('class') + ' sl'); c.setAttribute('style', `--fx:${(from[0] - q.x) * s}px;--fy:${(from[1] - q.y) * s}px`); }
+  });
+  if (o.god) {
+    const gl = mk('g', { 'data-god-layer': 1 }, fl);
+    Object.keys(o.god).forEach(k => {
+      const [x, y] = uncell(k), m = o.god[k], gx = X(x) + s - s * 0.14, g = mk('g', { 'data-god': k, 'data-mask': m }, gl);
+      mk('rect', { x: f1(gx - s * 0.1), y: f1(Y(y) + s * 0.05), width: f1(s * 0.2), height: f1(s * 0.5), rx: 3, style: 'fill:var(--dark);opacity:.85' }, g);
+      ORD.forEach((v, i) => mk('circle', { cx: f1(gx), cy: f1(Y(y) + s * (0.14 + i * 0.16)), r: f1(s * 0.065),
+        style: (m >> v) & 1 ? `fill:var(--g${v})` : 'fill:none;stroke:var(--faint);stroke-width:1' }, g));
+    });
+  }
+  if (o.marks) o.marks.forEach(([k, label]) => { const [x, y] = uncell(k); say(fl, X(x) + 3, Y(y) + 11, label, { class: 'tiny', 'font-size': 10 }); });
+  if (o.cursor) mk('rect', { x: X(o.cursor[0]) + 1.5, y: Y(o.cursor[1]) + 1.5, width: s - 3, height: s - 3, rx: 4, class: 'cur', 'data-cursor': cell(o.cursor[0], o.cursor[1]) }, fl);
+  if (o.click) for (let y = 0; y < o.rows; y++) for (let x = 0; x < o.cols; x++)
+    mk('rect', { x: X(x), y: Y(y), width: s, height: s, style: 'fill:transparent', 'data-click': `cell:${x}:${y}` }, fl);
+  return fl;
+}
+// tapes, a row each, sharing one window of the latest entries so one column is one place in every tape
+function drawTapes(svg, rows, x0, ys, width, pitch, hgt, name) {
+  const n = Math.max(1, Math.floor(width / pitch)), longest = Math.max(0, ...rows.map(r => r.length)), start = Math.max(0, longest - n);
+  rows.forEach((tp, i) => {
+    const g = mk('g', { 'data-tape': name + i, 'data-n': tp.length, 'data-start': start, 'data-text': tp.slice(start).join('') }, svg);
+    for (let j = start; j < tp.length; j++) mk('rect', { x: f1(x0 + (j - start) * pitch), y: f1(ys[i]), width: f1(pitch - 1.5), height: hgt, rx: 1.5, class: 'p' + tp[j] }, g);
+  });
+  return start;
+}
+
+let st = fromHash(location.hash);
+const runs = { a: false, b: !SELFTEST, c: false };
+let timer = null;
+const STEPMS = 170;
+const PMAPS = PRESETS.map((_, i) => presetMap(i));
+const cacheA = { map: null, w: null, prev: null }, cacheB = PRESETS.map(() => ({ map: null, w: null, prev: null }));
+function worldAt(c, map, t) {
+  if (c.map !== map || !c.w || c.w.tick > t) { c.map = map; c.w = FRESH(); c.prev = null; }
+  if (c.w.tick === t - 1) { c.prev = c.w; c.w = tick(map, c.w); }
+  else if (c.w.tick < t) { c.prev = null; while (c.w.tick < t) c.w = tick(map, c.w); }
+  return c.w;
+}
+const KEYS = {
+  a: 'arrows · 1-6 7 8 9 0 s t c tools · enter put · x clear · space run · n tick · g god · end',
+  b: 'arrows pick · 1-7, enter or click load · space run · n tick · end',
+  c: '↑ ↓ walk · ← → turn · 1-6 set · n tick · space run · end' };
+const NOTES = {
+  a: 'the map is the program: trits ride it a cell a tick; g reads every tile\'s trits from the map alone',
+  b: 'seven machines, each on its own board, live; each tape runs out beside its sink',
+  c: 'one line of the six: left, every input at once, re-read in place on an edit (dc); right, the run, a log that only grows (ac/t)' };
+
+// a: the factory. the floor, the tools beside it with the cell under the cursor, the tapes across the foot
+const spoken = name => name.replace(/[A-Z]/g, c => ' ' + c.toLowerCase());     // seed.js's turnOn read as turn on
+function strip(g, x, y, sz, vs) { vs.forEach((v, i) => mk('rect', { x, y: y + i * sz, width: sz - 1, height: sz - 1, rx: 1.5, class: 'p' + v }, g)); }
+function drawA(panel, anim) {
+  const a = st.a, w = worldAt(cacheA, a.map, a.tick), s = 56, sinks = index(a.map).sinks, god = godView(a.map);
+  const W = 1364, FW = COLS * s + 2, FH = ROWS * s + 2, TY = FH + 14, RH = 18;
+  const svg = svgOf(panel, W, TY + 22 + Math.max(1, sinks.length) * RH + 4);
+  svg.setAttribute('data-panel', 'a');
+  drawFloor(svg, a.map, w, { s, x0: 1, y0: 1, cols: COLS, rows: ROWS, cursor: [a.x, a.y], god: a.god ? god : null, prev: anim ? cacheA.prev : null,
+    click: true, name: 'a', marks: sinks.length > 1 ? sinks.map((k, i) => [k, String(i + 1)]) : null });
+  // the tools, two columns: a tile, its key, its name; the six with their strips (where 2, 0, 1 land)
+  const RX = FW + 28, PS = 40, PW = 222, PH = 48;
+  TOOLS.forEach((key, i) => {
+    const x = RX + (i % 2) * PW, y = 1 + Math.floor(i / 2) * PH, g = mk('g', { 'data-click': 'tool:' + key, 'data-tool': key }, svg);
+    mk('rect', { x: x - 2, y: y - 2, width: PW - 8, height: PS + 4, style: 'fill:transparent' }, g);
+    glyph(g, toolTile(key, a.d), x, y, PS, 0, null);
+    say(g, x + PS + 12, y + PS / 2 + 5, key, { class: 'lbl' });
+    say(g, x + PS + 30, y + PS / 2 + 4, toolName(key), { class: 'tiny' });
+    if (/^[1-6]$/.test(key)) strip(g, x + PS + 92, y + 6, 10, ORD.map(v => send(+key, v)));
+    if (key === a.tool) mk('rect', { x: x - 1, y: y - 1, width: PS + 2, height: PS + 2, rx: 6, class: 'cur', 'data-tool-on': key }, svg);
+  });
+  // the cell under the cursor: its tile, what it does, and what the god view says it can carry
+  const IY = 1 + 7 * PH + 18, k = cell(a.x, a.y), tl = a.map[k], ig = mk('g', { 'data-inspect': k }, svg);
+  say(ig, RX, IY, `under the cursor · ${a.x},${a.y}`, { class: 'tiny' });
+  if (!tl) say(ig, RX, IY + 26, `empty · enter puts ${toolName(a.tool)}`, { class: 'tiny' });
+  else {
+    glyph(ig, tl, RX, IY + 12, 72, w.tick, tl.k === 'sink' ? tapeOf(w, k).slice(-3) : null);
+    const m = god[k] || 0, gx = RX + 2 * PW - 56, nx = RX + 92, dot = (x, y, v, rr) => mk('circle', { cx: x, cy: y, r: rr || 7, class: 'tok p' + v }, ig);
+    say(ig, gx, IY + 18, 'can carry', { class: 'tiny', 'text-anchor': 'middle' });
+    ORD.forEach((v, i) => mk('circle', { cx: gx, cy: IY + 36 + i * 22, r: 8, 'data-can': v, style: (m >> v) & 1 ? `fill:var(--g${v})` : 'fill:none;stroke:var(--faint);stroke-width:1.5' }, ig));
+    const arrows = (f, y0) => ORD.forEach((v, i) => {
+      const y = y0 + i * 22; dot(nx + 8, y, v);
+      mk('line', { x1: nx + 20, y1: y, x2: nx + 50, y2: y, style: 'stroke:var(--grey);stroke-width:1.5' }, ig);
+      mk('polygon', { points: `${nx + 56},${y} ${nx + 48},${y - 4} ${nx + 48},${y + 4}`, style: 'fill:var(--grey)' }, ig);
+      dot(nx + 68, y, f(v));
+    });
+    if (tl.k === 'belt') { const q = SIX[tl.e - 1]; say(ig, nx, IY + 22, `${q.word} · ${q.pair} · ${spoken(q.name)}`, { class: 'lbl' }); arrows(v => send(tl.e, v), IY + 40); }
+    else if (tl.k === 'drum') {
+      const cur = slotAt(tl, w.tick);
+      say(ig, nx, IY + 22, 'drum · a slot a tick', { class: 'lbl' });
+      tl.ring.forEach((e, i) => { glyph(ig, BELT(0, e), nx + i * 34, IY + 36, 30, 0, null); if (i === cur) mk('rect', { x: nx + i * 34 - 1, y: IY + 35, width: 32, height: 32, rx: 4, class: 'cur' }, ig); });
+    } else if (tl.k === 'source') {
+      say(ig, nx, IY + 22, 'source · ' + (tl.rate === 0 ? 'once, at tick 0' : tl.rate === 1 ? 'a trit a tick' : `a trit every ${tl.rate} ticks`), { class: 'lbl' });
+      const cur = handAt(tl, w.tick);
+      tl.ring.forEach((v, i) => dot(nx + 8 + i * 22, IY + 48, v, i === cur && !(tl.rate === 0 && w.tick > 0) ? 9 : 6));
+    } else if (tl.k === 'sink') {
+      const tp = tapeOf(w, k);
+      say(ig, nx, IY + 22, `sink · ${tp.length} in its tape`, { class: 'lbl' });
+      tp.slice(-16).forEach((v, i) => mk('rect', { x: nx + i * 13, y: IY + 40, width: 11.5, height: 14, rx: 1.5, class: 'p' + v }, ig));
+    } else if (tl.k === 'fork') { say(ig, nx, IY + 22, 'fork · 2 left, 0 on, 1 right', { class: 'lbl' }); }
+    else if (tl.k === 'copy') { const h = w.hold[k]; say(ig, nx, IY + 22, 'copy · on and left' + (h ? ', holding' : ''), { class: 'lbl' }); if (h) dot(nx + 8, IY + 46, h.a); }
+    else if (tl.k === 'sum') {
+      const h = w.hold[k] || {};
+      say(ig, nx, IY + 22, 'sum · a + b', { class: 'lbl' });
+      ['a', 'b'].forEach((f, i) => { say(ig, nx + i * 44, IY + 52, f, { class: 'tiny' }); if (h[f] != null) dot(nx + 20 + i * 44, IY + 48, h[f]); });
+    } else say(ig, nx, IY + 22, 'cross · straight over', { class: 'lbl' });
+  }
+  // the foot: the tick and counts, then a tape a sink, one window for all
+  const info = `tick ${w.tick} · ${runs.a ? 'running' : 'paused'} · ${w.tokens.length} riding · ${heldOf(w)} held · ${w.sunk} in the tapes` + (a.god ? ' · god view' : '');
+  say(svg, 1, TY + 6, info, { class: 'tiny', 'data-info': [w.tick, w.tokens.length, heldOf(w), w.sunk].join(' ') });
+  const ys = sinks.map((_, i) => TY + 16 + i * RH), LW = 24;
+  sinks.forEach((sk, i) => { say(svg, 1, ys[i] + 10, String(i + 1), { class: 'tiny' }); say(svg, W - 1, ys[i] + 10, String(tapeLen(w, sk)), { class: 'tiny', 'text-anchor': 'end' }); });
+  if (!sinks.length) say(svg, 1, TY + 28, 'no sink, no tape', { class: 'tiny' });
+  drawTapes(svg, sinks.map(sk => tapeOf(w, sk)), LW, ys, W - LW - 44, 12, 12, 'a');
+}
+
+// b: the presets, a board each, the tapes beside the sinks; the walker across the foot
+const CB = 28;
+function drawB(panel, anim) {
+  const gal = el('div', null, panel);
+  gal.id = 'gallery';
+  const cols = [el('div', 'col', gal), el('div', 'col', gal), el('div', 'col wide', gal)];
+  PRESETS.forEach((p, i) => {
+    const map = PMAPS[i], w = worldAt(cacheB[i], map, st.b.tick), sinks = index(map).sinks, walker = i === PRESETS.length - 1;
+    const box = el('div', 'board' + (i === st.b.pick ? ' on' : ''), cols[walker ? 2 : i < 3 ? 0 : 1]);
+    box.setAttribute('data-click', 'load:' + i); box.setAttribute('data-preset', i);
+    const nm = el('div', 'name', box), kb = el('b', null, nm);
+    kb.textContent = String(i + 1); nm.appendChild(document.createTextNode(p.name));
+    const BW = p.w * CB, W = walker ? 1340 : 650, svg = svgOf(box, W, p.h * CB + 1);
+    drawFloor(svg, map, w, { s: CB, x0: 0.5, y0: 0.5, cols: p.w, rows: p.h, prev: anim ? cacheB[i].prev : null, name: 'b' + i });
+    const x0 = BW + 14 + (walker ? 52 : 0), width = W - x0 - 4;
+    if (walker) {
+      const k = sinks[0], y = uncell(k)[1] * CB, tp = tapeOf(w, k), ref = walkerStream(Math.max(tp.length, 1));
+      say(svg, BW + 12, y + 11, 'tiles', { class: 'tiny', 'font-size': 10 });
+      say(svg, BW + 12, y + 24, 'seed.js', { class: 'tiny', 'font-size': 10 });
+      drawTapes(svg, [tp, ref.slice(0, tp.length)], x0, [y + 2, y + 15], width, 12, 11, 'b' + i + '.');
+      say(svg, W - 4, (p.h - 2) * CB + 18, `tick ${st.b.tick} · ${runs.b ? 'running' : 'paused'} · ${tp.length} trits`, { class: 'tiny', 'text-anchor': 'end', 'data-info': st.b.tick });
+    } else drawTapes(svg, sinks.map(k => tapeOf(w, k)), x0, sinks.map(k => uncell(k)[1] * CB + 7), width, 12, 14, 'b' + i + '.');
+  });
+}
+
+// c: design and run
+function drawC(panel) {
+  const c = st.c, line = lineNow(c), des = designOf(line), log = runOf(c.acts), last = c.acts[c.acts.length - 1];
+  const RH = 50, TOP = 54, W = 1340, H = TOP + 10 * RH + 30, rowY = r => TOP + r * RH + RH / 2;
+  const DXS = [96, 146, 196], LX = 262, RX0 = 340, RW = 26, K = Math.floor((W - RX0 - 10) / RW);
+  const svg = svgOf(panel, W, H);
+  svg.setAttribute('data-panel', 'c');
+  say(svg, DXS[1], 18, 'design · dc', { class: 'lbl', 'text-anchor': 'middle' });
+  say(svg, DXS[1], 34, 'every input at once', { class: 'tiny', 'text-anchor': 'middle' });
+  say(svg, RX0, 18, 'run · ac/t', { class: 'lbl' });
+  say(svg, RX0, 34, 'one token a tick; an edit is one more entry', { class: 'tiny' });
+  // the line, top to bottom: the input (a source of 2 0 1) then the steps, then the one step they fold to
+  glyph(svg, SOURCE(1, [2, 0, 1], 1), LX - 22, rowY(0) - 22, 44, c.acts.filter(a => a.tick).length, null);
+  line.forEach((e, i) => {
+    const g = glyph(svg, BELT(1, e), LX - 22, rowY(i + 1) - 22, 44, 0, null);
+    g.setAttribute('data-step', i); g.setAttribute('data-click', 'step:' + i);
+    say(svg, 34, rowY(i + 1) + 4, String(i + 1), { class: 'tiny', 'text-anchor': 'middle' });
+  });
+  say(svg, 34, rowY(0) + 4, 'in', { class: 'tiny', 'text-anchor': 'middle' });
+  const fold = foldLine(line);
+  glyph(svg, BELT(1, fold), LX - 22, rowY(9) - 16, 44, 0, null).setAttribute('data-fold', fold);
+  say(svg, LX - 32, rowY(9) + 10, 'folds to', { class: 'tiny', 'text-anchor': 'end' });
+  say(svg, LX + 32, rowY(9) + 10, SIX[fold - 1].word, { class: 'tiny' });
+  mk('rect', { x: LX - 25, y: rowY(c.at + 1) - 25, width: 50, height: 50, rx: 6, class: 'cur', 'data-cursor': c.at }, svg);
+  // design: the three inputs' trips, read from the line as it stands
+  ORD.forEach((v, j) => des[j].forEach((u, r) => mk('circle', { cx: DXS[j], cy: rowY(r), r: 13, class: 'tok p' + u, 'data-design': j + '.' + r, 'data-v': u }, svg)));
+  if (last && last.edit) {
+    const y1 = rowY(last.i + 1) - 18, y2 = rowY(NLINE) + 18, bx = DXS[0] - 28;
+    mk('path', { d: `M${bx + 8},${y1} L${bx},${y1} L${bx},${y2} L${bx + 8},${y2}`, class: 'ln', style: 'stroke:var(--hi);stroke-width:2', 'data-reread': last.i }, svg);
+  }
+  // run: the log, the latest K entries
+  const start = Math.max(0, log.length - K);
+  if (start) say(svg, RX0 - 6, rowY(0) + 4, '+' + start, { class: 'tiny', 'text-anchor': 'end' });
+  log.slice(start).forEach((en, j) => {
+    const x = RX0 + j * RW + RW / 2, idx = start + j;
+    if (en.edit) {
+      const q = SIX[en.e - 1], g = mk('g', { 'data-edit': idx, 'data-i': en.i, 'data-e': en.e }, svg);
+      mk('line', { x1: x, y1: rowY(0) - 14, x2: x, y2: rowY(NLINE) + 14, style: 'stroke:var(--grey);stroke-width:1;stroke-dasharray:3 4;opacity:.7' }, g);
+      mk('rect', { x: x - 9, y: rowY(en.i + 1) - 11, width: 18, height: 22, rx: 3, class: 'd' + q.a }, g);
+      digits(g, x, rowY(en.i + 1) + 4, [q.b, q.a], 10);
+      say(g, x, rowY(0) - 20, 'v' + en.ver, { class: 'tiny', 'text-anchor': 'middle', 'font-size': 10 });
+      if (idx === log.length - 1) mk('rect', { x: x - 11, y: rowY(0) - 30, width: 22, height: rowY(NLINE) - rowY(0) + 48, rx: 5, class: 'cur', 'data-last-edit': idx }, svg);
+    } else en.trip.forEach((u, r) => mk('circle', { cx: x, cy: rowY(r), r: 7.5, class: 'tok p' + u, 'data-run': idx + '.' + r, 'data-v': u }, svg));
+  });
+  say(svg, W - 12, rowY(9) + 10, `${log.filter(en => !en.edit).length} ticks · ${log.filter(en => en.edit).length} edits · ${runs.c ? 'running' : 'paused'}`, { class: 'tiny', 'text-anchor': 'end', 'data-info': c.acts.length });
+}
+
+function render(anim) {
+  const main = document.getElementById('main');
+  main.textContent = '';
+  document.querySelectorAll('#bar .tab').forEach(b => b.classList.toggle('on', b.dataset.tab === st.tab));
+  document.getElementById('keys').textContent = KEYS[st.tab] + ' · [ ]';
+  const panel = document.createElement('div');
+  panel.className = 'panel';
+  panel.style.width = '100%';
+  main.appendChild(panel);
+  const note = document.createElement('div');
+  note.className = 'note';
+  note.textContent = NOTES[st.tab];
+  panel.appendChild(note);
+  ({ a: drawA, b: drawB, c: drawC })[st.tab](panel, anim);
+  const h = hashOf(st);
+  if (location.hash.slice(1) !== h) { try { history.replaceState(null, '', '#' + h); } catch (err) { location.hash = h; } }
+}
+function setTimer() {
+  const want = runs[st.tab];
+  if (want && !timer) timer = setInterval(stepLive, STEPMS);
+  if (!want && timer) { clearInterval(timer); timer = null; }
+}
+function stepLive() {
+  const next = press(st, 'n');
+  if (hashOf(next) === hashOf(st)) { runs[st.tab] = false; setTimer(); render(); return; }
+  st = next; render(true);
+}
+function go(next, anim) { if (hashOf(next) !== hashOf(st)) { st = next; render(anim); } setTimer(); }
+document.addEventListener('keydown', ev => {
+  if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  const k = ev.key;
+  if (k === ' ') { runs[st.tab] = !runs[st.tab]; setTimer(); render(); ev.preventDefault(); return; }
+  go(press(st, k), k === 'n');
+  if (['Enter', 'Backspace', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'End', '[', ']'].includes(k)) ev.preventDefault();
+});
+document.addEventListener('click', ev => {
+  const t = ev.target && ev.target.closest ? ev.target.closest('[data-click]') : null;
+  if (!t) return;
+  const [kind, u, v] = t.getAttribute('data-click').split(':');
+  if (kind === 'tab') { if (t.blur) t.blur(); go(Object.assign({}, st, { tab: u })); }
+  else if (kind === 'cell') go(Object.assign({}, st, { a: putAt(st.a, +u, +v) }));
+  else if (kind === 'tool') go(Object.assign({}, st, { a: Object.assign({}, st.a, { tool: u }) }));
+  else if (kind === 'load') go(loadPreset(st, +u));
+  else if (kind === 'step') go(Object.assign({}, st, { c: { at: +u, acts: st.c.acts } }));
+});
+window.addEventListener('hashchange', () => go(fromHash(location.hash)));
+
+// ?selftest: the page presses its own keys and clicks through the real listeners and checks what it drew
+function selftest() {
+  const lines = [];
+  let nOk = 0, nBad = 0;
+  const check = (c, m) => { if (c) nOk++; else nBad++; lines.push((c ? 'ok ' : 'FAIL ') + m); };
+  const key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+  const keys = ks => ks.forEach(key);
+  const one = q => document.querySelector(q), all = q => [...document.querySelectorAll(q)];
+  const click = q => { const e = typeof q === 'string' ? one(q) : q; if (e) e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); return !!e; };
+  const kept = () => location.hash.slice(1) === hashOf(st) && hashOf(fromHash(location.hash)) === hashOf(st);
+  const saved = location.hash;
+  try {
+    st = startState(); render();
+    // a: the floor
+    const nTiles = Object.keys(st.a.map).length;
+    check(all('[data-floor="a"] [data-tile]').length === nTiles && all('[data-tool]').length === 13, `a: the start floor's ${nTiles} tiles drawn, and the 13 tools`);
+    keys(['n', 'n', 'n', 'n', 'n', 'n']);
+    const w6 = runTo(st.a.map, 6);
+    check(st.a.tick === 6 && all('[data-token]').length === w6.tokens.length && w6.tokens.every(q => { const e = one(`[data-token="${q.id}"]`); return e && e.dataset.at === cell(q.x, q.y) && +e.dataset.v === q.v; }),
+      `a: n six times: tick 6, the ${w6.tokens.length} tokens drawn where the tick puts them`);
+    const w5 = runTo(st.a.map, 5);
+    check(w5.tokens.every(q => { const p = w6.tokens.find(r => r.id === q.id); return !p || Math.abs(p.x - q.x) + Math.abs(p.y - q.y) <= 1; }), 'a: from tick 5 to 6 every token moved one cell at most');
+    const slid = all('[data-floor="a"] [data-token]').filter(e => e.classList.contains('sl'));
+    check(slid.length > 0 && all('[data-floor="a"] [data-token]').every(e => {
+      const q = w6.tokens.find(r => r.id === +e.dataset.token), p = w5.tokens.find(r => r.id === q.id), moved = p && (p.x !== q.x || p.y !== q.y);
+      return moved ? e.classList.contains('sl') && parseFloat(e.style.getPropertyValue('--fx')) === (p.x - q.x) * 56 && parseFloat(e.style.getPropertyValue('--fy')) === (p.y - q.y) * 56 : !e.classList.contains('sl');
+    }), `a: the ${slid.length} tokens that moved slide in from their last cell, the rest sit`);
+    keys(['ArrowUp', 'ArrowUp', 'ArrowRight']);
+    check(st.a.x === 2 && st.a.y === 5 && one('[data-cursor]').dataset.cursor === '2,5', 'a: the arrows move the cursor to 2,5');
+    key('7'); key('Enter');
+    check(st.a.map['2,5'] && st.a.map['2,5'].k === 'fork' && st.a.map['2,5'].d === 0 && one('[data-at="2,5"][data-tile="fork"]'), 'a: 7 then enter puts a fork, drawn');
+    key('Enter');
+    check(st.a.map['2,5'].d === 1 && one('[data-at="2,5"][data-tile="fork"]').dataset.d === '1' && st.a.d === 1, 'a: enter on a fork turns it a quarter, down');
+    key('x');
+    check(!st.a.map['2,5'] && !one('[data-at="2,5"][data-tile]'), 'a: x clears it');
+    key('3'); click('[data-click="cell:3:2"]');
+    check(st.a.map['3,2'] && st.a.map['3,2'].k === 'belt' && st.a.map['3,2'].e === 3 && st.a.x === 3 && st.a.y === 2, 'a: 3 and a click put doing at 3,2 and move the cursor there');
+    click('[data-click="tool:s"]');
+    check(st.a.tool === 's' && one('[data-tool-on]').dataset.toolOn === 's', 'a: a click on a tool picks it');
+    check(st.a.tick === 6 && all('[data-token]').length === runTo(st.a.map, 6).tokens.length, 'a: an edit re-reads the run at the same tick (design)');
+    key('g');
+    const god = godView(st.a.map);
+    check(st.a.god && all('[data-god]').length === Object.keys(st.a.map).length && all('[data-god]').every(e => +e.dataset.mask === god[e.dataset.god]), 'a: g draws every tile\'s set, read from the map alone');
+    check(god['13,1'] === 4 && god['13,4'] === 1 && god['13,7'] === 2, 'a: the god view: the sinks after doing, it\'s and the fork carry 2, 0, 1 alone');
+    check(kept(), 'a: the hash holds the floor, the cursor, the tool, the tick and the god view');
+    key(' ');
+    check(runs.a && timer !== null && one('[data-info]').textContent.includes('running'), 'a: space runs');
+    key(' ');
+    check(!runs.a && timer === null, 'a: space again pauses');
+    key('End');
+    check(st.a.tick === 0 && st.a.map['3,2'], 'a: end goes back to the run\'s start, the floor kept');
+    key('End');
+    check(hashOf(st) === hashOf(startState()), 'a: end again, the start floor');
+    // b: the presets
+    click('#bar .tab[data-tab="b"]');
+    check(st.tab === 'b' && all('[data-preset]').length === PRESETS.length && one('.board.on').dataset.preset === '0', 'b: a click on tab b: seven boards, the first lit');
+    keys(['n', 'n', 'n', 'n', 'n']);
+    check(st.b.tick === 5 && PRESETS.every((p, i) => all(`[data-floor="b${i}"] [data-token]`).length === runTo(PMAPS[i], 5).tokens.length), 'b: n steps every board together, the tokens drawn');
+    key('ArrowRight'); key('ArrowRight');
+    check(st.b.pick === 2 && one('.board.on').dataset.preset === '2', 'b: → → lights the third board');
+    key('Enter');
+    check(st.tab === 'a' && mapCode(st.a.map) === mapCode(placed(2)) && st.a.tick === 5, 'b: enter loads it onto the floor at the same tick');
+    key(']'); key('7');
+    check(st.tab === 'a' && mapCode(st.a.map) === mapCode(placed(6)) && st.b.pick === 6, 'b: 7 loads the walker onto the floor');
+    for (let i = 0; i < 400; i++) key('n');
+    const sk = index(st.a.map).sinks[0], tp = one('[data-tape="a0"]'), ws = walkerStream(80).join('');
+    check(st.a.tick === 405 && tp && ws.startsWith(tapeOf(cacheA.w, sk).join('')) && tapeOf(cacheA.w, sk).length > 30 && ws.includes(tp.dataset.text),
+      `a: the walker run 405 ticks writes ${tapeLen(cacheA.w, sk)} trits, seed.js's walker from 000001`);
+    key(']'); click('[data-click="load:3"]');
+    check(st.tab === 'a' && mapCode(st.a.map) === mapCode(placed(3)), 'b: a click on the clock loads it');
+    key(']');
+    for (let i = 0; i < 60; i++) key('n');
+    const wt = one('[data-tape="b6.0"]'), wr = one('[data-tape="b6.1"]');
+    check(wt && wr && wt.dataset.text.length > 0 && wt.dataset.text === wr.dataset.text, 'b: the walker\'s tape and seed.js\'s walker, the same trits');
+    const ft = [0, 1].map(i => one(`[data-tape="b4.${i}"]`)), fz = runTo(PMAPS[4], st.b.tick);
+    const fa = tapeOf(fz, index(PMAPS[4]).sinks[0]), fb = tapeOf(fz, index(PMAPS[4]).sinks[1]);
+    check(ft.every(Boolean) && fa.every((v, k) => (v !== 0) === ((k + 1) % 3 === 0)) && fb.every((v, k) => (v !== 0) === ((k + 1) % 5 === 0)), 'b: fizzbuzz: one tape marks every third, the other every fifth');
+    check(kept(), 'b: the hash holds the lit board and the tick');
+    // c: design and run
+    click('#bar .tab[data-tab="c"]');
+    const n0 = startC().acts.length;
+    check(st.tab === 'c' && all('[data-design]').length === 3 * (NLINE + 1) && all('[data-run]').length === n0 * (NLINE + 1), `c: three inputs read down the line, ${n0} ticks in the log`);
+    const runBefore = all('[data-run]').map(e => e.dataset.run + '=' + e.dataset.v).join(' ');
+    const desBefore = all('[data-design]').map(e => e.dataset.v);
+    keys(['ArrowDown', 'ArrowDown']);
+    check(st.c.at === 2 && one('[data-cursor]').dataset.cursor === '2', 'c: ↓ ↓ walks to the third step');
+    key('ArrowRight');
+    const ln = lineNow(st.c), d2 = designOf(ln), desAfter = all('[data-design]').map(e => e.dataset.v);
+    check(ln[2] === LINE0[2] % 6 + 1 && all('[data-design]').every(e => { const [j, r] = e.dataset.design.split('.').map(Number); return +e.dataset.v === d2[j][r]; }), 'c: → turns the step; every input re-read from the line as it stands');
+    check(desAfter.every((v, i) => (i % (NLINE + 1)) > 2 || v === desBefore[i]) && one('[data-reread]') && one('[data-reread]').dataset.reread === '2', 'c: the rows before the edit stay, the re-read ones are marked');
+    check(all('[data-run]').map(e => e.dataset.run + '=' + e.dataset.v).join(' ') === runBefore && one(`[data-edit="${n0}"]`) && one(`[data-last-edit="${n0}"]`), `c: the run keeps its ${n0} ticks as they were; the edit is one more entry`);
+    key('n');
+    const lastRun = runOf(st.c.acts)[n0 + 1], nr = all(`[data-run^="${n0 + 1}."]`);
+    check(nr.length === NLINE + 1 && nr.every(e => +e.dataset.v === lastRun.trip[+e.dataset.run.split('.')[1]]) && lastRun.ver === 1, 'c: n appends a tick read through the new line');
+    click('[data-click="step:5"]');
+    check(st.c.at === 5, 'c: a click picks a step');
+    check(kept(), 'c: the hash holds the step and the acts');
+    key('End');
+    check(st.c.acts.length === n0 && st.c.at === 0, 'c: end, the start');
+    key(']');
+    check(st.tab === 'a', 'bar: ] steps round to a');
+    const probe = fromHash('#b/3.4.92.17.1/5.120/4.12e357e214/' + mapCode(placed(6)));
+    check(hashOf(fromHash('#' + hashOf(probe))) === hashOf(probe) && probe.tab === 'b' && probe.b.tick === 120 && probe.c.acts.length === 25, 'hash: a full state round trips');
+  } catch (err) { check(false, 'selftest threw: ' + err.message); }
+  runs.a = false; runs.b = false; runs.c = false; setTimer();
+  st = fromHash(saved);
+  render();
+  document.getElementById('test').textContent = lines.join('\n') + '\nselftest: ' + nOk + ' ok, ' + nBad + ' FAIL';
+}
+render();
+setTimer();
+if (SELFTEST) selftest();
+</script>
+</body>
+</html>

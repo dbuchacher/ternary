@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>two shifts</title>
+<!-- keys.html: two shifts. typing is walking and the root is relative: no home key, every key a step from where you stand.
+     tabs: a the keys (the key square dc, the level triangle ac/t, the road on the 9x9, the six over their rails, the fewest
+     key-downs from the hum); b the guide (the 81, each the fewest presses from here with the level kept); c the tape (every
+     event a cell, the reader's tape under it from the far end, each step negated).
+     keys: left and right shift (event.code ShiftLeft, ShiftRight; event.key says Shift for both), t the tally, arrows jump on
+     the grid (on the tape they move the look), a click jumps or looks, [ and ] step the tabs, end back to the start. the
+     hash holds tab, tape and look. ?selftest drives the keys and prints ok or FAIL.
+     rules: every event counts at once. a press steps one stand by its kind: left alone dn, right alone cn, left while right
+     is down df, right while left is down cf (the square's four edges). every event steps the level one on or one back round
+     the key square 00 01 11 10 (both up, right down, both down, left down), so a press and its own release cancel. t, read
+     alone, presses only, steps the gap's tally: the five and the tally are six trits, 729. from the hum every five in at most
+     8 key-downs: 1 2 7 18 40 61 62 39 13. a repeat is no event; a blur lets held shifts up as events. a jump is one cell
+     holding its differ. the tape opens on the hum, its first cell the seed 0001. rails: maxi's (11 home). sums by seed.js;
+     zgen/check_keys.js counts the rules. -->
+<link rel="stylesheet" href="seed.css">
+<style>
+  main { gap: 30px; }
+  .panel svg { display: block; }
+  svg text.p0, svg text.p1, svg text.p2, svg tspan.p0, svg tspan.p1, svg tspan.p2 { stroke: none; }
+  svg .tiny { font-size: 12px; fill: var(--grey); }
+  svg .dig { font-size: 15px; }
+  svg .big { font-size: 22px; }
+  .edge { stroke: var(--faint); stroke-width: 4; }
+  .walked { stroke: var(--hi); stroke-width: 3; stroke-dasharray: 8 6; fill: none; }
+  .head { fill: var(--hi); stroke: none; }
+  .corner { fill: var(--off); stroke: var(--faint); stroke-width: 2; }
+  .cell { fill: var(--off); cursor: pointer; }
+  .cell.diag { fill: var(--faint); }
+  .cell.d0 { fill: var(--c0); } .cell.d1 { fill: var(--c1); } .cell.d2 { fill: var(--c2); }
+  .cell.far { fill: var(--dark); }
+  .near { fill: var(--faint); pointer-events: none; }
+  .word { font-size: 14px; pointer-events: none; }
+  .six { display: flex; align-items: flex-end; gap: 4px; }
+  .six .trit { width: 50px; margin: 0; }
+  .six .trit .t { font-size: 48px; line-height: 1.1; }
+  .six .trit .n { font: 12px var(--mono); color: var(--grey); }
+  .six .gap { width: 22px; }
+  .bar { fill: var(--faint); }
+  .bar.on { fill: var(--grey); stroke: var(--hi); stroke-width: 2; }
+  .downs { display: flex; align-items: baseline; gap: 12px; }
+  .downs .big { font-size: 56px; }
+  .downs .dig { font: 22px var(--mono); }
+  .sq { stroke: none; }
+  .col { fill: transparent; cursor: pointer; }
+  .tape { gap: 14px; }
+</style>
+</head>
+<body>
+<div id="bar"><a class="home" href="index.html">seed</a><h1>two shifts</h1><div class="tabs"><button class="tab" data-tab="a">a the keys</button><button class="tab" data-tab="b">b the guide</button><button class="tab" data-tab="c">c the tape</button></div><span class="keys">shifts · t · arrows · click · [ ] · end</span></div>
+<main></main>
+<div id="test"></div>
+<script src="seed.js"></script>
+<script>
+'use strict';
+// ---- rules
+// two shifts read purely (pure.html's keyEvent, counted in view2.0/zgen/pure_keys.js). a six: df dn L cn cf t, the road's
+// four stands told from the seat (seed.js's road is df dn cn cf), the seat's level between them, the gap's tally last.
+// every trit 0 home, 1 low, 2 high; every sum by seed.js
+const M = SEED.M, ORD = SEED.ORD;
+const SIXNAMES = ['df', 'dn', 'L', 'cn', 'cf', 't'];
+const HUM = [0, 0, 0, 0, 0, 0];
+const roadIn = s => [s[0], s[1], s[3], s[4]];
+const withRoad = (s, p) => [p[0], p[1], s[2], p[2], p[3], s[5]];
+const plus = SEED.addR, minus = s => s.map(SEED.neg), code5 = s => SEED.str(s.slice(0, 5));
+const differ = (p, q) => q.map((v, i) => M(v - p[i]));
+// the key square: bits left right, round 00 01 11 10 (both up, right down, both down, left down); an event walks one edge
+const REST = { l: false, r: false };
+const cornerOf = K => (K.l ? (K.r ? 2 : 3) : (K.r ? 1 : 0));
+const ROUND = ['00', '01', '11', '10'];
+const bitsOf = K => '' + +K.l + +K.r;
+// a press steps one stand by its kind: left alone dn, right alone cn, left while right is down df, right while left is down
+// cf (the road's four stands are the square's four edges). every event steps the level: 1 one on round, 2 one back
+const STAND = { l: [1, 0], r: [3, 4] };
+function shiftEvent(K, k, down) {
+  if (K[k] === down) return null;                                  // a repeat, or an up of a key not down: no event
+  const N = { ...K, [k]: down }, d = HUM.slice();
+  if (down) d[STAND[k][(k === 'l' ? K.r : K.l) ? 1 : 0]] = 1;
+  d[2] = (cornerOf(N) - cornerOf(K) + 4) % 4 === 1 ? 1 : 2;
+  return { K: N, d };
+}
+// t, a plain key read alone, presses only: the gap's tally one on. no shift event touches it
+const TICK = [0, 0, 0, 0, 0, 1];
+// the tape: a start (the hum) and a cell a strike, appended, never rewritten. a cell is its gesture and its step: l r a
+// shift down, L R up, t the tally, j a jump (an arrow or a click: one cell holding its differ), s the seed, 0001, the could
+// far landed low: one off the hum, the fall first, the boot's one cell
+const SEEDSTEP = [0, 0, 0, 0, 1, 0];
+const boot = () => ({ start: HUM.slice(), cells: [{ g: 's', d: SEEDSTEP.slice() }] });
+const append = (tp, cell) => ({ start: tp.start, cells: [...tp.cells, cell] });
+const sixesOf = tp => tp.cells.reduce((a, c) => (a.push(plus(a[a.length - 1], c.d)), a), [tp.start.slice()]);
+function handsOf(tp) {                                             // the keys after every position, replayed from rest
+  const out = [{ ...REST }];
+  for (const c of tp.cells) { const K = out[out.length - 1]; out.push('lLrR'.includes(c.g) ? { ...K, [c.g.toLowerCase()]: c.g === c.g.toLowerCase() } : K); }
+  return out;
+}
+function strike(tp, k, down) {                                     // one shift event on the tape; null when it is no event
+  const e = shiftEvent(handsOf(tp).pop(), k, down);
+  return e ? append(tp, { g: down ? k : k.toUpperCase(), d: e.d }) : null;
+}
+const tick = tp => append(tp, { g: 't', d: TICK.slice() });
+const jump = (tp, q) => { const p = roadIn(sixesOf(tp).pop()), d = differ(p, q); return d.some(v => v) ? append(tp, { g: 'j', d: withRoad(HUM, d) }) : null; };
+// a blur lets the held shifts up, the later down first
+function letGo(tp) {
+  const K = handsOf(tp).pop(), last = k => tp.cells.map(c => c.g).lastIndexOf(k);
+  for (const k of ['l', 'r'].filter(k => K[k]).sort((a, b) => last(b) - last(a))) tp = strike(tp, k, false);
+  return tp;
+}
+// the reader's tape: the same tape from its far end, each step negated (law 7.15). entry p reads the writer's position
+// n - p and steps back over the writer's cell n - p; its start is the writer's end, its end the writer's start
+function readerOf(tp) {
+  const sx = sixesOf(tp), n = tp.cells.length;
+  return sx.map((_, p) => ({ q: n - p, six: sx[n - p], g: p ? tp.cells[n - p].g : '', d: p ? minus(tp.cells[n - p].d) : null }));
+}
+const foldReader = rd => rd.slice(1).reduce((s, e) => plus(s, e.d), rd[0].six);
+// the 9x9: rows the done (dn picks the block, df the row in it), columns the could (cn the block, cf the column), 2 0 1
+// both ways. the main diagonal is the mirror's (roads their own mirror), the other the shadow's
+const posOf = v => ORD.indexOf(v);
+const cellOf = p => [posOf(p[1]) * 3 + posOf(p[0]), posOf(p[2]) * 3 + posOf(p[3])];
+const roadAt = (i, j) => [ORD[i % 3], ORD[Math.floor(i / 3)], ORD[Math.floor(j / 3)], ORD[j % 3]];
+const stepOn = (p, di, dj) => { const [i, j] = cellOf(p); return roadAt((i + di + 9) % 9, (j + dj + 9) % 9); };
+// the fewest key-downs from a five at rest to every five at rest, breadth first over the event rule (a release costs
+// nothing). from the hum: 1 2 7 18 40 61 62 39 13 at 0 to 8
+function fewestDowns(from = HUM) {
+  const id = (f, K) => code5(f) + bitsOf(K), seen = new Set(), out = {};
+  let front = [[from.slice(), { ...REST }]];
+  seen.add(id(...front[0]));
+  for (let n = 0; front.length; n++) {
+    for (let i = 0; i < front.length; i++) {
+      const [f, K] = front[i];
+      for (const k of ['l', 'r']) { const e = shiftEvent(K, k, false); if (!e) continue; const g = plus(f, e.d), j = id(g, e.K); if (!seen.has(j)) { seen.add(j); front.push([g, e.K]); } }
+    }
+    for (const [f, K] of front) if (!K.l && !K.r && !(code5(f) in out)) out[code5(f)] = n;
+    const next = [];
+    for (const [f, K] of front) for (const k of ['l', 'r']) { const e = shiftEvent(K, k, true); if (!e) continue; const g = plus(f, e.d), j = id(g, e.K); if (!seen.has(j)) { seen.add(j); next.push([g, e.K]); } }
+    front = next;
+  }
+  return out;
+}
+// the guide: from a five at rest to every road at rest, the level kept: the fewest presses, then the fewest rolls, then the
+// fewest gestures. the keys move every five alike, so a word depends only on the differ: 81 words, found from the hum.
+// a gesture runs rest to rest, spelled: its first key, then :x for x tapped inside (l:rr holds left, taps right twice) and
+// ~x for a roll (x goes down, the held key lets go first, x held now); every letter one press. gestures commute: sorted
+function guideWords() {
+  const cost = { press: 8192, roll: 512, gesture: 32, event: 1 }, id = (f, K, h) => code5(f) + bitsOf(K) + h;
+  const best = new Map([[id(HUM, REST, '-'), { c: 0, w: '', s: [HUM, REST, '-'] }]]), done = new Set();
+  for (;;) {
+    let at = null;
+    for (const [j, v] of best) if (!done.has(j) && (!at || v.c < at[1].c)) at = [j, v];
+    if (!at) break;
+    done.add(at[0]);
+    const [f, K, h] = at[1].s;
+    for (const k of ['l', 'r']) for (const down of [true, false]) {
+      const e = shiftEvent(K, k, down);
+      if (!e) continue;
+      let c = cost.event, h2 = h;
+      if (down) { c += cost.press; if (!(k === 'l' ? K.r : K.l)) h2 = k; }
+      else if (K.l && K.r) { if (k === h) { c += cost.roll; h2 = k === 'l' ? 'r' : 'l'; } }
+      else { c += cost.gesture; h2 = '-'; }
+      const g = plus(f, e.d), j = id(g, e.K, h2), cc = at[1].c + c;
+      if (!done.has(j) && (!best.has(j) || cc < best.get(j).c)) best.set(j, { c: cc, w: at[1].w + (down ? k : k.toUpperCase()), s: [g, e.K, h2] });
+    }
+  }
+  const out = {};
+  for (const p of SEED.ROADS) out[SEED.str(p)] = spell(best.get(id(withRoad(HUM, p), REST, '-')).w);
+  return out;
+}
+function spellGesture(ev) {                                        // ev: one gesture's events, l r down, L R up
+  let out = ev[0], tapping = false;
+  for (let i = 1; i < ev.length - 1; i += 2) {
+    const x = ev[i];
+    if (ev[i + 1] === x.toUpperCase()) { out += (tapping ? '' : ':') + x; tapping = true; } else { out += '~' + x; tapping = false; }
+  }
+  return out;
+}
+function spell(events) {
+  const gs = [], down = { l: false, r: false };
+  let cur = '';
+  for (const ch of events) { cur += ch; down[ch.toLowerCase()] = ch === ch.toLowerCase(); if (!down.l && !down.r) { gs.push(spellGesture(cur)); cur = ''; } }
+  return gs.sort().join(' ');
+}
+function eventsOf(word) {                                          // a spelled word back to its key events
+  const out = [];
+  for (const g of word.split(' ').filter(Boolean)) {
+    let held = g[0], mode = '';
+    out.push([held, true]);
+    for (const ch of g.slice(1)) {
+      if (ch === ':' || ch === '~') { mode = ch; continue; }
+      if (mode === ':') out.push([ch, true], [ch, false]);
+      else { out.push([ch, true], [held, false]); held = ch; mode = ''; }
+    }
+    out.push([held, false]);
+  }
+  return out;
+}
+const pressesOf = word => (word.match(/[lr]/g) || []).length;
+// the hash: tab / cells / look. a jump writes its road differ; every other cell its gesture, its step read again by the rule
+const TABS = ['a', 'b', 'c'];
+const cellCode = c => (c.g === 'j' ? 'j' + SEED.str(roadIn(c.d)) : c.g);
+const toHash = s => s.tab + '/' + s.tape.cells.map(cellCode).join('.') + (s.look === null ? '' : '/' + s.look);
+function fromHash(h) {
+  const m = /^#?([abc])(?:\/([sjlLrRt012.]*))?(?:\/(\d+))?$/.exec(h || '');
+  if (!m) return null;
+  if (m[2] === undefined) return { tab: m[1], tape: boot(), look: null };
+  let tp = { start: HUM.slice(), cells: [] };
+  for (const c of m[2].split('.').filter(Boolean)) {
+    if (c === 's' && !tp.cells.length) tp = append(tp, { g: 's', d: SEEDSTEP.slice() });
+    else if (c === 't') tp = tick(tp);
+    else if (/^j[012]{4}$/.test(c) && /[12]/.test(c)) tp = append(tp, { g: 'j', d: withRoad(HUM, [...c.slice(1)].map(Number)) });
+    else if (/^[lLrR]$/.test(c)) { tp = strike(tp, c.toLowerCase(), c === c.toLowerCase()); if (!tp) return null; }
+    else return null;
+  }
+  const look = m[3] === undefined ? null : +m[3];
+  if (look !== null && look > tp.cells.length) return null;
+  return { tab: m[1], tape: tp, look: look === tp.cells.length ? null : look };
+}
+// ---- the page
+const GUIDE = guideWords(), DOWNS = fewestDowns();
+const CENSUS = Object.values(DOWNS).reduce((h, v) => (h[v]++, h), Array(9).fill(0));
+const RAILS = SEED.CODECS.maxi.stand;                              // maxi's rails: 11 home, 01 low, 10 high
+const GLYPH = { l: 'l↓', L: 'l↑', r: 'r↓', R: 'r↑', t: 't', j: 'j', s: 's', '': '·' };
+const startState = tab => ({ tab, tape: boot(), look: null });
+let st = fromHash(location.hash) || startState('a'), tHeld = false;
+
+// reading the tape now: the six, the keys, and the edge just walked
+function reading() {
+  const tp = st.tape, n = tp.cells.length, sixes = sixesOf(tp), hands = handsOf(tp), last = tp.cells[n - 1];
+  const walked = last && 'lLrR'.includes(last.g) ? { from: bitsOf(hands[n - 1]), to: bitsOf(hands[n]), lv0: sixes[n - 1][2], lv1: sixes[n][2] } : null;
+  return { n, sixes, six: sixes[n], K: hands[n], walked };
+}
+
+// svg helpers
+const fx = v => Math.round(v * 10) / 10;
+const attrs = a => Object.entries(a).map(([k, v]) => ` ${k}="${v}"`).join('');
+const tag = (name, a, inner) => (inner === undefined ? `<${name}${attrs(a)}/>` : `<${name}${attrs(a)}>${inner}</${name}>`);
+const svgOf = (w, h, inner, a = {}) => tag('svg', { width: w, height: h, viewBox: `0 0 ${w} ${h}`, ...a }, inner);
+const label = (x, y, s, cls = 'tiny', a = {}) => tag('text', { x: fx(x), y: fx(y), class: cls, 'text-anchor': 'middle', ...a }, s);
+function arrow(a, b, r, more) {                                    // a dashed edge from a to b, stopping r short, its head at b
+  const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
+  const sx = a[0] + ux * r, sy = a[1] + uy * r, ex = b[0] - ux * r, ey = b[1] - uy * r, hx = ex - ux * 14, hy = ey - uy * 14;
+  return tag('line', { x1: fx(sx), y1: fx(sy), x2: fx(hx), y2: fx(hy), class: 'walked', ...more }) +
+    tag('polygon', { class: 'head', points: `${fx(ex)},${fx(ey)} ${fx(hx - uy * 7)},${fx(hy + ux * 7)} ${fx(hx + uy * 7)},${fx(hy - ux * 7)}` });
+}
+
+// a: the key square (dc), corners at the keys' 2x2: rows the left key, columns the right; its edges the four stands
+const SQ = { '00': [74, 62], '01': [238, 62], '11': [238, 226], '10': [74, 226] };
+const SQEDGE = [['00', '01', 'cn', 0, -34], ['01', '11', 'df', 38, 4], ['10', '11', 'cf', 0, 44], ['00', '10', 'dn', -38, 4]];
+function keySquare(K, walked) {
+  const on = bitsOf(K), rad = 30;
+  let h = label(156, 148, 'dc', 'tiny');
+  for (const [a, b, name, ox, oy] of SQEDGE) {
+    h += tag('line', { x1: SQ[a][0], y1: SQ[a][1], x2: SQ[b][0], y2: SQ[b][1], class: 'edge' });
+    h += label((SQ[a][0] + SQ[b][0]) / 2 + ox, (SQ[a][1] + SQ[b][1]) / 2 + oy, name, 'tiny');
+  }
+  if (walked) h += arrow(SQ[walked.from], SQ[walked.to], rad + 5, { 'data-walk': walked.from + '>' + walked.to });
+  for (const c of ROUND) {
+    const [x, y] = SQ[c];
+    h += tag('circle', { cx: x, cy: y, r: rad, class: 'corner' + (c === on ? ' lit' : ''), 'data-corner': c });
+    h += tag('text', { x, y: y + 7, class: 'big', 'text-anchor': 'middle' }, [...c].map(b => tag('tspan', { class: 'p' + b }, b)).join(''));
+    if (c === on) h += tag('circle', { cx: x, cy: y, r: rad + 6, class: 'cur' });
+  }
+  return svgOf(300, 286, h);
+}
+// a: the level as a triangle (ac/t): 2 on top, 1 at the bottom, 0 pointing right; one on runs 0 1 2 the square's way round
+const TRI = { 2: [80, 38], 1: [80, 248], 0: [262, 143] };
+function levelTriangle(lv, walked) {
+  const rad = 30;
+  let h = label(141, 147, 'ac/t', 'tiny');
+  for (const [a, b] of [[2, 0], [0, 1], [1, 2]]) h += tag('line', { x1: TRI[a][0], y1: TRI[a][1], x2: TRI[b][0], y2: TRI[b][1], class: 'edge' });
+  if (walked) h += arrow(TRI[walked.lv0], TRI[walked.lv1], rad + 5, { 'data-step': walked.lv0 + '>' + walked.lv1 });
+  for (const v of ORD) {
+    const [x, y] = TRI[v];
+    h += tag('circle', { cx: x, cy: y, r: rad, class: 'sq d' + v + (v === lv ? ' lit' : ''), 'data-lv': v });
+    h += label(x, y + 8, v, 'big');
+    if (v === lv) h += tag('circle', { cx: x, cy: y, r: rad + 6, class: 'cur' });
+  }
+  return svgOf(300, 286, h);
+}
+// a, b: the 81 as the 9x9, blocks parted by a background band; the lit cell in the level's colour. a: the two diagonals
+// faint; b: inner adds each cell's word over a light as near as its presses
+function roadGrid(six, w, ht, inner) {
+  const p = roadIn(six), [ci, cj] = cellOf(p), lv = six[2], x0 = 50, y0 = 46, gap = 3, band = 10;
+  const xAt = j => x0 + j * (w + gap) + Math.floor(j / 3) * (band - gap), yAt = i => y0 + i * (ht + gap) + Math.floor(i / 3) * (band - gap);
+  const W = xAt(8) + w + 34, H = yAt(8) + ht + 30;
+  let h = '';
+  for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) {
+    const q = roadAt(i, j), on = i === ci && j === cj, cls = on ? ' d' + lv : inner ? ' far' : i === j || i + j === 8 ? ' diag' : '';
+    h += tag('rect', { x: xAt(j), y: yAt(i), width: w, height: ht, class: 'cell' + cls, 'data-road': SEED.str(q) });
+    if (inner) h += inner(q, xAt(j), yAt(i), on);
+  }
+  h += tag('rect', { x: xAt(cj) - 2, y: yAt(ci) - 2, width: w + 4, height: ht + 4, class: 'cur', 'data-on': SEED.str(p) });
+  for (let b = 0; b < 3; b++) {
+    const v = ORD[b], my = (yAt(3 * b) + yAt(3 * b + 2) + ht) / 2, mx = (xAt(3 * b) + xAt(3 * b + 2) + w) / 2;
+    h += label(x0 - 34, my + 7, v, 'big p' + v) + label(mx, y0 - 26, v, 'big p' + v);
+  }
+  for (let k = 0; k < 9; k++) { const v = ORD[k % 3]; h += label(x0 - 12, yAt(k) + ht / 2 + 5, v, 'dig p' + v) + label(xAt(k) + w / 2, y0 - 8, v, 'dig p' + v); }
+  h += label(x0 - 34, H - 8, 'dn') + label(x0 - 12, H - 8, 'df') + label(W - 16, y0 - 30, 'cn') + label(W - 16, y0 - 10, 'cf');
+  return svgOf(W, H, h);
+}
+// a: the six, large over their rails
+function sixTrits(six) {
+  return '<div class="six">' + six.map((v, k) => (k === 5 ? '<span class="gap"></span>' : '') +
+    `<div class="trit" data-name="${SIXNAMES[k]}"><span class="n">${SIXNAMES[k]}</span><span class="t p${v}">${v}</span><span class="b">${RAILS[v]}</span></div>`).join('') + '</div>';
+}
+// a: the fewest key-downs from the hum to here: the five's, lit over the census of the 243, and the tally's own presses
+function fewest(six) {
+  const n = DOWNS[code5(six)], top = Math.max(...CENSUS), bw = 36, gap = 8, base = 226;
+  let h = '';
+  CENSUS.forEach((c, k) => {
+    const x = k * (bw + gap) + 4, bh = Math.max(2, Math.round(c / top * 186));
+    h += tag('rect', { x, y: base - bh, width: bw, height: bh, class: 'bar' + (k === n ? ' on' : ''), 'data-k': k });
+    h += label(x + bw / 2, base - bh - 6, c, 'tiny', { 'data-count': k }) + label(x + bw / 2, base + 18, k, k === n ? 'dig' : 'tiny');
+  });
+  return `<div class="downs" data-total="${n + six[5]}"><span class="big" data-downs="${n}">${n}</span>${six[5] ? `<span class="dig p${six[5]}">+ ${six[5]} t</span>` : ''}` +
+    `<span class="small">key-downs from the hum</span></div>` + svgOf(9 * (bw + gap) + 4, base + 26, h);
+}
+function tabKeys() {
+  const r = reading();
+  return `<div class="panel">${keySquare(r.K, r.walked)}${levelTriangle(r.six[2], r.walked)}</div>` +
+    `<div class="panel">${roadGrid(r.six, 50, 50)}</div>` +
+    `<div class="panel">${sixTrits(r.six)}<div class="small">${SEED.CODECS.maxi.name}: 11 home</div>${fewest(r.six)}` +
+    `<div class="note">a press: the stand on its edge. every event: L</div></div>`;
+}
+// b: the guide, laid as the grid: each cell its road's word from here, the level kept; the fewer presses, the lighter
+function tabGuide() {
+  const r = reading(), p = roadIn(r.six);
+  const cw = 124, ch = 54, words = (q, x, y, on) => {
+    if (on) return '';
+    const w = GUIDE[SEED.str(differ(p, q))];
+    return tag('rect', { x, y, width: cw, height: ch, class: 'near', 'fill-opacity': fx((9 - pressesOf(w)) / 8) }) +
+      label(x + cw / 2, y + ch / 2 + 5, w, 'word', { 'data-word': SEED.str(q) });
+  };
+  return `<div class="panel">${roadGrid(r.six, cw, ch, words)}<div class="note">l:r hold l, tap r · l~r: l, r down, then l up</div></div>`;
+}
+// c: the tape and, under it, the reader's tape. a column a position: its gesture, its step, the six read back there
+const TAPECOLS = 40, CW = 26, RH = 18;
+function tapeSvg(name, cols, look) {                                 // cols: [{ pos, q, g, d, six }]
+  const x0 = 44, ys = k => 44 + k * RH, yb = k => 162 + k * RH, H = yb(6) + 22;
+  let h = label(8, 14, name, 'tiny', { 'text-anchor': 'start' });
+  SIXNAMES.forEach((s, k) => { h += label(x0 - 8, ys(k) + 4, s, 'tiny', { 'text-anchor': 'end' }) + label(x0 - 8, yb(k) + 4, s, 'tiny', { 'text-anchor': 'end' }); });
+  cols.forEach((c, i) => {
+    const x = x0 + i * CW, cx = x + CW / 2;
+    h += label(cx, 28, GLYPH[c.g], name === 'reader' && c.g ? 'tiny' : 'dig');
+    if (c.d) c.d.forEach((v, k) => { h += label(cx, ys(k) + 5, v, 'dig p' + v); });
+    c.six.forEach((v, k) => { h += tag('rect', { x: x + 2, y: yb(k) - 12, width: CW - 4, height: RH - 2, class: 'sq d' + v }) + label(cx, yb(k) + 2, v, 'tiny', { style: 'fill: var(--ink)' }); });
+    h += label(cx, H - 4, c.pos, 'tiny');
+    h += tag('rect', { x, y: 0, width: CW, height: H, class: 'col', 'data-q': c.q });
+    if (c.q === look) h += tag('rect', { x: x + 1, y: 17, width: CW - 2, height: H - 33, class: 'cur', 'data-look': c.q });
+  });
+  return svgOf(x0 + TAPECOLS * CW + 8, H, h, { 'data-tape': name });
+}
+// c: the place looked at, zoomed: I the writer's step into it, it the six there, you the reader's step into it (the next
+// cell negated): the string I it you, it in the middle, the 24's two goings at one now
+function lookZoom(tp, q) {
+  const n = tp.cells.length, six = sixesOf(tp)[q], wIn = q ? tp.cells[q - 1] : null, rIn = q < n ? tp.cells[q] : null;
+  const cx = [78, 134, 190], y0 = 96, S = 46;
+  let h = label(cx[0], 18, 'I', 'tiny') + label(cx[1], 18, 'it', 'tiny') + label(cx[2], 18, 'you', 'tiny');
+  h += label(cx[0], 52, GLYPH[wIn ? wIn.g : ''], 'dig') + label(cx[1], 52, q, 'dig') + label(cx[2], 52, GLYPH[rIn ? rIn.g : ''], 'tiny');
+  SIXNAMES.forEach((s, k) => {
+    const y = y0 + k * S;
+    h += label(32, y + 5, s, 'tiny', { 'text-anchor': 'end' });
+    if (wIn) h += label(cx[0], y + 8, wIn.d[k], 'big p' + wIn.d[k], { 'data-i': k });
+    h += tag('rect', { x: cx[1] - 20, y: y - 20, width: 40, height: 40, class: 'sq d' + six[k], 'data-it': k }) + label(cx[1], y + 8, six[k], 'big');
+    if (rIn) { const v = SEED.neg(rIn.d[k]); h += label(cx[2], y + 8, v, 'big p' + v, { 'data-you': k }); }
+  });
+  return svgOf(218, y0 + 6 * S - 16, h, { 'data-zoom': q });
+}
+function tabTape() {
+  const tp = st.tape, n = tp.cells.length, sx = sixesOf(tp), rd = readerOf(tp), look = st.look === null ? n : st.look;
+  const count = Math.min(n + 1, TAPECOLS), a = st.look === null ? n + 1 - count : Math.max(0, Math.min(look - (count >> 1), n + 1 - count));
+  const writer = [], reader = [];
+  for (let q = a; q < a + count; q++) writer.push({ pos: q, q, g: q ? tp.cells[q - 1].g : '', d: q ? tp.cells[q - 1].d : null, six: sx[q] });
+  for (let p = n - (a + count - 1); p <= n - a; p++) reader.push({ pos: p, q: rd[p].q, g: rd[p].g, d: rd[p].d, six: rd[p].six });
+  return `<div class="panel">${lookZoom(tp, look)}</div><div class="panel tape">${tapeSvg('writer', writer, look)}${tapeSvg('reader', reader, look)}` +
+    `<div class="note">the reader: from the far end, each step negated</div></div>`;
+}
+
+function draw() {
+  document.querySelectorAll('#bar .tab').forEach(b => b.classList.toggle('on', b.dataset.tab === st.tab));
+  document.querySelector('main').innerHTML = st.tab === 'a' ? tabKeys() : st.tab === 'b' ? tabGuide() : tabTape();
+  history.replaceState(null, '', location.pathname + location.search + '#' + toHash(st));
+}
+const put = tp => { if (tp) { st.tape = tp; st.look = null; draw(); } };
+const reset = () => { st = startState(st.tab); draw(); };
+const stepTab = dir => { st.tab = TABS[(TABS.indexOf(st.tab) + dir + 3) % 3]; draw(); };
+const SIDE = { ShiftLeft: 'l', ShiftRight: 'r' };
+document.addEventListener('keydown', e => {
+  if (SIDE[e.code]) { if (!e.repeat) put(strike(st.tape, SIDE[e.code], true)); return; }
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.code === 'KeyT' || e.key === 't' || e.key === 'T') { if (!e.repeat && !tHeld) { tHeld = true; put(tick(st.tape)); } return; }
+  if (e.key === '[' || e.key === '{' || e.code === 'BracketLeft') return stepTab(-1);
+  if (e.key === ']' || e.key === '}' || e.code === 'BracketRight') return stepTab(1);
+  if (e.key === 'End') { e.preventDefault(); return reset(); }
+  const dir = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
+  if (!dir) return;
+  e.preventDefault();
+  if (st.tab === 'c') {
+    if (!dir[1]) return;
+    const n = st.tape.cells.length, q = Math.max(0, Math.min(n, (st.look === null ? n : st.look) + dir[1]));
+    st.look = q === n ? null : q;
+    return draw();
+  }
+  put(jump(st.tape, stepOn(roadIn(sixesOf(st.tape).pop()), dir[0], dir[1])));
+});
+document.addEventListener('keyup', e => {
+  if (SIDE[e.code]) put(strike(st.tape, SIDE[e.code], false));
+  else if (e.code === 'KeyT' || e.key === 't' || e.key === 'T') tHeld = false;
+});
+window.addEventListener('blur', () => { tHeld = false; const tp = letGo(st.tape); if (tp !== st.tape) put(tp); });
+window.addEventListener('hashchange', () => { const s = fromHash(location.hash); if (s && toHash(s) !== toHash(st)) { st = s; draw(); } });
+document.querySelector('#bar .tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) { st.tab = b.dataset.tab; draw(); } });
+document.querySelector('main').addEventListener('click', e => {
+  const road = e.target.closest('[data-road]'), col = e.target.closest('[data-q]');
+  if (road) put(jump(st.tape, road.dataset.road.split('').map(Number)));
+  else if (col) { const q = +col.dataset.q; st.look = q === st.tape.cells.length ? null : q; draw(); }
+});
+draw();
+
+// ?selftest: the page drives its own keys and clicks through the real listeners and reads back what it drew
+function selftest() {
+  const out = [], saved = location.hash, ok = (name, v) => out.push((v ? 'ok   ' : 'FAIL ') + name);
+  const KEY = { ShiftLeft: 'Shift', ShiftRight: 'Shift', KeyT: 't', End: 'End', BracketLeft: '[', BracketRight: ']', ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight' };
+  const kd = (code, more = {}) => document.dispatchEvent(new KeyboardEvent('keydown', { key: KEY[code], code, bubbles: true, cancelable: true, ...more }));
+  const ku = code => document.dispatchEvent(new KeyboardEvent('keyup', { key: KEY[code], code, bubbles: true, cancelable: true }));
+  const click = el => el && el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  const one = s => document.querySelector(s), all = s => [...document.querySelectorAll(s)];
+  const six = () => all('.six .trit .t').map(e => e.textContent).join('');
+  const lit = () => (one('main rect.cur[data-on]') || { dataset: {} }).dataset.on;
+  const attr = (s, a) => (one(s) || { getAttribute: () => null }).getAttribute(a);
+  const press = (code, ...rest) => { for (const c of [code, ...rest]) kd(c); };
+  const play = evs => evs.forEach(([k, d]) => (d ? kd : ku)(k === 'l' ? 'ShiftLeft' : 'ShiftRight'));
+  click(one('.tab[data-tab="a"]'));
+  kd('End');
+  ok('the start: the hum and its seed, six 000010', six() === '000010' && st.tape.cells.length === 1 && st.tape.cells[0].g === 's');
+  ok('the grid lights the seed 0001', lit() === '0001');
+  ok('the census drawn 1 2 7 18 40 61 62 39 13', all('[data-count]').map(e => e.textContent).join(' ') === '1 2 7 18 40 61 62 39 13');
+  ok('the seed is 4 key-downs from the hum', attr('[data-downs]', 'data-downs') === '4' && attr('.bar.on', 'data-k') === '4');
+  press('ShiftLeft');
+  ok('left alone: dn one on, L one back', six() === '012010');
+  ok('the keys at 10, the edge 00>10 dashed', attr('[data-corner].lit', 'data-corner') === '10' && attr('[data-walk]', 'data-walk') === '00>10');
+  ok('the level lit 2, the step 0>2 dashed', attr('[data-lv].lit', 'data-lv') === '2' && attr('[data-step]', 'data-step') === '0>2');
+  press('ShiftRight');
+  ok('right while left is down: cf one on, L one back', six() === '011020' && attr('[data-corner].lit', 'data-corner') === '11');
+  ku('ShiftRight');
+  ok('right up: L one on', six() === '012020' && attr('[data-walk]', 'data-walk') === '11>10');
+  ku('ShiftLeft');
+  ok('left up: L home again, l:r stepped dn and cf', six() === '010020' && attr('[data-corner].lit', 'data-corner') === '00');
+  const n0 = st.tape.cells.length;
+  kd('ShiftLeft', { repeat: true });
+  ok('a repeat is no event', st.tape.cells.length === n0);
+  ku('ShiftLeft');
+  ok('an up of a key not down is no event', st.tape.cells.length === n0);
+  kd('KeyT');
+  ok('t steps the tally alone', six() === '010021' && st.tape.cells.length === n0 + 1 && !one('[data-walk]'));
+  ok('the tally\'s press counts among the key-downs', attr('.downs', 'data-total') === String(DOWNS['01002'] + 1));
+  kd('KeyT', { repeat: true }); ku('KeyT');
+  ok('t: a repeat and a release are no events', st.tape.cells.length === n0 + 1);
+  play([['r', 1], ['l', 1], ['r', 0], ['l', 0]]);
+  ok('a roll, right first: cn and df one on, L one on', six() === '111121');
+  play([['l', 1], ['l', 0]]);
+  ok('a press and its own release cancel on L', six().slice(2, 3) === '1' && six() === '121121');
+  kd('ShiftRight'); kd('ShiftLeft');
+  window.dispatchEvent(new Event('blur'));
+  ok('a blur lets both shifts up as events, the later first', attr('[data-corner].lit', 'data-corner') === '00' && st.tape.cells.slice(-2).map(c => c.g).join('') === 'LR');
+  const seq = [['l', 1], ['r', 1], ['l', 0], ['l', 1], ['r', 0], ['r', 1], ['l', 0], ['r', 0], ['r', 1], ['r', 0]];
+  kd('End'); play(seq); const fwd = st.tape.cells.length ? sixesOf(st.tape).pop() : null;
+  kd('End'); play(seq.map(([k, d]) => [k === 'l' ? 'r' : 'l', d])); const swp = sixesOf(st.tape).pop();
+  const base = sixesOf(boot()).pop(), dF = differ(base, fwd), dS = differ(base, swp);
+  ok('the hands swapped land the mirror road, L the other way', SEED.str(roadIn(dS)) === SEED.str(SEED.mirror(roadIn(dF))) && dS[2] === SEED.neg(dF[2]));
+  kd('End');
+  const before = lit();
+  kd('ArrowUp');
+  ok('an arrow jumps one row up, one cell holding its differ', lit() === SEED.str(stepOn(SEED.roadOf(before), -1, 0)) && st.tape.cells.slice(-1)[0].g === 'j');
+  kd('ArrowRight');
+  ok('an arrow jumps one column on', lit() === SEED.str(stepOn(SEED.roadOf(before), -1, 1)));
+  click(one('rect[data-road="2120"]'));
+  ok('a click on the grid jumps there, the level kept', lit() === '2120' && six()[2] === '0');
+  kd('BracketRight');
+  ok('] steps to the guide', attr('.tab.on', 'data-tab') === 'b' && all('[data-word]').length === 80 && lit() === '2120');
+  const target = '0012', word = (one(`[data-word="${target}"]`) || {}).textContent || '';
+  const lv0 = sixesOf(st.tape).pop()[2], downs = DOWNS[code5(withRoad(HUM, differ(SEED.roadOf('2120'), SEED.roadOf(target))))];
+  play(eventsOf(word));
+  ok(`the guide's word typed lands its road, the level kept (${word})`, lit() === target && sixesOf(st.tape).pop()[2] === lv0 && pressesOf(word) === downs);
+  ok('every guide word is the fewest presses', all('[data-word]').every(e => pressesOf(e.textContent) === DOWNS[code5(withRoad(HUM, differ(SEED.roadOf(target), SEED.roadOf(e.dataset.word))))]));
+  kd('End'); press('ShiftLeft'); ku('ShiftLeft'); kd('KeyT'); ku('KeyT'); kd('ArrowDown');
+  kd('BracketRight');
+  const n = st.tape.cells.length, wc = all('[data-tape="writer"] .col'), rc = all('[data-tape="reader"] .col');
+  ok('] steps to the tape: a column a position, both tapes', attr('.tab.on', 'data-tab') === 'c' && wc.length === n + 1 && rc.length === n + 1);
+  const firstSix = col => all(`[data-tape="${col}"] rect.sq`).slice(0, 6).map(e => e.getAttribute('class').slice(-1)).join('');
+  const lastSix = col => all(`[data-tape="${col}"] rect.sq`).slice(-6).map(e => e.getAttribute('class').slice(-1)).join('');
+  ok('the writer opens on the hum; the reader ends on it: it folds back to the start', firstSix('writer') === '000000' && lastSix('reader') === '000000' && SEED.str(foldReader(readerOf(st.tape))) === '000000');
+  ok('the reader opens where the writer ends', firstSix('reader') === lastSix('writer'));
+  click(wc[2]);
+  ok('a click looks there, boxed in both tapes at mirror places', st.look === 2 && attr('[data-tape="writer"] [data-look]', 'data-look') === '2' && attr('[data-tape="reader"] [data-look]', 'data-look') === '2' && all('[data-look]').length === 2);
+  const zoomed = () => { const z = one('[data-zoom]'), q = +z.getAttribute('data-zoom'), sx = sixesOf(st.tape)[q];
+    const it = all('[data-it]').map(e => e.getAttribute('class').slice(-1)).join(''), i = all('[data-i]').map(e => e.textContent).join(''), you = all('[data-you]').map(e => e.textContent).join('');
+    return [q, it === SEED.str(sx) && (!q || i === SEED.str(st.tape.cells[q - 1].d)) && (q === st.tape.cells.length || you === SEED.str(minus(st.tape.cells[q].d)))]; };
+  ok('the look zoomed: I the step in, it the six, you the next step negated', zoomed()[0] === 2 && zoomed()[1]);
+  kd('ArrowLeft');
+  ok('an arrow moves the look', st.look === 1 && zoomed()[0] === 1 && zoomed()[1]);
+  const h = location.hash, again = fromHash(h);
+  ok('the hash holds tab, tape and look', again && toHash(again) === h.slice(1) && again.look === 1 && again.tab === 'c');
+  kd('KeyT');
+  ok('the next event appends at the end', st.tape.cells.length === n + 1 && st.look === null && st.tape.cells[n].g === 't');
+  kd('BracketLeft'); kd('BracketLeft');
+  ok('[ steps back', attr('.tab.on', 'data-tab') === 'a');
+  const hashNow = location.hash, sixNow = six();
+  st = fromHash(hashNow); draw();
+  ok('a refresh restores it', six() === sixNow && location.hash === hashNow);
+  kd('End');
+  ok('end goes back to the start, the tab kept', six() === '000010' && attr('.tab.on', 'data-tab') === 'a');
+  st = fromHash(saved) || startState('a');
+  draw();
+  const bad = out.filter(s => s.startsWith('FAIL')).length;
+  document.getElementById('test').textContent = out.join('\n') + `\n${out.length - bad} ok, ${bad} FAIL`;
+}
+if (/selftest/.test(location.search)) selftest();
+</script>
+</body>
+</html>

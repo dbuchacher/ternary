@@ -1,0 +1,1140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kwel</title>
+<!-- machine.html: kwel, the ac/t machine. one live code, the walker; everything else data: rings, records, walks,
+     bindings, drivers. every account names its view: natural (each loop its own part at its own clock, meeting the
+     others only at seats) or emulated (one walker on a cpu taking every loop in turn; a loop held inside another shows
+     only from here).
+     tabs: two views (the machine at the keys: keyboard, walker (the close), music and post (two walks), display; a ring
+     of 8 slots at every seat, write cursor outside, read cursor inside, the seat in the middle lit while records wait,
+     w - r under it. maxi types a post while a track plays, the track ends, he types next, the music plays again. natural:
+     each part's own clock a ring of three; emulated: the lap of the one walker through its three loops, blocking at the
+     hum. below, the whole run: seats lit a tick, and what each part did). a key (one key as the walk 0 2 2 0, priced;
+     its press and release edges crossing keyboard fifo, xhci, evdev, kamd's feed (kam takes it on, kwel's hollow cursor
+     only looks) to kwel's in-ring, where the key lands whole; the in-ring is the capacitor: letters charge it, the space
+     fires one read, the word lands in a walk's ring; below, every landing by ring and tick). the ring (one ring of 8:
+     slots, stamps set by the ring at the write, fill = w - r, overflow by its policy, where every record went, the
+     trace with the fill after each key). the boot and the rules (the lap of 728 from 000001 and one read of the hum, small; maxi's two rules).
+     keys: [ ] the tabs; end the start of the tab. two views: v the view, space plays, n or right steps, left back, a click
+     on the run below. a key: a to z type a key (held, the autorepeat stretches its hold), space the boundary, up down the
+     shown key's hold (1 to 12), left right the tick, enter plays, a click on the landings below. the ring: w write, r
+     read, b rollback (the read cursor does not move), p the policy (block, drop, kick), left right walk the trace. the
+     boot: space plays, n or right steps, left back. the hash holds it all (#tab&v&t&keys&kt&ops&look&boot).
+     rules: one ring is two counters that only climb, masked at use; block holds the writer's record until a read frees a
+     slot (never loses one), drop loses the oldest (the read cursor steps past it), kick stops the writer. the key's price
+     is SEED.walkPrice (2 at any hold); the boot is SEED.walkerStep. house order 2 0 1; 0 green, 1 yellow, 2 peach; the
+     write cursor peach (high, the reach), the read cursor yellow (low, the landed). sources: at/seed/30-machine.md, walk
+     09a and 09b, at/kwel/summary.md. ?selftest drives the keys and clicks; zgen/check_machine.js holds the rules. -->
+<link rel="stylesheet" href="seed.css">
+<style>
+  main { padding-top: 10px; padding-bottom: 6px; }
+  .panel { gap: 4px; }
+  #pic { display: block; max-width: 100%; height: auto; }
+  #pic .lab { font-size: 14px; fill: var(--grey); }
+  #pic .tiny { font-size: 12px; fill: var(--grey); }
+  #pic .name { font-size: 16px; fill: var(--ink); }
+  #pic .num { font-size: 46px; fill: var(--ink); }
+  #pic .mid { font-size: 24px; fill: var(--ink); }
+  #pic .say { font-size: 15px; fill: var(--ink); }
+  #pic .rule { font-size: 19px; fill: var(--ink); }
+  #pic .mc { text-anchor: middle; dominant-baseline: central; }
+  #pic .ink { fill: var(--ink); }
+  #pic .dk { fill: var(--dark); font-weight: 700; }
+  #pic .box { fill: var(--off); stroke: var(--faint); stroke-width: 1.5; }
+  #pic .box.held { stroke: var(--grey); stroke-dasharray: 7 5; }
+  #pic .wire { fill: none; stroke: var(--faint); stroke-width: 2.5; }
+  #pic .stepline { fill: none; stroke-width: 5; stroke-linecap: round; }
+  #pic .seatnum.seatbig { font-size: 44px; }
+  #pic .way { fill: none; stroke-width: 3; }
+  #pic .obscur { fill: var(--bg); stroke: var(--g1); stroke-width: 2; }
+  #pic .thin { fill: none; stroke: var(--grey); stroke-width: 1.5; }
+  #pic .dashed { fill: none; stroke: var(--g1); stroke-width: 2; stroke-dasharray: 6 5; }
+  #pic .track { fill: none; stroke: var(--faint); stroke-width: 1.5; }
+  #pic .slot { fill: var(--dark); stroke: var(--faint); stroke-width: 1.3; }
+  #pic .rec { fill: var(--ink); }
+  #pic .ghost { opacity: 0.22; }
+  #pic .seat { fill: var(--dark); stroke: var(--g0); stroke-width: 2; }
+  #pic .seat.lit { fill: var(--g1); stroke: var(--g1); }
+  #pic .seatnum { font-size: 14px; fill: var(--grey); }
+  #pic .seatnum.on { fill: var(--dark); font-weight: 700; }
+  #pic .pulse { fill: none; stroke: var(--g1); stroke-width: 2.5; }
+  #pic .lap { fill: none; stroke: var(--grey); stroke-width: 1.6; stroke-dasharray: 3 6; }
+  #pic .greyfill { fill: var(--grey); }
+  #pic .faintfill { fill: var(--faint); }
+  #pic .hifill { fill: var(--hi); }
+  #pic .hiline { fill: none; stroke: var(--hi); stroke-width: 2.5; }
+  #pic .cap { fill: none; stroke: var(--ink); stroke-width: 4; stroke-linecap: round; }
+  #pic .hit { fill: transparent; cursor: pointer; }
+  #pic .fut { opacity: 0.28; }
+  #pic .nopoint { pointer-events: none; }
+  #pic a text { fill: var(--g1); text-decoration: underline; }
+</style>
+</head>
+<body>
+<div id="bar"><a class="home" href="index.html">seed</a><h1>kwel</h1><div class="tabs"><button class="tab">two views</button><button class="tab">a key</button><button class="tab">the ring</button><button class="tab">the boot and the rules</button></div><span class="keys"></span></div>
+<main></main>
+<div id="test"></div>
+<script src="seed.js"></script>
+<script>
+'use strict';
+// ---- rules
+// the counts stand on seed.js: walkPrice and arrivals price the key, walkerStep walks the boot; M, ORD, str throughout
+const { M, ORD, str, walkPrice, arrivals, walkerStep } = SEED;
+const mod = (n, k) => ((n % k) + k) % k;
+
+// one memory ring: n slots in a circle, two counters that only climb, masked at use; fill = write - read. the ring sets a
+// record's stamp at the write (its write count). overflow is set at the ring's making: block holds the writer's record
+// until a read frees a slot, drop loses the oldest (the read cursor steps past it), kick stops the writer
+const POLICIES = ['block', 'drop', 'kick'];
+const makeRing = (n, policy = 'block') => ({ n, w: 0, r: 0, slot: Array(n).fill(null), policy, held: null, lost: [], refused: 0, stopped: false });
+const fillOf = rg => rg.w - rg.r;
+const copyRing = rg => Object.assign({}, rg, { slot: rg.slot.slice(), lost: rg.lost.slice() });
+const slotOf = (rg, count) => mod(count, rg.n);
+const isWaiting = (rg, rec) => !!rec && rec.stamp >= rg.r && rec.stamp < rg.w;
+function landRec(rg, rec) { rg.slot[slotOf(rg, rg.w)] = Object.assign({}, rec, { stamp: rg.w }); rg.w++; }
+function writeRing(rg0, rec = {}) {
+  const rg = copyRing(rg0);
+  if (rg.stopped) return { rg, out: 'stopped' };                 // kicked: the writer writes nothing more here
+  if (rg.held) return { rg, out: 'blocked' };                    // still waiting on its last write
+  if (fillOf(rg) < rg.n) { landRec(rg, rec); return { rg, out: 'landed' }; }
+  if (rg.policy === 'block') { rg.held = Object.assign({}, rec); return { rg, out: 'held' }; }
+  if (rg.policy === 'drop') {
+    const old = rg.slot[slotOf(rg, rg.r)];
+    rg.lost.push(old); rg.r++; landRec(rg, rec);
+    return { rg, out: 'dropped', lost: old };
+  }
+  rg.stopped = true; rg.refused++;
+  return { rg, out: 'kicked' };
+}
+function readRing(rg0) {
+  const rg = copyRing(rg0);
+  if (fillOf(rg) === 0) return { rg, out: 'empty', rec: null };
+  const rec = rg.slot[slotOf(rg, rg.r)];
+  rg.r++;
+  if (rg.held) { landRec(rg, rg.held); rg.held = null; return { rg, out: 'read, the held lands', rec }; }
+  return { rg, out: 'read', rec };
+}
+const rollbackRing = rg0 => ({ rg: copyRing(rg0), out: 'rollback', rec: fillOf(rg0) ? rg0.slot[slotOf(rg0, rg0.r)] : null });
+function cyclePolicy(rg0) {
+  const rg = copyRing(rg0);
+  rg.policy = POLICIES[(POLICIES.indexOf(rg.policy) + 1) % POLICIES.length];
+  rg.stopped = false;                                            // the ring made anew with its policy: a kicked writer back
+  if (!rg.held) return { rg, out: rg.policy };
+  const rec = rg.held; rg.held = null;                           // the write it held is tried again under the new policy
+  const res = writeRing(rg, rec);
+  return { rg: res.rg, out: rg.policy + ', the held ' + res.out, lost: res.lost };
+}
+const offeredOf = rg => rg.w + (rg.held ? 1 : 0) + rg.refused;
+function fates(rg) {                                             // where every offered record went, in the order offered
+  const lost = new Set(rg.lost.map(x => x.stamp)), out = [];
+  for (let s = 0; s < rg.w; s++) out.push(lost.has(s) ? 'lost' : s < rg.r ? 'read' : 'waiting');
+  if (rg.held) out.push('held');
+  for (let k = 0; k < rg.refused; k++) out.push('refused');
+  return out;
+}
+
+// ---- c: the ring, run from its trace. the trace only appends; the ring at any point is the trace read forward
+const RINGN = 8;
+const OPS = { w: rg => writeRing(rg), r: readRing, b: rollbackRing, p: cyclePolicy };
+function runOps(ops, upto = ops.length) {
+  let rg = makeRing(RINGN, 'block');
+  const log = [], end = Math.max(0, Math.min(upto, ops.length));
+  for (let i = 0; i < end; i++) {
+    const res = OPS[ops[i]](rg);
+    rg = res.rg;
+    log.push({ op: ops[i], out: res.out, lost: res.lost ? res.lost.stamp : -1, rec: res.rec ? res.rec.stamp : -1 });
+  }
+  return { rg, log };
+}
+
+// ---- a: the machine at the keys. parts: the keyboard, the walker (the close), music and post (two walks), the display
+const MPARTS = ['keys', 'walker', 'music', 'post', 'display'];
+const MRINGS = [
+  { id: 'in', from: 'keys', to: 'walker', policy: 'drop' },      // input drops the stale
+  { id: 'm', from: 'walker', to: 'music', policy: 'block' },      // commands never lose a lap
+  { id: 'p', from: 'walker', to: 'post', policy: 'block' },
+  { id: 'dm', from: 'music', to: 'display', policy: 'drop' },     // frames drop the stale
+  { id: 'dp', from: 'post', to: 'display', policy: 'drop' },
+];
+const MRINGN = 8;
+const PERIOD = { keys: 1, walker: 2, music: 3, post: 6, display: 5 };   // natural: each part at its own clock
+const PHASE = { keys: 0, walker: 1, music: 0, post: 2, display: 3 };
+const ownTick = (part, t) => mod(t - PHASE[part], PERIOD[part]) === 0;
+const ownCount = (part, t) => (t < PHASE[part] ? 0 : Math.floor((t - PHASE[part]) / PERIOD[part]) + 1);
+const LOOPS = ['walker', 'music', 'post'];                        // emulated: the one walker's loops, in table order
+const FRAMES = 6;                                                 // a track: six frames, one an own tick while it plays
+const bindOf = word => (word === 'next' ? 'm' : 'p');             // the rows: next to music, any other word to post
+const TYPING = [[2, 'so '], [5, 'very '], [10, 'good '], [30, 'next '], [36, 'yes ']];   // [the first tick, the keys]
+const TICKS = 64;
+const SCRIPT = (() => { const s = Array(TICKS).fill(null); for (const [t0, w] of TYPING) [...w].forEach((ch, k) => { s[t0 + k] = ch; }); return s; })();
+const keyDigit = ch => (ch === ' ' ? 0 : 2);                      // a key down is at the pole; the space is home
+function machineRun(view) {
+  const rings = {};
+  for (const rd of MRINGS) rings[rd.id] = makeRing(MRINGN, rd.policy);
+  const music = { track: 1, left: FRAMES }, screen = { track: 1, bar: 0, words: [] }, postWords = [];
+  const wk = { blocked: false, next: 0, work: false, rang: false };   // the music plays at the start: the walker is up
+  const hist = [];
+  let bellPrev = false;
+  for (let t = 0; t < TICKS; t++) {
+    const before = {}, r0 = {};
+    for (const id in rings) { before[id] = rings[id].w; r0[id] = rings[id].r; }
+    const acted = {};
+    let visit = -1, fired = null;
+    const readable = id => rings[id].r < before[id];              // a record is taken from the tick after it lands
+    const take = id => { const res = readRing(rings[id]); rings[id] = res.rg; return res.rec; };
+    const put = (id, rec) => { const res = writeRing(rings[id], rec); rings[id] = res.rg; return res.out; };
+    const boundary = () => { const rg = rings.in; for (let k = rg.r; k < before.in; k++) if (rg.slot[slotOf(rg, k)].ch === ' ') return k; return -1; };
+    const ACT = {
+      walker: () => {                                             // the close: nothing fires until the boundary has landed
+        const end = boundary();
+        if (end < 0) return false;
+        let word = '';
+        while (rings.in.r <= end) { const rec = take('in'); if (rec.ch !== ' ') word += rec.ch; }
+        put(bindOf(word), { word, d: 1 });                         // one read lands the word in the ring its row names
+        fired = word;
+        return true;
+      },
+      music: () => {
+        let any = false;
+        if (readable('m')) { take('m'); music.track++; music.left = FRAMES; any = true; }
+        if (music.left > 0) { put('dm', { track: music.track, d: 2 }); music.left--; any = true; }
+        return any;
+      },
+      post: () => { if (!readable('p')) return false; const rec = take('p'); postWords.push(rec.word); put('dp', { word: rec.word, d: 1 }); return true; },
+      display: () => {                                            // a flip: vblank drains what landed
+        let any = false;
+        while (readable('dm')) { const f = take('dm'); if (f.track !== screen.track) { screen.track = f.track; screen.bar = 0; } screen.bar++; any = true; }
+        while (readable('dp')) { screen.words.push(take('dp').word); any = true; }
+        return any;
+      },
+    };
+    if (view === 'natural') {
+      for (const p of ['walker', 'music', 'post', 'display']) if (ownTick(p, t) && ACT[p]()) acted[p] = true;
+    } else {
+      if (ownTick('display', t) && ACT.display()) acted.display = true;   // the display is a device: vblank its own clock
+      if (wk.blocked) { if (bellPrev) { wk.blocked = false; wk.next = 0; wk.work = false; wk.rang = false; } }
+      else if (bellPrev) wk.rang = true;
+      if (!wk.blocked) {
+        const i = wk.next;
+        visit = i;
+        if (ACT[LOOPS[i]]()) { wk.work = true; acted[LOOPS[i]] = true; }
+        wk.next = (i + 1) % LOOPS.length;
+        if (wk.next === 0) { if (!wk.work && !wk.rang) wk.blocked = true; wk.work = false; wk.rang = false; }
+      }
+    }
+    let bell = false;                                             // the keyboard: a device; a key landing rings the doorbell
+    if (SCRIPT[t]) { put('in', { ch: SCRIPT[t], d: keyDigit(SCRIPT[t]) }); acted.keys = true; bell = true; }
+    bellPrev = bell;
+    const work = {
+      keys: false, walker: boundary() >= 0 || rings.in.w > before.in && rings.in.slot[slotOf(rings.in, rings.in.w - 1)].ch === ' ',
+      music: music.left > 0 || fillOf(rings.m) > 0, post: fillOf(rings.p) > 0, display: fillOf(rings.dm) + fillOf(rings.dp) > 0,
+    };
+    const snap = { t, key: SCRIPT[t], acted, work, visit, fired, music: Object.assign({}, music),
+      screen: { track: screen.track, bar: screen.bar, words: screen.words.slice() }, postWords: postWords.slice(), rings: {}, landed: [], took: [], lit: [] };
+    for (const id in rings) {
+      snap.rings[id] = copyRing(rings[id]);
+      if (rings[id].w > before[id]) snap.landed.push(id);
+      if (rings[id].r > r0[id]) snap.took.push(id);
+      if (fillOf(rings[id]) > 0) snap.lit.push(id);
+    }
+    hist.push(snap);
+  }
+  return hist;
+}
+const HIST = { natural: machineRun('natural'), emulated: machineRun('emulated') };
+const stateOf = (snap, part) => (snap.acted[part] ? 2 : snap.work[part] ? 1 : 0);   // 2 acts now, 1 work waits, 0 the hum
+// the laps of the emulated walker: each a run of visits from its first loop; blocked ticks are the hum
+function lapsOf(hist) {
+  const laps = [];
+  for (const s of hist) {
+    if (s.visit < 0) continue;
+    if (s.visit === 0 || !laps.length) laps.push([]);
+    laps[laps.length - 1].push(s.visit);
+  }
+  return laps;
+}
+
+// ---- b: a key. press, hold, release: the walk 0 2 2 0, paid on and off home, free at the pole however long it is held
+const HOLDMAX = 12, KEYSMAX = 120;
+const keyWalk = h => [0, ...Array(h + 1).fill(2), 0];
+const CHAIN = [
+  { id: 'fifo', name: 'keyboard fifo' }, { id: 'xhci', name: 'xhci' }, { id: 'evdev', name: 'evdev' },
+  { id: 'feed', name: "kamd's feed" }, { id: 'in', name: "kwel's in-ring" },
+];
+const KEYS0 = 'next ';
+const keysFrom = s => [...s].map(ch => ({ ch, h: 1 }));
+// the keys laid back to back: key i's 2 lands at its press, holds h ticks, home at its release; the next key's press is
+// the tick after, so a release's home is the next key's start
+function keyTimes(keys) {
+  let p = 1;
+  return keys.map(k => { const s = { ch: k.ch, h: k.h, press: p, release: p + k.h + 1 }; p = s.release + 1; return s; });
+}
+const chainEnd = keys => (keys.length ? keyTimes(keys)[keys.length - 1].release + 7 : 0);
+const shownKey = (times, kt) => { let i = 0; times.forEach((k, j) => { if (k.press - 1 <= kt) i = j; }); return i; };
+// each hop takes what landed before this tick one ring on. kam takes its feed on to the desktop; kwel's own cursor on the
+// feed only reads, a tick behind kam's, and a release it reads finishes a key, which lands whole in kwel's in-ring. the
+// in-ring is the capacitor: its fill is the charge; once the boundary has landed, one read takes the word to a walk's ring
+function chainRun(keys, upto) {
+  const times = keyTimes(keys), rings = {}, events = [], fired = [];
+  for (const c of CHAIN) rings[c.id] = makeRing(c.id === 'in' ? 16 : 8, 'drop');
+  rings.word = makeRing(8, 'drop');
+  let obs = 0, kam = 0;
+  for (let t = 0; t <= upto; t++) {
+    const before = {};
+    for (const id in rings) before[id] = rings[id].w;
+    const put = (id, rec) => { rings[id] = writeRing(rings[id], Object.assign({}, rec, { at: t })).rg; events.push({ t, ring: id, rec }); };
+    const take = id => { const res = readRing(rings[id]); rings[id] = res.rg; return res.rec; };
+    let end = -1;
+    for (let k = rings.in.r; k < before.in; k++) if (rings.in.slot[slotOf(rings.in, k)].ch === ' ') { end = k; break; }
+    if (end >= 0) {
+      let word = '';
+      while (rings.in.r <= end) { const rec = take('in'); if (rec.ch !== ' ') word += rec.ch; }
+      put('word', { word, d: 1 });
+      fired.push({ t, word });
+    }
+    while (obs < before.feed && rings.feed.slot[slotOf(rings.feed, obs)].at <= t - 2) {
+      const rec = rings.feed.slot[slotOf(rings.feed, obs)];
+      obs++;
+      if (rec.e === 'release') put('in', { ch: rec.ch, h: rec.h, d: keyDigit(rec.ch) });
+    }
+    while (rings.feed.r < before.feed) { take('feed'); kam++; }
+    while (rings.evdev.r < before.evdev) put('feed', take('evdev'));
+    while (rings.xhci.r < before.xhci) put('evdev', take('xhci'));
+    while (rings.fifo.r < before.fifo) put('xhci', take('fifo'));
+    for (const k of times) {
+      if (k.press === t) put('fifo', { e: 'press', ch: k.ch, h: k.h, d: 2 });     // the step 0 to 2: paid
+      if (k.release === t) put('fifo', { e: 'release', ch: k.ch, h: k.h, d: 1 }); // the step 2 to 0: paid
+    }
+  }
+  return { rings, obs, kam, events, fired, times };
+}
+
+// ---- d: the boot. one lap of the walker's 729-entry table from the seed, home in exactly 728, then one read of the hum
+const SEEDW = [0, 0, 0, 0, 0, 1], HUMW = [0, 0, 0, 0, 0, 0];
+const LAP = (() => { const out = []; let w = SEEDW.slice(); do { out.push(w); w = walkerStep(w); } while (str(w) !== str(SEEDW) && out.length < 1000); return out; })();
+const LAPLEN = LAP.length, BOOTEND = LAP.length + 1;
+const bootWindow = n => (n < BOOTEND ? LAP[n % LAPLEN] : HUMW);
+const bootRead = n => (n === BOOTEND ? walkerStep(HUMW)[5] : null);          // the hum's own entry, which the lap never reads
+const bootReads = n => [...LAP.slice(0, Math.min(n, LAPLEN)), ...(n >= BOOTEND ? [HUMW] : [])];   // the windows whose entries were read
+
+// ---- the state, and the hash that holds it whole
+const TABS = ['views', 'key', 'ring', 'boot'];
+const freshState = () => ({ tab: 0, view: 'natural', t: 0, keys: keysFrom(KEYS0), kt: 0, ops: '', look: 0, boot: 0 });
+const encKeys = keys => keys.map(k => (k.ch === ' ' ? '_' : k.ch) + k.h.toString(36)).join('');
+function decKeys(s) {
+  if (!/^([a-z_][1-9abc])*$/.test(s) || s.length > 2 * KEYSMAX) return null;
+  const out = [];
+  for (let i = 0; i < s.length; i += 2) out.push({ ch: s[i] === '_' ? ' ' : s[i], h: parseInt(s[i + 1], 36) });
+  return out;
+}
+const hashOf = st => '#' + [TABS[st.tab], 'v=' + st.view[0], 't=' + st.t, 'keys=' + encKeys(st.keys), 'kt=' + st.kt,
+  'ops=' + st.ops, 'look=' + st.look, 'boot=' + st.boot].join('&');
+function fromHash(h) {
+  const st = freshState(), parts = String(h || '').replace(/^#/, '').split('&');
+  if (TABS.includes(parts[0])) st.tab = TABS.indexOf(parts[0]);
+  const seen = {};
+  for (const p of parts.slice(1)) { const i = p.indexOf('='); if (i > 0) seen[p.slice(0, i)] = p.slice(i + 1); }
+  if (seen.v === 'n' || seen.v === 'e') st.view = seen.v === 'n' ? 'natural' : 'emulated';
+  if (/^\d{1,3}$/.test(seen.t || '') && +seen.t < TICKS) st.t = +seen.t;
+  if (seen.keys !== undefined) { const k = decKeys(seen.keys); if (k) st.keys = k; }
+  if (/^\d{1,5}$/.test(seen.kt || '')) st.kt = Math.min(+seen.kt, chainEnd(st.keys));
+  if (/^[wrbp]{0,400}$/.test(seen.ops || '')) st.ops = seen.ops || '';
+  st.look = st.ops.length;
+  if (/^\d{1,3}$/.test(seen.look || '') && +seen.look <= st.ops.length) st.look = +seen.look;
+  if (/^\d{1,3}$/.test(seen.boot || '') && +seen.boot <= BOOTEND) st.boot = +seen.boot;
+  return st;
+}
+// ---- the page
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, at, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in at) e.setAttribute(k, typeof at[k] === 'number' ? +at[k].toFixed(1) : at[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const txt = (parent, x, y, s, at = {}) => { const e = el('text', Object.assign({ x, y }, at), parent); e.textContent = s; return e; };
+const pt = (x, y) => x.toFixed(1) + ',' + y.toFixed(1);
+const polar = (cx, cy, r, a) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+const VW = 1360, VH = 720;
+const KEYHINTS = [
+  'v view · space play · n → step · ← · [ ] · end',
+  'a–z type · space the boundary · ↑ ↓ hold · ← → · enter play · [ ] · end',
+  'w write · r read · b rollback · p policy · ← → the trace · [ ] · end',
+  'space play · n → step · ← · [ ] · end',
+];
+const noteOf = st => [
+  st.view === 'natural' ? 'natural: each part its own clock, meeting at seats' : 'emulated: one walker takes each loop in turn',
+  'paid on and off home, free however long held',
+  'fill = write − read; no cursor has a setter',
+  'one lap home in 728, then one read of the hum',
+][st.tab];
+let ST = fromHash(location.hash), RUN = null, SAVE = null;
+
+// ---- drawing helpers
+// a triangle with its tip at radius r on angle a, pointing in (toward the middle) or out
+function tri(g, cx, cy, r, a, inward, cls, size = 9, at = {}) {
+  const [tx, ty] = polar(cx, cy, r, a), [bx, by] = polar(cx, cy, inward ? r + size * 1.5 : r - size * 1.5, a);
+  const px = -Math.sin(a) * size * 0.75, py = Math.cos(a) * size * 0.75;
+  return el('polygon', Object.assign({ points: `${pt(tx, ty)} ${pt(bx + px, by + py)} ${pt(bx - px, by - py)}`, class: cls + ' nopoint' }, at), g);
+}
+function head(g, x, y, a, cls, size = 10) {
+  const b = t => pt(x + size * Math.cos(a + Math.PI + t), y + size * Math.sin(a + Math.PI + t));
+  return el('polygon', { points: `${pt(x, y)} ${b(-0.45)} ${b(0.45)}`, class: cls + ' nopoint' }, g);
+}
+function arrow(g, x1, y1, x2, y2, cls = 'thin', headCls = 'greyfill', at = {}) {
+  const a = Math.atan2(y2 - y1, x2 - x1);
+  el('line', Object.assign({ x1, y1, x2: x2 - 6 * Math.cos(a), y2: y2 - 6 * Math.sin(a), class: cls }, at), g);
+  head(g, x2, y2, a, headCls, 10);
+}
+const slotAng = (n, k) => -Math.PI / 2 + 2 * Math.PI * k / n;
+const glyph = ch => (ch === ' ' ? '␣' : ch);
+// a ring drawn: its slots round a circle (slot 0 on top, clockwise), the waiting records lit by their digit, the write
+// cursor outside (peach, the reach), the read cursor inside (yellow, the landed), the seat in the middle lit while a
+// record waits there, and w − r under it
+function ringPic(g, cx, cy, R, rg, o = {}) {
+  const n = rg.n, sr = o.sr || Math.min(11, R * Math.sin(Math.PI / n) * 0.78), fill = fillOf(rg), lit = fill > 0;
+  const grp = el('g', { 'data-ring': o.id || '', 'data-w': rg.w, 'data-r': rg.r, 'data-fill': fill, 'data-lit': lit ? 1 : 0 }, g);
+  el('circle', { cx, cy, r: R, class: 'track' }, grp);
+  for (let k = 0; k < n; k++) {
+    const [x, y] = polar(cx, cy, R, slotAng(n, k)), rec = rg.slot[k], wt = isWaiting(rg, rec);
+    const cls = wt ? (rec.d === undefined ? 'rec' : 'p' + rec.d) : rec && o.ghost ? 'rec ghost' : 'slot';
+    el('circle', { cx: x, cy: y, r: sr, class: cls, 'data-slot': k, 'data-wait': wt ? 1 : 0 }, grp);
+    if (rec && (wt || o.ghost) && o.label) txt(grp, x, y + 1, o.label(rec), { class: 'mc dk' + (wt ? '' : ' ghost'), 'font-size': o.fs || 11 });
+  }
+  const off = sr + 4;
+  tri(grp, cx, cy, R + off, slotAng(n, slotOf(rg, rg.w)), true, 'p2', o.cur || 8, { 'data-cursor': 'w' });
+  tri(grp, cx, cy, R - off, slotAng(n, slotOf(rg, rg.r)), false, 'p1', o.cur || 8, { 'data-cursor': 'r' });
+  if (o.obs !== undefined) {
+    // a third cursor that only reads: hollow, outside past the writer's, so it never hides under the seat
+    tri(grp, cx, cy, R + off + (o.cur || 8) * 1.9, slotAng(n, slotOf(rg, o.obs)), true, 'obscur', o.cur || 8, { 'data-cursor': 'o', 'data-o': o.obs });
+  }
+  const sR = o.seat || Math.max(11, R * 0.32);
+  el('circle', { cx, cy, r: sR, class: 'seat' + (lit ? ' lit' : ''), 'data-seat': o.id || '' }, grp);
+  txt(grp, cx, cy + (o.numDy || 1), String(fill), { class: 'mc seatnum' + (lit ? ' on' : '') + (o.seatCls ? ' ' + o.seatCls : ''), 'data-fillnum': fill });
+  if (o.pulse) el('circle', { cx, cy, r: sR + 5, class: 'pulse', 'data-pulse': 1 }, grp);
+  if (o.formula !== false) txt(grp, cx, cy + R + sr + (o.below || 20), `${rg.w} − ${rg.r}`, { class: 'tiny', 'text-anchor': 'middle', 'data-formula': `${rg.w}-${rg.r}` });
+  return grp;
+}
+// a part's own clock: a ring of three, its hand one station on at each own tick
+function dial(g, x, y, count, part) {
+  const d = el('g', { 'data-dial': part, 'data-count': count }, g);
+  el('circle', { cx: x, cy: y, r: 12, class: 'track' }, d);
+  for (let k = 0; k < 3; k++) { const [sx, sy] = polar(x, y, 12, slotAng(3, k)); el('circle', { cx: sx, cy: sy, r: 2.6, class: 'p' + k }, d); }
+  const [hx, hy] = polar(x, y, 9, slotAng(3, mod(count, 3)));
+  el('line', { x1: x, y1: y, x2: hx, y2: hy, class: 'thin', 'stroke-width': 2.2, stroke: 'var(--ink)' }, d);
+}
+
+// ---- a: two views
+const BOX = {
+  keys: { x: 110, y: 232, w: 160, h: 140 }, walker: { x: 490, y: 232, w: 170, h: 140 },
+  music: { x: 880, y: 102, w: 170, h: 112 }, post: { x: 880, y: 362, w: 170, h: 112 },
+  display: { x: 1248, y: 232, w: 196, h: 300 },
+};
+const RPOS = { in: [300, 232], m: [690, 118], p: [690, 362], dm: [1068, 132], dp: [1068, 334] };
+const PARTNAME = { keys: 'keyboard', walker: 'walker', music: 'music', post: 'post', display: 'display' };
+const LAPC = { cx: 706.7, cy: 232, r: 216.7 };                  // the walker's lap: one circle through its three loops
+const LAPANG = { walker: Math.PI, music: Math.atan2(102 - 232, 880 - 706.7), post: Math.atan2(362 - 232, 880 - 706.7), hum: Math.PI * 0.69 };
+const RA = { x0: 150, x1: 1342, y: 460 };
+const RROWS = ['keys', 'walker', 'music', 'post', 'display'];
+const colW = () => (RA.x1 - RA.x0) / TICKS;
+function partBox(g, id, snap, view) {
+  const B = BOX[id], x0 = B.x - B.w / 2, y0 = B.y - B.h / 2, held = view === 'emulated' && LOOPS.includes(id);
+  const st = stateOf(snap, id), grp = el('g', { 'data-part': id, 'data-state': st }, g);
+  el('rect', { x: x0, y: y0, width: B.w, height: B.h, rx: 10, class: 'box' + (held ? ' held' : '') }, grp);
+  el('circle', { cx: x0 + 15, cy: y0 + 17, r: 6.5, class: 'p' + st }, grp);
+  txt(grp, x0 + 28, y0 + 22, PARTNAME[id], { class: 'name' });
+  if (!held) dial(grp, x0 + B.w - 20, y0 + 20, ownCount(id, snap.t), id);
+  return { grp, x0, y0, B };
+}
+function drawViews(svg) {
+  const view = ST.view, H = HIST[view], snap = H[ST.t], g = el('g', { 'data-view': view, 'data-t': ST.t, 'data-lit': snap.lit.length }, svg);
+  // the wires first, the lap behind them, then the rings and the parts on top
+  const W = (a, b) => el('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], class: 'wire' }, g);
+  const ctr = id => [BOX[id].x, BOX[id].y];
+  for (const rd of MRINGS) { W(ctr(rd.from), RPOS[rd.id]); W(RPOS[rd.id], ctr(rd.to)); }
+  for (const rd of MRINGS) {          // the way a record goes: a head on the wire past each ring
+    const [ax, ay] = RPOS[rd.id], [bx, by] = ctr(rd.to), a = Math.atan2(by - ay, bx - ax), d = Math.hypot(bx - ax, by - ay);
+    head(g, ax + Math.cos(a) * d * 0.42, ay + Math.sin(a) * d * 0.42, a, 'faintfill', 11);
+  }
+  if (view === 'emulated') {
+    const lap = el('g', { 'data-lap': 1 }, g);
+    el('circle', { cx: LAPC.cx, cy: LAPC.cy, r: LAPC.r, class: 'lap' }, lap);
+    for (const a of [-1.92, 0.05, 1.12, 2.5]) {                    // the way round: walker, music, post, the hum
+      const [x, y] = polar(LAPC.cx, LAPC.cy, LAPC.r, a); head(lap, x, y, a + Math.PI / 2, 'greyfill', 9);
+    }
+    const [hx, hy] = polar(LAPC.cx, LAPC.cy, LAPC.r, LAPANG.hum);
+    el('circle', { cx: hx, cy: hy, r: 13, class: 'p0', 'data-hum': 1 }, lap);
+    txt(lap, hx - 20, hy + 5, 'hum', { class: 'tiny', 'text-anchor': 'end' });
+  }
+  for (const rd of MRINGS) {
+    const rg = snap.rings[rd.id], [cx, cy] = RPOS[rd.id];
+    ringPic(g, cx, cy, 38, rg, { id: rd.id, sr: 8.5, cur: 7, seat: 13, pulse: snap.landed.includes(rd.id),
+      label: rec => (rec.ch !== undefined ? glyph(rec.ch) : ''), fs: 10, below: 26 });
+  }
+  txt(g, RPOS.in[0], RPOS.in[1] + 92, 'in', { class: 'lab', 'text-anchor': 'middle' });
+  for (const id of MPARTS) {
+    const { grp, x0, y0, B } = partBox(g, id, snap, view);
+    if (id === 'keys') {                          // the key this tick, down at the pole (the space at home)
+      const k = snap.key;
+      el('rect', { x: B.x - 26, y: B.y - 12, width: 52, height: 52, rx: 7, class: k === null ? 'slot' : 'd' + keyDigit(k), 'data-key': k === null ? '' : k }, grp);
+      if (k !== null) txt(grp, B.x, B.y + 15, glyph(k), { class: 'mc mid' });
+    }
+    if (id === 'walker') {                         // the close: a capacitor, charged by the letters in the in-ring
+      const rg = snap.rings.in, charge = fillOf(rg), cx = B.x - 30, cy = B.y + 20;
+      el('line', { x1: cx - 9, y1: cy - 26, x2: cx - 9, y2: cy + 26, class: 'cap' }, grp);
+      el('line', { x1: cx + 9, y1: cy - 26, x2: cx + 9, y2: cy + 26, class: 'cap' }, grp);
+      for (let k = 0; k < Math.min(charge, 8); k++) el('circle', { cx: cx, cy: cy + 21 - k * 6, r: 2.6, class: 'p2' }, grp);
+      txt(grp, cx + 22, cy - 18, 'the close', { class: 'tiny' });
+      if (snap.fired !== null) {
+        el('circle', { cx: cx, cy: cy, r: 17, class: 'pulse', 'data-fired': snap.fired }, grp);
+        txt(grp, cx + 22, cy + 8, snap.fired, { class: 'say p1' });
+        txt(grp, cx + 22, cy + 26, '→ ' + (bindOf(snap.fired) === 'm' ? 'music' : 'post'), { class: 'tiny' });
+      } else txt(grp, cx + 22, cy + 8, `charge ${charge}`, { class: 'tiny', 'data-charge': charge });
+    }
+    if (id === 'music') {                          // the track: its six frames, the ones still to play lit
+      txt(grp, x0 + 16, y0 + 50, `track ${snap.music.track}`, { class: 'tiny' });
+      for (let k = 0; k < FRAMES; k++) el('rect', { x: x0 + 16 + k * 22, y: y0 + 64, width: 17, height: 17, rx: 3, class: k < FRAMES - snap.music.left ? 'slot' : 'd2', 'data-frame': k }, grp);
+      txt(grp, x0 + 16, y0 + 100, snap.music.left > 0 ? 'plays' : 'stopped', { class: 'tiny', 'data-plays': snap.music.left > 0 ? 1 : 0 });
+    }
+    if (id === 'post') {                           // the post as written so far: the words it took, before any flip shows them
+      const lines = [];
+      for (const w of snap.postWords) { if (lines.length && (lines[lines.length - 1] + ' ' + w).length <= 15) lines[lines.length - 1] += ' ' + w; else lines.push(w); }
+      lines.slice(-2).forEach((l, i) => txt(grp, x0 + 16, y0 + 58 + i * 24, l, { class: 'say p1' }));
+      grp.setAttribute('data-post', snap.postWords.join(' '));
+    }
+    if (id === 'display') {                        // the screen: the track's frames shown, the post's words
+      const sx = x0 + 14, sy = y0 + 38, sw = B.w - 28, sh = B.h - 52, sc = snap.screen;
+      el('rect', { x: sx, y: sy, width: sw, height: sh, rx: 4, fill: 'var(--dark)', stroke: 'var(--faint)' }, grp);
+      txt(grp, sx + 10, sy + 24, `♪ track ${sc.track}`, { class: 'say', 'data-track': sc.track });
+      for (let k = 0; k < FRAMES; k++) el('rect', { x: sx + 10 + k * 26, y: sy + 36, width: 22, height: 10, rx: 2, class: k < sc.bar ? 'p2' : 'slot' }, grp);
+      const lines = [];
+      for (const w of sc.words) { if (lines.length && (lines[lines.length - 1] + ' ' + w).length <= 14) lines[lines.length - 1] += ' ' + w; else lines.push(w); }
+      lines.slice(-5).forEach((l, i) => txt(grp, sx + 10, sy + 84 + i * 26, l, { class: 'say p1' }));
+      grp.setAttribute('data-words', sc.words.join(' '));
+    }
+  }
+  // the walker's cursor (emulated): the loop it takes this tick, or the hum where it blocks
+  if (view === 'emulated') {
+    if (snap.visit >= 0) {
+      const id = LOOPS[snap.visit], B = BOX[id];
+      el('rect', { x: B.x - B.w / 2 - 6, y: B.y - B.h / 2 - 6, width: B.w + 12, height: B.h + 12, rx: 13, class: 'cur', 'data-visit': snap.visit }, g);
+    } else {
+      const [hx, hy] = polar(LAPC.cx, LAPC.cy, LAPC.r, LAPANG.hum);
+      el('circle', { cx: hx, cy: hy, r: 19, class: 'cur', 'data-visit': -1 }, g);
+    }
+  }
+  txt(g, 30, 356, `tick ${ST.t}`, { class: 'lab', 'data-tick': ST.t });
+  txt(g, 30, 380, `seats lit ${snap.lit.length} of ${MRINGS.length}`, { class: 'lab' });
+  const allHum = MPARTS.every(p => stateOf(snap, p) === 0) && !snap.lit.length;
+  txt(g, 30, 406, allHum ? 'idle: every part at the hum' : snap.lit.length >= 3 ? 'busy: seats lit at once' : '', { class: 'say', 'data-idle': allHum ? 1 : 0 });
+  drawRun(g, H, view);
+}
+// the whole run below: the seats lit at each tick, and what each part did
+function drawRun(g, H, view) {
+  const cw = colW(), y0 = RA.y, run = el('g', { 'data-run': view }, g), rowY = i => y0 + 80 + i * 26;
+  txt(run, 20, y0 + 40, 'seats lit', { class: 'tiny' });
+  RROWS.forEach((p, i) => txt(run, 20, rowY(i) + 4, PARTNAME[p], { class: 'tiny' }));
+  H.forEach((s, t) => {
+    const x = RA.x0 + t * cw, mx = x + cw / 2, n = s.lit.length;
+    if (n) el('rect', { x: x + 2, y: y0 + 56 - n * 10, width: cw - 4, height: n * 10, rx: 1.5, class: 'p1', 'data-lit-at': t }, run);
+    else el('circle', { cx: mx, cy: y0 + 52, r: 2.4, class: 'p0' }, run);
+    RROWS.forEach((p, i) => {
+      if (p === 'keys') {
+        if (s.key !== null) { el('rect', { x: x + 1.5, y: rowY(i) - 8, width: cw - 3, height: 16, rx: 2, class: 'd' + keyDigit(s.key) }, run); txt(run, mx, rowY(i) + 1, glyph(s.key), { class: 'mc tiny ink' }); }
+        return;
+      }
+      const own = view === 'natural' ? ownTick(p, t) : p === 'display' ? ownTick(p, t) : s.visit >= 0 && LOOPS[s.visit] === p;
+      if (s.acted[p]) el('circle', { cx: mx, cy: rowY(i), r: 5, class: 'p2' }, run);
+      else if (own) el('circle', { cx: mx, cy: rowY(i), r: 2.6, class: view === 'emulated' && p !== 'display' ? 'greyfill' : 'p0' }, run);
+    });
+    if (view === 'emulated' && s.visit < 0) el('circle', { cx: mx, cy: rowY(RROWS.length) - 4, r: 2.4, class: 'p0' }, run);
+    el('rect', { x, y: y0, width: cw, height: rowY(RROWS.length) - y0 + 4, class: 'hit', 'data-col': t }, run);
+  });
+  if (view === 'emulated') txt(run, 20, rowY(RROWS.length), 'hum', { class: 'tiny' });
+  el('rect', { x: RA.x0 + ST.t * cw, y: y0 - 2, width: cw, height: rowY(RROWS.length) - y0 + 8, rx: 3, class: 'cur', 'data-now': ST.t }, run);
+}
+
+// ---- b: a key
+const KB = { x0: 70, y: { 2: 64, 0: 134, 1: 204 } };
+const CPOS = { fifo: 92, xhci: 254, evdev: 416, feed: 578, in: 792 }, CY = 392, CR = 38, INR = 58, CAPX = 962, WORDX = 1150;
+const STROWS = ['fifo', 'xhci', 'evdev', 'feed', 'in', 'word'];
+const ringR = id => (id === 'in' ? INR : CR);
+function drawKey(svg) {
+  const g = el('g', { 'data-kt': ST.kt }, svg), keys = ST.keys, kt = ST.kt, endT = chainEnd(keys);
+  const now = chainRun(keys, kt), all = chainRun(keys, endT), times = all.times;
+  // top: the shown key's walk, high on top, home in the middle; each step coloured by what it is, priced under it
+  if (keys.length) {
+    const i = shownKey(times, kt), k = times[i], st = keyWalk(k.h), ar = arrivals(st), price = walkPrice(st);
+    const dx = Math.min(120, 740 / (st.length - 1)), X = j => KB.x0 + j * dx, px = Math.min(880, X(st.length - 1) + 120);
+    const wk = el('g', { 'data-walk': str(st), 'data-price': price, 'data-shown': i }, g);
+    [2, 0, 1].forEach(v => txt(wk, KB.x0 - 40, KB.y[v] + 5, String(v), { class: 'tiny', 'text-anchor': 'middle' }));
+    ar.forEach((s2, j) => {
+      el('line', { x1: X(j), y1: KB.y[st[j]], x2: X(j + 1), y2: KB.y[st[j + 1]], class: 'stepline p' + s2, 'data-step': s2 }, wk);
+      const paid = SEED.stepPrice(st[j], st[j + 1]);
+      txt(wk, (X(j) + X(j + 1)) / 2, 244, String(paid), { class: 'mc ' + (paid ? 'say' : 'tiny'), 'data-paid': paid });
+    });
+    st.forEach((v, j) => el('circle', { cx: X(j), cy: KB.y[v], r: 12, class: 'p' + v }, wk));
+    txt(wk, (X(0) + X(1)) / 2, 268, 'press', { class: 'tiny', 'text-anchor': 'middle' });
+    txt(wk, (X(st.length - 2) + X(st.length - 1)) / 2, 268, 'release', { class: 'tiny', 'text-anchor': 'middle' });
+    txt(wk, (X(1) + X(st.length - 2)) / 2, 268, k.h > 1 ? `held ${k.h}` : 'hold', { class: 'tiny', 'text-anchor': 'middle' });
+    const j = kt - (k.press - 1);
+    if (j >= 0 && j < st.length) el('circle', { cx: X(j), cy: KB.y[st[j]], r: 18, class: 'cur', 'data-stand': j }, wk);
+    txt(wk, px, 76, 'price', { class: 'lab' });
+    txt(wk, px, 136, String(price), { class: 'num', 'data-pricetext': price });
+    txt(wk, px, 170, `key ${glyph(k.ch)}`, { class: 'lab' });
+  }
+  // top right: the keys typed, the one shown ringed; down at the pole now bright, released dim, to come dark
+  const tx0 = 1010, tpitch = 30, perRow = 11, kgrp = el('g', { 'data-tape': encKeys(keys) }, g);
+  const first = Math.max(0, keys.length - perRow * 4), shown = shownKey(times, kt);
+  times.slice(first).forEach((k, j) => {
+    const x = tx0 + (j % perRow) * tpitch, y = 40 + Math.floor(j / perRow) * 46;
+    const down = kt >= k.press && kt < k.release, done = kt >= k.release;
+    el('rect', { x, y, width: 26, height: 34, rx: 4, class: down ? 'p2' : done ? 'd' + keyDigit(k.ch) : 'slot', 'data-k': first + j }, kgrp);
+    txt(kgrp, x + 13, y + 18, glyph(k.ch), { class: 'mc say' + (down ? ' dk' : done ? '' : ' fut') });
+    if (first + j === shown) el('rect', { x: x - 3, y: y - 3, width: 32, height: 40, rx: 5, class: 'cur' }, kgrp);
+  });
+  // middle: the five rings a key crosses today, then the capacitor, then a walk's ring
+  const ch = el('g', { 'data-chain': 1 }, g), ids = CHAIN.map(c => c.id);
+  ids.forEach((id, i) => {
+    const R = ringR(id), x = CPOS[id];
+    if (i < ids.length - 1) {
+      const nx = CPOS[ids[i + 1]], nR = ringR(ids[i + 1]), xa = x + R + 27, xb = nx - nR - 27;
+      if (id === 'feed') {
+        el('line', { x1: xa, y1: CY, x2: xb - 8, y2: CY, class: 'dashed', 'data-observes': 1 }, ch);
+        head(ch, xb, CY, 0, 'p1', 10);
+        txt(ch, (xa + xb) / 2, CY - 14, 'observes', { class: 'tiny', 'text-anchor': 'middle' });
+      } else arrow(ch, xa, CY, xb, CY);
+    }
+    const landedNow = all.events.some(e => e.t === kt && e.ring === id);
+    ringPic(ch, x, CY, R, now.rings[id], { id, sr: 9, cur: 6, seat: id === 'in' ? 20 : 14, pulse: landedNow,
+      label: rec => (rec.ch !== undefined && (id === 'in' || rec.e) ? glyph(rec.ch) : ''), fs: 10, below: 26,
+      obs: id === 'feed' ? now.obs : undefined });
+    txt(ch, x, CY + R + 54, CHAIN[i].name, { class: 'lab', 'text-anchor': 'middle' });
+  });
+  // kam takes its feed on to the desktop; nothing of kwel touches it
+  // (its arrow leaves between two slots' directions, where no cursor ever stands)
+  const kx = CPOS.feed - 46, ky = 286, ka = -Math.PI * 0.625, [ax, ay] = polar(CPOS.feed, CY, CR + 26, ka);
+  el('rect', { x: kx - 34, y: ky - 18, width: 68, height: 34, rx: 6, class: 'box' }, ch);
+  txt(ch, kx, ky, 'kam', { class: 'mc say' });
+  arrow(ch, ax, ay, kx + 8, ky + 20);
+  arrow(ch, kx + 38, ky, kx + 104, ky);
+  txt(ch, kx + 110, ky + 5, 'desktop', { class: 'tiny', 'data-kam': now.kam });
+  // the capacitor: its charge is the in-ring's fill; the switch closes at the boundary and one read takes the word
+  const fireNow = all.fired.find(f => f.t === kt), charge = fillOf(now.rings.in), cx = CAPX;
+  const cg = el('g', { 'data-cap': charge, 'data-fire': fireNow ? fireNow.word : '' }, g);
+  el('line', { x1: CPOS.in + INR + 27, y1: CY, x2: cx - 16, y2: CY, class: 'wire' }, cg);
+  el('line', { x1: cx - 12, y1: CY - 36, x2: cx - 12, y2: CY + 36, class: 'cap' }, cg);
+  el('line', { x1: cx + 12, y1: CY - 36, x2: cx + 12, y2: CY + 36, class: 'cap' }, cg);
+  for (let k = 0; k < Math.min(charge, 11); k++) el('circle', { cx, cy: CY + 30 - k * 6, r: 2.6, class: 'p2' }, cg);
+  if (fireNow) { arrow(cg, cx + 16, CY, WORDX - CR - 27, CY, 'hiline', 'hifill'); el('circle', { cx, cy: CY, r: 26, class: 'pulse' }, cg); }
+  else {
+    el('line', { x1: cx + 16, y1: CY, x2: cx + 48, y2: CY - 20, class: 'thin' }, cg);
+    el('line', { x1: cx + 58, y1: CY, x2: WORDX - CR - 27, y2: CY, class: 'thin' }, cg);
+  }
+  txt(cg, cx, CY + 64, `charge ${charge}`, { class: 'tiny', 'text-anchor': 'middle', 'data-charge': charge });
+  txt(cg, cx, CY + 84, 'fires at ␣', { class: 'tiny', 'text-anchor': 'middle' });
+  const wg = ringPic(g, WORDX, CY, CR, now.rings.word, { id: 'word', sr: 9, cur: 6, seat: 14, pulse: !!fireNow, below: 26 });
+  txt(g, WORDX, CY + CR + 54, "a walk's ring", { class: 'lab', 'text-anchor': 'middle' });
+  const landedWords = waitingOf(now.rings.word).map(r => r.word);
+  wg.setAttribute('data-words', landedWords.join(' '));
+  landedWords.slice(-4).forEach((w, i, a) => txt(g, WORDX + 64, CY + 6 + (i - a.length + 1) * 24, w, { class: 'say p1' }));
+  // below: every landing, by ring and tick; the past bright, the future faint
+  drawLandings(g, all, kt, endT);
+}
+const waitingOf = rg => { const out = []; for (let k = rg.r; k < rg.w; k++) out.push(rg.slot[slotOf(rg, k)]); return out; };
+function drawLandings(g, all, kt, endT) {
+  const y0 = 516, rh = 30, x0 = 150, x1 = 1342, span = Math.max(endT + 1, 24), shown = Math.min(span, 64);
+  const from = Math.max(0, Math.min(kt - Math.floor(shown / 2), span - shown)), cw = (x1 - x0) / shown;
+  const sg = el('g', { 'data-landings': all.events.length, 'data-from': from }, g);
+  STROWS.forEach((id, i) => {
+    txt(sg, 20, y0 + i * rh + 20, id === 'word' ? "walk's ring" : id === 'in' ? "kwel's in-ring" : CHAIN[i].name, { class: 'tiny' });
+    el('line', { x1: x0, y1: y0 + i * rh + 15, x2: x1, y2: y0 + i * rh + 15, class: 'track' }, sg);
+  });
+  for (let c = 0; c < shown; c++) el('rect', { x: x0 + c * cw, y: y0, width: cw, height: rh * STROWS.length, class: 'hit', 'data-col': from + c }, sg);
+  for (const e of all.events) {
+    if (e.t < from || e.t >= from + shown) continue;
+    const x = x0 + (e.t - from + 0.5) * cw, y = y0 + STROWS.indexOf(e.ring) * rh + 15;
+    const fut = e.t > kt ? ' fut' : '';
+    if (e.ring === 'in' || e.ring === 'word') {
+      el('rect', { x: x - cw / 2 + 1.5, y: y - 11, width: cw - 3, height: 22, rx: 3, class: 'd' + e.rec.d + ' nopoint' + fut, 'data-land': e.ring }, sg);
+      txt(sg, x, y + 1, e.ring === 'word' ? '▸' : glyph(e.rec.ch), { class: 'mc tiny ink nopoint' + fut });
+    } else el('circle', { cx: x, cy: y, r: 6, class: 'p' + e.rec.d + ' nopoint' + fut, 'data-land': e.ring }, sg);
+  }
+  if (kt >= from && kt < from + shown) el('rect', { x: x0 + (kt - from) * cw, y: y0 - 4, width: cw, height: rh * STROWS.length + 8, rx: 3, class: 'cur', 'data-now': kt }, sg);
+}
+
+// ---- c: the ring
+const BIG = { cx: 318, cy: 366, R: 205, sr: 38 };
+// what the last key did, in a few words
+function sayOf(e, rg) {
+  const lost = e.lost >= 0 ? `, stamp ${e.lost} lost` : '';
+  if (e.op === 'w') return { landed: `write: stamp ${rg.w - 1} landed`, held: 'write: full, the writer holds it', blocked: 'write: blocked, still holding',
+    dropped: `write: full${lost}`, kicked: 'write: full, the writer stopped', stopped: 'write: the writer is stopped' }[e.out];
+  if (e.op === 'r') return e.out === 'empty' ? 'read: empty, nothing to take' : `read: stamp ${e.rec} taken` + (/held/.test(e.out) ? ', the held lands' : '');
+  if (e.op === 'b') return 'rollback: the read cursor stays';
+  return 'policy: ' + e.out + lost;
+}
+function drawRing(svg) {
+  const { rg, log } = runOps(ST.ops, ST.look), full = runOps(ST.ops), o = BIG, last = log[log.length - 1];
+  const g = el('g', { 'data-policy': rg.policy, 'data-held': rg.held ? 1 : 0, 'data-stopped': rg.stopped ? 1 : 0, 'data-lost': rg.lost.length, 'data-refused': rg.refused, 'data-look': ST.look }, svg);
+  ringPic(g, o.cx, o.cy, o.R, rg, { id: 'big', sr: o.sr, cur: 14, seat: 60, seatCls: 'seatbig', numDy: -9, ghost: true, label: rec => String(rec.stamp), fs: 22, formula: false });
+  txt(g, o.cx, o.cy - 76, 'fill', { class: 'tiny', 'text-anchor': 'middle' });
+  txt(g, o.cx, o.cy + 30, `${rg.w} − ${rg.r}`, { class: 'mc seatnum' + (fillOf(rg) ? ' on' : ''), 'data-formula': `${rg.w}-${rg.r}` });
+  // the cursors' counts at their ends: they only climb, and the slot is the count masked
+  const aw = slotAng(RINGN, slotOf(rg, rg.w)), ar = slotAng(RINGN, slotOf(rg, rg.r));
+  const side = (a, out) => { const c = Math.cos(a); return Math.abs(c) < 0.35 ? 'middle' : (c > 0) === out ? 'start' : 'end'; };
+  const lift = (a, out) => { const v = Math.sin(a) * (out ? 1 : -1); return v < -0.35 ? -26 : v > 0.35 ? 16 : 0; };
+  const [wx, wy] = polar(o.cx, o.cy, o.R + o.sr + 34, aw), [rx, ry] = polar(o.cx, o.cy, o.R - o.sr - 34, ar);
+  txt(g, wx, wy + lift(aw, true), `write ${rg.w}`, { class: 'say p2', 'text-anchor': side(aw, true), 'data-wcount': rg.w });
+  txt(g, wx, wy + lift(aw, true) + 17, `slot ${slotOf(rg, rg.w)}`, { class: 'tiny', 'text-anchor': side(aw, true) });
+  txt(g, rx, ry + lift(ar, false) + 6, `read ${rg.r}`, { class: 'say p1', 'text-anchor': side(ar, false), 'data-rcount': rg.r });
+  if (last && last.op === 'b' && fillOf(rg)) {     // rollback: the reader looked, and did not move
+    const [bx, by] = polar(o.cx, o.cy, o.R, ar);
+    el('circle', { cx: bx, cy: by, r: o.sr + 7, class: 'cur', 'data-rollback': 1 }, g);
+  }
+  // right: the policy, and what it does now under it
+  const px = 700, chipX = i => px + 100 + i * 112;
+  txt(g, px, 46, 'overflow', { class: 'lab' });
+  POLICIES.forEach((p, i) => {
+    el('rect', { x: chipX(i), y: 24, width: 100, height: 34, rx: 6, class: 'box' }, g);
+    txt(g, chipX(i) + 50, 42, p, { class: 'mc say' });
+    if (p === rg.policy) el('rect', { x: chipX(i) - 3, y: 21, width: 106, height: 40, rx: 8, class: 'cur', 'data-pol': p }, g);
+  });
+  if (rg.held) {                                   // block: the writer waits, its record in hand
+    el('circle', { cx: chipX(0) + 30, cy: 86, r: 12, class: 'rec', opacity: 0.55, 'data-heldrec': 1 }, g);
+    txt(g, chipX(0) + 50, 91, 'held', { class: 'tiny' });
+  }
+  if (last && last.lost >= 0) {                    // drop: the oldest lost
+    el('circle', { cx: chipX(1) + 22, cy: 86, r: 12, class: 'slot' }, g);
+    el('line', { x1: chipX(1) + 14, y1: 94, x2: chipX(1) + 30, y2: 78, class: 'thin' }, g);
+    txt(g, chipX(1) + 42, 91, `${last.lost} lost`, { class: 'tiny' });
+  }
+  if (rg.stopped) {                                // kick: the writer stopped
+    el('line', { x1: chipX(2) + 12, y1: 78, x2: chipX(2) + 28, y2: 94, class: 'thin', 'stroke-width': 2.5 }, g);
+    el('line', { x1: chipX(2) + 12, y1: 94, x2: chipX(2) + 28, y2: 78, class: 'thin', 'stroke-width': 2.5 }, g);
+    txt(g, chipX(2) + 38, 91, 'writer stopped', { class: 'tiny' });
+  }
+  // every record offered, in order: read, waiting, held, lost, refused
+  txt(g, px, 136, 'every record offered', { class: 'lab' });
+  const fs = fates(rg), per = 18, fp = 34, fy = 156, shownF = fs.slice(-per * 3), rows = Math.max(1, Math.ceil(shownF.length / per));
+  const fg = el('g', { 'data-fates': fs.join(',') }, g);
+  shownF.forEach((f, j) => {
+    const x = px + (j % per) * fp + 14, y = fy + Math.floor(j / per) * fp + 14;
+    if (f === 'read') el('circle', { cx: x, cy: y, r: 13, class: 'p1' }, fg);
+    else if (f === 'waiting') el('circle', { cx: x, cy: y, r: 13, class: 'rec' }, fg);
+    else if (f === 'held') el('circle', { cx: x, cy: y, r: 13, class: 'rec', opacity: 0.55 }, fg);
+    else {
+      el('circle', { cx: x, cy: y, r: 13, class: 'slot' }, fg);
+      el('line', { x1: x - 8, y1: y + 8, x2: x + 8, y2: y - 8, class: 'thin' }, fg);
+      if (f === 'refused') el('line', { x1: x - 8, y1: y - 8, x2: x + 8, y2: y + 8, class: 'thin' }, fg);
+    }
+  });
+  const count = f => fs.filter(x => x === f).length;
+  txt(g, px, fy + rows * fp + 18, `read ${count('read')} · waiting ${count('waiting')} · held ${count('held')} · lost ${count('lost')} · refused ${count('refused')}`,
+    { class: 'tiny', 'data-count': ['read', 'waiting', 'held', 'lost', 'refused'].map(count).join(' ') });
+  // the trace: every key pressed, in order, and the fill after each; the look walks it, and the ring is the trace read to the look
+  const ty = Math.max(262, fy + rows * fp + 58), tp = 32, win = 20, ops = ST.ops, base = ty + 214, unit = 14;
+  const firstOp = Math.max(0, Math.min(ST.look - Math.floor(win / 2), ops.length - win));
+  txt(g, px, ty - 14, 'the trace', { class: 'lab' });
+  const tg = el('g', { 'data-trace': ops }, g);
+  el('line', { x1: px, y1: base, x2: px + win * tp, y2: base, class: 'track' }, tg);
+  el('line', { x1: px, y1: base - RINGN * unit, x2: px + win * tp, y2: base - RINGN * unit, class: 'track', 'stroke-dasharray': '4 5' }, tg);
+  txt(tg, px - 8, base + 4, '0', { class: 'tiny', 'text-anchor': 'end' });
+  txt(tg, px - 8, base - RINGN * unit + 4, String(RINGN), { class: 'tiny', 'text-anchor': 'end' });
+  let fill = fillOf(runOps(ops, firstOp).rg);
+  for (let i = firstOp; i < Math.min(ops.length, firstOp + win); i++) {
+    const j = i - firstOp, x = px + j * tp, op = ops[i], fut = i >= ST.look ? ' fut' : '';
+    el('rect', { x, y: ty, width: tp - 4, height: 30, rx: 3, class: (op === 'w' ? 'd2' : op === 'r' ? 'd1' : op === 'b' ? 'slot' : 'box') + fut, 'data-op': i }, tg);
+    txt(tg, x + (tp - 4) / 2, ty + 16, op, { class: 'mc tiny ink nopoint' + fut });
+    const out = full.log[i].out;
+    const mark = /dropped/.test(out) ? '×' : op === 'w' && /held|blocked/.test(out) ? '‖' : /kicked|stopped/.test(out) ? '!' : out === 'empty' ? '∅' : '';
+    if (mark) txt(tg, x + (tp - 4) / 2, ty + 50, mark, { class: 'mc say nopoint' + fut });
+    fill = fillOf(runOps(ops, i + 1).rg);
+    if (fill) el('rect', { x: x + 4, y: base - fill * unit, width: tp - 12, height: fill * unit, rx: 2, class: 'p1' + fut, 'data-fillbar': fill }, tg);
+    else el('circle', { cx: x + (tp - 4) / 2, cy: base - 3, r: 3, class: 'p0' + fut }, tg);
+  }
+  if (ST.look > firstOp && ST.look - 1 < firstOp + win) {
+    const x = px + (ST.look - 1 - firstOp) * tp;
+    el('rect', { x: x - 3, y: ty - 3, width: tp + 2, height: base - ty + 8, rx: 4, class: 'cur', 'data-lookat': ST.look - 1 }, g);
+  }
+  const say = last ? sayOf(last, rg) : 'w writes, r reads';
+  txt(g, px, base + 46, say, { class: 'say', 'data-say': last ? last.out : '' });
+  txt(g, px, base + 70, `${ST.look} of ${ops.length}`, { class: 'tiny' });
+}
+
+// ---- d: the boot and the rules
+const BOOT = { cx: 262, cy: 318, R: 196, tr: 9, bl: 4 };
+function drawBoot(svg) {
+  const g = el('g', { 'data-boot': ST.boot }, svg), o = BOOT, n = ST.boot, home = n >= LAPLEN, read = bootRead(n);
+  const ang = i => -Math.PI / 2 + 2 * Math.PI * i / LAPLEN, trk = v => o.R + o.tr * (1 - ORD.indexOf(v));
+  const beads = el('g', { 'data-beads': LAPLEN }, g);
+  for (let i = 0; i < LAPLEN; i++) {
+    const v = LAP[i][0], a = ang(i), [x1, y1] = polar(o.cx, o.cy, trk(v) - o.bl, a), [x2, y2] = polar(o.cx, o.cy, trk(v) + o.bl, a);
+    el('line', { x1, y1, x2, y2, class: 'p' + v + (i < Math.min(n, LAPLEN) || home ? '' : ' fut'), 'stroke-width': 2 }, beads);
+  }
+  const at = n % LAPLEN;
+  if (n < BOOTEND) tri(g, o.cx, o.cy, o.R + o.tr + 10, ang(at), true, 'hifill', 9, { 'data-at': at });
+  const [sx, sy] = polar(o.cx, o.cy, o.R + o.tr + 34, ang(0));
+  txt(g, sx + 14, sy + 4, 'seed', { class: 'tiny' });
+  el('circle', { cx: o.cx, cy: o.cy, r: 12, class: n === BOOTEND ? 'p' + read : 'slot', 'data-humread': read === null ? '' : read }, g);
+  if (n === BOOTEND) el('circle', { cx: o.cx, cy: o.cy, r: 19, class: 'cur' }, g);
+  txt(g, o.cx, o.cy + 34, 'hum', { class: 'tiny', 'text-anchor': 'middle' });
+  // the window the walker holds, large, under the ring
+  const w = bootWindow(n), wx = 120, wy = 560;
+  w.forEach((v, k) => {
+    el('rect', { x: wx + k * 48, y: wy, width: 42, height: 60, rx: 5, class: 'd' + v, 'data-v': v }, g);
+    el('circle', { cx: wx + k * 48 + 21, cy: wy + 60 * (ORD.indexOf(v) + 0.5) / 3, r: 6, class: 'p' + v }, g);
+  });
+  txt(g, wx, wy - 12, n === BOOTEND ? 'the hum: its entry gives ' + read : home ? 'home: 000001 again' : 'the window', { class: 'lab', 'data-say': home ? 'home' : '' });
+  txt(g, wx, wy + 92, `reads ${bootReads(n).length} of 729`, { class: 'say', 'data-reads': bootReads(n).length });
+  txt(g, wx + 210, wy + 92, `step ${Math.min(n, LAPLEN)}`, { class: 'lab' });
+  const a = el('a', { href: 'check.html#boot', 'data-link': 'check' }, g);
+  txt(a, wx, wy + 122, 'the full lap and its breaks: check.html', { class: 'tiny' });
+  // maxi's two rules: two lines, each with its wiring
+  const rx = 600, rg = el('g', { 'data-rules': 2 }, g);
+  txt(rg, rx, 70, 'never the only thing between maxi and his keyboard', { class: 'rule', 'data-rule': 1 });
+  ruleOne(rg, rx, 100);
+  txt(rg, rx, 400, 'one driver per tree: kam never touched, kwel observes only', { class: 'rule', 'data-rule': 2 });
+  ruleTwo(rg, rx, 430);
+}
+const node = (g, x, y, w, s, cls = 'box') => { el('rect', { x: x - w / 2, y: y - 19, width: w, height: 38, rx: 7, class: cls }, g); txt(g, x, y + 1, s, { class: 'mc say' }); };
+function ruleOne(g, x, y) {
+  // maxi's hands reach the machine two ways: through the keyboard and kwel, and a way back that is not that device
+  const my = y + 110;
+  el('circle', { cx: x + 40, cy: my, r: 30, class: 'box' }, g);
+  txt(g, x + 40, my + 1, 'maxi', { class: 'mc say' });
+  node(g, x + 220, y + 52, 130, 'keyboard');
+  node(g, x + 420, y + 52, 100, 'kwel', 'box held');
+  node(g, x + 650, my, 130, 'the host');
+  node(g, x + 320, y + 178, 210, 'a way back');
+  arrow(g, x + 66, my - 16, x + 152, y + 56);
+  arrow(g, x + 286, y + 52, x + 368, y + 52);
+  arrow(g, x + 472, y + 56, x + 584, my - 14);
+  arrow(g, x + 66, my + 16, x + 212, y + 172, 'way p0', 'p0');
+  el('line', { x1: x + 426, y1: y + 176, x2: x + 576, y2: my + 14, class: 'way p0' }, g);
+  head(g, x + 584, my + 18, Math.atan2(my + 18 - y - 176, 584 - 426), 'p0', 10);
+  txt(g, x + 320, y + 222, 'a second input, a remote shell, a serial wire', { class: 'tiny', 'text-anchor': 'middle' });
+}
+function ruleTwo(g, x, y) {
+  // kam's tree: the keyboard, evdev, kam, the desktop. kwel hangs off kam's feed by a dashed read and touches nothing
+  const ty = y + 52;
+  node(g, x + 70, ty, 130, 'keyboard');
+  node(g, x + 240, ty, 100, 'evdev');
+  node(g, x + 400, ty, 100, 'kam');
+  node(g, x + 580, ty, 130, 'desktop');
+  arrow(g, x + 136, ty, x + 186, ty); arrow(g, x + 291, ty, x + 346, ty); arrow(g, x + 451, ty, x + 511, ty);
+  node(g, x + 400, ty + 128, 100, 'kwel', 'box held');
+  el('line', { x1: x + 400, y1: ty + 22, x2: x + 400, y2: ty + 98, class: 'dashed' }, g);
+  head(g, x + 400, ty + 106, Math.PI / 2, 'p1', 10);
+  txt(g, x + 412, ty + 66, 'observes', { class: 'tiny' });
+  txt(g, x + 480, ty + 134, 'one driver: kam\'s', { class: 'tiny' });
+  txt(g, x + 70, ty + 50, 'kam\'s tree, untouched', { class: 'tiny', 'text-anchor': 'middle' });
+}
+
+// ---- state changes
+function stopRun() { if (RUN) { clearInterval(RUN.id); RUN = null; } }
+function toggleRun(tab) {
+  if (RUN) { stopRun(); return; }
+  const step = [() => { ST.t = (ST.t + 1) % TICKS; }, () => { if (ST.kt >= chainEnd(ST.keys)) stopRun(); else ST.kt++; }, null,
+    () => { if (ST.boot >= BOOTEND) stopRun(); else ST.boot = Math.min(BOOTEND, ST.boot + 4); }][tab];
+  RUN = { tab, id: setInterval(() => { step(); draw(); }, [320, 200, 0, 30][tab]) };
+}
+function setTab(i) { stopRun(); ST.tab = mod(i, TABS.length); }
+function resetTab() {
+  stopRun();
+  const f = freshState();
+  if (ST.tab === 0) { ST.view = f.view; ST.t = f.t; }
+  if (ST.tab === 1) { ST.keys = f.keys; ST.kt = f.kt; }
+  if (ST.tab === 2) { ST.ops = f.ops; ST.look = f.look; }
+  if (ST.tab === 3) ST.boot = f.boot;
+}
+function typeKey(ch, repeat) {
+  const last = ST.keys[ST.keys.length - 1];
+  if (repeat && last && last.ch === ch) { last.h = Math.min(HOLDMAX, last.h + 1); return; }   // held: the hold stretches
+  if (ST.keys.length >= KEYSMAX) return;
+  ST.keys.push({ ch, h: 1 });
+  if (!RUN) toggleRun(1);
+}
+function appendOp(op) { if (ST.ops.length >= 400) return; ST.ops += op; ST.look = ST.ops.length; }
+const ACT = [
+  k => {
+    if (k === 'v') ST.view = ST.view === 'natural' ? 'emulated' : 'natural';
+    else if (k === ' ') toggleRun(0);
+    else if (k === 'n' || k === 'ArrowRight') { stopRun(); ST.t = (ST.t + 1) % TICKS; }
+    else if (k === 'ArrowLeft') { stopRun(); ST.t = mod(ST.t - 1, TICKS); }
+    else return false;
+    return true;
+  },
+  (k, e) => {
+    const times = keyTimes(ST.keys);
+    if (/^[a-z]$/.test(k) || k === ' ') typeKey(k, !!(e && e.repeat));
+    else if (/^[A-Z]$/.test(k)) typeKey(k.toLowerCase(), !!(e && e.repeat));
+    else if ((k === 'ArrowUp' || k === 'ArrowDown') && ST.keys.length) {
+      const key = ST.keys[shownKey(times, ST.kt)];
+      key.h = Math.max(1, Math.min(HOLDMAX, key.h + (k === 'ArrowUp' ? 1 : -1)));
+      ST.kt = Math.min(ST.kt, chainEnd(ST.keys));
+    }
+    else if (k === 'ArrowRight') { stopRun(); ST.kt = Math.min(chainEnd(ST.keys), ST.kt + 1); }
+    else if (k === 'ArrowLeft') { stopRun(); ST.kt = Math.max(0, ST.kt - 1); }
+    else if (k === 'Enter') { if (!RUN && ST.kt >= chainEnd(ST.keys)) ST.kt = 0; toggleRun(1); }
+    else return false;
+    return true;
+  },
+  k => {
+    if ('wrbp'.includes(k) && k.length === 1) appendOp(k);
+    else if (k === 'ArrowLeft') ST.look = Math.max(0, ST.look - 1);
+    else if (k === 'ArrowRight') ST.look = Math.min(ST.ops.length, ST.look + 1);
+    else return false;
+    return true;
+  },
+  k => {
+    if (k === ' ') { if (!RUN && ST.boot >= BOOTEND) ST.boot = 0; toggleRun(3); }
+    else if (k === 'n' || k === 'ArrowRight') { stopRun(); ST.boot = Math.min(BOOTEND, ST.boot + 1); }
+    else if (k === 'ArrowLeft') { stopRun(); ST.boot = Math.max(0, ST.boot - 1); }
+    else return false;
+    return true;
+  },
+];
+
+function draw() {
+  document.querySelectorAll('#bar .tab').forEach((b, i) => b.classList.toggle('on', i === ST.tab));
+  document.querySelector('#bar .keys').textContent = KEYHINTS[ST.tab];
+  const main = document.querySelector('main'), panel = document.createElement('div'), note = document.createElement('div');
+  main.textContent = '';
+  panel.className = 'panel'; note.className = 'note'; note.textContent = noteOf(ST);
+  const svg = el('svg', { id: 'pic', viewBox: `0 0 ${VW} ${VH}`, width: VW, height: VH, 'data-playing': RUN ? 1 : 0 });
+  panel.append(note, svg); main.appendChild(panel);
+  [drawViews, drawKey, drawRing, drawBoot][ST.tab](svg);
+  if (!SAVE) SAVE = setTimeout(() => {   // the hash follows the state, written at most every 150 ms
+    SAVE = null;
+    try { history.replaceState(null, '', hashOf(ST)); } catch (e) { /* refused in a burst */ }
+  }, 150);
+}
+function restore(h) { stopRun(); ST = fromHash(h); draw(); }
+
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key;
+  if (k === '[' || k === ']') setTab(ST.tab + (k === ']' ? 1 : -1));
+  else if (k === 'End') resetTab();
+  else if (!ACT[ST.tab](k, e)) return;
+  e.preventDefault(); draw();
+});
+document.querySelectorAll('#bar .tab').forEach((b, i) => b.addEventListener('click', () => { setTab(i); draw(); b.blur(); }));
+document.querySelector('main').addEventListener('click', e => {
+  const t = e.target.closest('[data-col]');
+  if (!t) return;
+  stopRun();
+  if (ST.tab === 0) ST.t = +t.dataset.col;
+  else if (ST.tab === 1) ST.kt = Math.min(+t.dataset.col, chainEnd(ST.keys));
+  else return;
+  draw();
+});
+window.addEventListener('hashchange', () => { if (location.hash !== hashOf(ST)) restore(location.hash); });
+restore(location.hash);
+
+// ---- the selftest: real key and click events through the listeners above, then a look at what was drawn
+if (/selftest/.test(location.search)) {
+  const start = location.hash, out = [];
+  let nok = 0, nbad = 0;
+  const see = (name, v) => { out.push((v ? 'ok   ' : 'FAIL ') + name); if (v) nok++; else nbad++; };
+  const key = (k, extra = {}) => document.dispatchEvent(new KeyboardEvent('keydown', Object.assign({ key: k, bubbles: true, cancelable: true }, extra)));
+  const click = node => { if (node) node.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); };
+  const q = s => document.querySelector(s), qa = s => [...document.querySelectorAll(s)];
+  const attr = (s, a) => { const e = q(s); return e ? e.getAttribute(a) : null; };
+  const goTab = t => { for (let i = 0; i < 4 && ST.tab !== t; i++) key(']'); };
+  try {
+    goTab(0);
+    key(']'); const t1 = ST.tab; key('['); const t0 = ST.tab; key('['); const t3 = ST.tab; key(']');
+    see('] and [ step the tabs, round', t1 === 1 && t0 === 0 && t3 === 3 && ST.tab === 0 && q('#bar .tab.on') === qa('#bar .tab')[0]);
+    click(qa('#bar .tab')[2]);
+    see('a tab button opens its tab', ST.tab === 2 && q('#bar .tab.on') === qa('#bar .tab')[2]);
+    goTab(0);
+
+    // a: two views
+    key('End');
+    see('views: end, natural at tick 0; the track plays, its first frame waits at the display\'s seat',
+      ST.t === 0 && ST.view === 'natural' && attr('[data-ring=dm]', 'data-lit') === '1' && attr('[data-part=music] [data-plays]', 'data-plays') === '1');
+    see('views: five parts, five rings, a seat at each', qa('[data-part]').length === 5 && qa('[data-ring]').length === 5 && qa('[data-seat]').length === 5);
+    see('views: natural, every part draws its own clock and no lap', qa('[data-dial]').length === 5 && !q('[data-lap]'));
+    key('n');
+    see('views: n steps to tick 1', ST.t === 1 && attr('[data-tick]', 'data-tick') === '1');
+    key('ArrowLeft');
+    see('views: left steps back', ST.t === 0);
+    key(' ');
+    const played = RUN !== null && attr('#pic', 'data-playing') === '1';
+    key(' ');
+    see('views: space plays and space again pauses', played && RUN === null);
+    const ringsOk = view => HIST[view].every(s => MRINGS.every(rd => { const rg = s.rings[rd.id]; return fillOf(rg) >= 0 && fillOf(rg) <= rg.n; }));
+    let fillsDrawn = true;
+    for (let t = 0; t < TICKS; t++) {
+      if (t) key('n');
+      if (!qa('[data-ring]').every(r => +r.getAttribute('data-fill') === +r.getAttribute('data-w') - +r.getAttribute('data-r') && +r.getAttribute('data-fill') >= 0 &&
+        (r.getAttribute('data-lit') === '1') === (+r.getAttribute('data-fill') > 0))) fillsDrawn = false;
+    }
+    see('views: at every tick each drawn ring\'s fill is w − r, never below 0, its seat lit just when it is above 0', fillsDrawn && ringsOk('natural') && ringsOk('emulated'));
+    key('n');
+    see('views: n at the last tick comes round to 0', ST.t === 0);
+    const litMax = Math.max(...HIST.natural.map(s => s.lit.length)), busyAt = HIST.natural.findIndex(s => s.lit.length === litMax);
+    click(q(`[data-col="${busyAt}"]`));
+    see(`views: a click on the run goes there; busy at tick ${busyAt}: ${litMax} of 5 seats lit at once`,
+      ST.t === busyAt && litMax === 4 && qa('[data-ring][data-lit="1"]').length === 4);
+    click(q('[data-col="26"]'));
+    see('views: tick 26, after the track ends and before next: idle, every part at the hum, no seat lit',
+      attr('[data-idle]', 'data-idle') === '1' && qa('[data-part]').every(p => p.getAttribute('data-state') === '0') && !q('[data-ring][data-lit="1"]'));
+    key('v');
+    see('views: v, emulated: the lap drawn, the walks held in it (no own clock), the walker blocked at the hum at tick 26',
+      ST.view === 'emulated' && !!q('[data-lap]') && qa('[data-dial]').length === 2 && attr('[data-visit]', 'data-visit') === '-1' && attr('[data-idle]', 'data-idle') === '1');
+    key('End');
+    let visitsOk = true, prev = -1;
+    key('v');
+    for (let t = 0; t < TICKS; t++) {
+      if (t) key('n');
+      const v = +attr('[data-visit]', 'data-visit');
+      if (v >= 0 && prev >= 0 && v !== (prev + 1) % 3) visitsOk = false;
+      if (v >= 0 && prev < 0 && v !== 0) visitsOk = false;
+      prev = v;
+    }
+    const laps = lapsOf(HIST.emulated);
+    see(`views: emulated, the one walker takes walker, music, post in turn, waking at the first; ${laps.length} laps, each every loop once`,
+      visitsOk && laps.every(l => str(l) === '012') && laps.length > 10);
+    see('views: emulated, it blocks at the hum only when a lap did no work and no doorbell rang', HIST.emulated.some(s => s.visit < 0) &&
+      HIST.emulated.every((s, t) => s.visit >= 0 || t === 0 || HIST.emulated[t - 1].visit < 0 || !Object.keys(HIST.emulated[t - 1].acted).some(p => LOOPS.includes(p))));
+    see('views: both views end with the same screen: track 2, so very good yes',
+      ['natural', 'emulated'].every(v => { const s = HIST[v][TICKS - 1]; return s.screen.track === 2 && s.screen.words.join(' ') === 'so very good yes' && !s.lit.length; }));
+    key('End');
+    see('views: end, natural, tick 0 again', ST.view === 'natural' && ST.t === 0);
+
+    // b: a key
+    key(']');
+    key('End');
+    see('key: end, the keys next and the space, tick 0, nothing landed yet', encKeys(ST.keys) === 'n1e1x1t1_1' && ST.kt === 0 && attr('[data-ring=fifo]', 'data-w') === '0');
+    see('key: the walk 0 2 2 0, paid 1 0 1, price 2', attr('[data-walk]', 'data-walk') === '0220' && qa('[data-paid]').map(e => e.getAttribute('data-paid')).join('') === '101' && attr('[data-walk]', 'data-price') === '2');
+    see('key: the five rings in order, kam\'s feed observed by a hollow cursor', qa('[data-chain] [data-ring]').map(r => r.getAttribute('data-ring')).join() === 'fifo,xhci,evdev,feed,in' &&
+      !!q('[data-ring=feed] [data-cursor=o]') && !!q('[data-observes]'));
+    key('ArrowRight');
+    see('key: tick 1, n pressed: its edge lands in the keyboard fifo', ST.kt === 1 && attr('[data-ring=fifo]', 'data-w') === '1' && attr('[data-ring=fifo]', 'data-lit') === '1');
+    let hop = true;
+    for (let k = 2; k <= 4; k++) { key('ArrowRight'); if (attr(`[data-ring=${CHAIN[k - 1].id}]`, 'data-w') !== '1') hop = false; }
+    see('key: the press edge crosses one ring a tick: xhci, evdev, kamd\'s feed', hop && ST.kt === 4);
+    key('ArrowRight'); key('ArrowRight');
+    see('key: kam takes its feed at once; kwel\'s cursor reads a tick behind and writes nothing for a press',
+      attr('[data-ring=feed]', 'data-r') === '1' && attr('[data-ring=feed] [data-cursor=o]', 'data-o') === '1' && attr('[data-ring=in]', 'data-w') === '0');
+    for (let i = 0; i < 2; i++) key('ArrowRight');
+    see('key: n\'s release read by kwel: the key lands whole in kwel\'s in-ring, the charge 1', ST.kt === 8 && attr('[data-ring=in]', 'data-w') === '1' && attr('[data-cap]', 'data-cap') === '1');
+    const fireT = keyTimes(ST.keys)[4].release + 6;
+    while (ST.kt < fireT - 1) key('ArrowRight');
+    see('key: before the fire, the in-ring holds n e x t ␣, the charge 5, nothing in the walk\'s ring',
+      attr('[data-cap]', 'data-cap') === '5' && attr('[data-ring=word]', 'data-w') === '0');
+    key('ArrowRight');
+    see('key: at the space one read takes the word: the in-ring empty, next lands in the walk\'s ring',
+      attr('[data-cap]', 'data-fire') === 'next' && attr('[data-ring=in]', 'data-fill') === '0' && attr('[data-ring=in]', 'data-r') === '5' && attr('[data-ring=word]', 'data-words') === 'next');
+    see('key: every edge crossed each of the four rings once: 10 to the fifo, 10 to the feed; kam took all 10',
+      ['fifo', 'xhci', 'evdev', 'feed'].every(id => attr(`[data-ring=${id}]`, 'data-w') === '10') && attr('[data-kam]', 'data-kam') === '10');
+    click(q('[data-col="2"]'));
+    see('key: a click on the landings goes to that tick; n held: the cursor on its second 2', ST.kt === 2 && attr('[data-stand]', 'data-stand') === '2');
+    let prices = true;
+    for (let h = 2; h <= 13; h++) { key('ArrowUp'); if (attr('[data-walk]', 'data-price') !== '2') prices = false; }
+    see('key: up holds n longer, 1 to 12 ticks: the walk 0 2 ... 2 0, its price 2 at every hold, and no more than 12',
+      prices && ST.keys[0].h === 12 && attr('[data-walk]', 'data-walk') === '0' + '2'.repeat(13) + '0');
+    let held = true;
+    for (let i = 0; i < 11; i++) { key('ArrowDown'); if (attr('[data-walk]', 'data-price') !== '2') held = false; }
+    see('key: down shortens it again, down to 1', held && ST.keys[0].h === 1);
+    key('a'); stopRun();
+    see('key: a typed: a key appended, held 1, and the clock runs', encKeys(ST.keys) === 'n1e1x1t1_1a1');
+    key('a', { repeat: true }); key('a', { repeat: true }); stopRun();
+    see('key: held, the autorepeat stretches its hold: 3', encKeys(ST.keys) === 'n1e1x1t1_1a3');
+    key(' '); stopRun();
+    ST.kt = chainEnd(ST.keys); draw();
+    see('key: a and the space: a lands as the second word', attr('[data-ring=word]', 'data-words') === 'next a');
+    key('End');
+    see('key: end, back to next', encKeys(ST.keys) === 'n1e1x1t1_1' && ST.kt === 0);
+
+    // c: the ring
+    key(']');
+    key('End');
+    see('ring: end, an empty ring of 8, block, w 0 r 0, fill 0', ST.ops === '' && attr('[data-ring=big]', 'data-fill') === '0' && attr('[data-policy]', 'data-policy') === 'block');
+    for (let i = 0; i < 8; i++) key('w');
+    see('ring: 8 writes, the ring full: fill 8 = 8 − 0, the stamps 0 to 7', attr('[data-formula]', 'data-formula') === '8-0' && attr('[data-ring=big]', 'data-fill') === '8' &&
+      qa('[data-ring=big] [data-slot]').every(s => s.getAttribute('data-wait') === '1'));
+    key('w');
+    see('ring: block, a ninth write: the writer holds its record, nothing lost', attr('[data-policy]', 'data-held') === '1' && attr('[data-policy]', 'data-lost') === '0' && attr('[data-ring=big]', 'data-w') === '8');
+    key('w');
+    see('ring: a write while it waits: blocked, still one held', attr('[data-policy]', 'data-held') === '1' && attr('[data-say]', 'data-say') === 'blocked');
+    key('r');
+    see('ring: r reads stamp 0; the held lands at once: w 9, r 1, fill 8', attr('[data-ring=big]', 'data-w') === '9' && attr('[data-ring=big]', 'data-r') === '1' &&
+      attr('[data-policy]', 'data-held') === '0' && attr('[data-count]', 'data-count') === '1 8 0 0 0');
+    key('b');
+    see('ring: b, a rollback: the reader looks and the read cursor does not move', attr('[data-ring=big]', 'data-r') === '1' && attr('[data-ring=big]', 'data-w') === '9' && !!q('[data-rollback]'));
+    key('p');
+    see('ring: p, drop', attr('[data-policy]', 'data-policy') === 'drop');
+    key('w');
+    see('ring: drop, a write on a full ring loses the oldest (stamp 1); fill stays 8', attr('[data-policy]', 'data-lost') === '1' && /stamp 1 lost/.test(q('[data-say]').textContent) &&
+      attr('[data-ring=big]', 'data-fill') === '8' && attr('[data-ring=big]', 'data-r') === '2');
+    key('p');
+    see('ring: p, kick', attr('[data-policy]', 'data-policy') === 'kick');
+    key('w');
+    see('ring: kick, a write on a full ring stops the writer', attr('[data-policy]', 'data-stopped') === '1' && attr('[data-policy]', 'data-refused') === '1');
+    const wNow = attr('[data-ring=big]', 'data-w');
+    key('r'); key('w');
+    see('ring: stopped, it writes no more even with room', attr('[data-ring=big]', 'data-w') === wNow && attr('[data-say]', 'data-say') === 'stopped');
+    for (let i = 0; i < 9; i++) key('r');
+    see('ring: read past empty: fill 0, never below', attr('[data-ring=big]', 'data-fill') === '0' && attr('[data-say]', 'data-say') === 'empty');
+    const n = ST.ops.length;
+    key('ArrowLeft'); key('ArrowLeft'); key('ArrowLeft');
+    see('ring: left walks the look back along the trace, and the ring is the trace read to there', ST.look === n - 3 && attr('[data-ring=big]', 'data-fill') === String(fillOf(runOps(ST.ops, n - 3).rg)));
+    key('w');
+    see('ring: a key appends at the end; the trace only grows', ST.ops.length === n + 1 && ST.look === n + 1);
+    key('p');
+    see('ring: p from kick back to block lets the writer write again', attr('[data-policy]', 'data-policy') === 'block' && attr('[data-policy]', 'data-stopped') === '0');
+    key('End');
+    see('ring: end, empty again', ST.ops === '' && attr('[data-ring=big]', 'data-w') === '0');
+
+    // d: the boot and the rules
+    key(']');
+    key('End');
+    see('boot: end, the seed 000001, nothing read', ST.boot === 0 && qa('[data-v]').map(e => e.getAttribute('data-v')).join('') === '000001' && attr('[data-reads]', 'data-reads') === '0');
+    key('n');
+    see('boot: n, one step: 000012', qa('[data-v]').map(e => e.getAttribute('data-v')).join('') === '000012' && attr('[data-reads]', 'data-reads') === '1');
+    let lapOk = true;
+    for (let i = 2; i <= 40; i++) { key('n'); if (qa('[data-v]').map(e => e.getAttribute('data-v')).join('') !== str(LAP[i])) lapOk = false; }
+    see('boot: n walks the lap, each window the walker\'s next (40 steps)', lapOk && ST.boot === 40);
+    ST.boot = LAPLEN - 1; draw();
+    key('n');
+    see('boot: 728 steps: home, the seed again, 728 reads', ST.boot === 728 && attr('[data-say]', 'data-say') === 'home' && qa('[data-v]').map(e => e.getAttribute('data-v')).join('') === '000001');
+    key('n');
+    see('boot: one read of the hum: its entry gives 0, 729 reads', ST.boot === 729 && attr('[data-humread]', 'data-humread') === '0' && attr('[data-reads]', 'data-reads') === '729');
+    key('n');
+    see('boot: and there it stops', ST.boot === 729);
+    see('boot: a link to check.html for the full lap', !!q('[data-link=check]') && /^check\.html/.test(q('[data-link=check]').getAttribute('href')));
+    see('boot: maxi\'s two rules, two lines', qa('[data-rule]').length === 2);
+    key('ArrowLeft');
+    see('boot: left steps back', ST.boot === 728);
+    key('End');
+
+    // the hash: every tab drawn from a full state, the hash taken, the state reset, the hash read back as a load reads it
+    let round = true;
+    for (let t = 0; t < 4; t++) {
+      ST = { tab: t, view: 'emulated', t: 37, keys: decKeys('h3i1_2o5k1'), kt: 9, ops: 'wwwwwwwwwwrpwpwbrr', look: 15, boot: 400 };
+      draw();
+      const h = hashOf(ST), pic = q('#pic').outerHTML;
+      key('End');
+      restore(h);
+      if (hashOf(ST) !== h || q('#pic').outerHTML !== pic) round = false;
+    }
+    see('hash: each tab\'s whole state round trips, and the picture comes back the same', round);
+    restore('#nonsense&t=x&keys=Q1&ops=zz&boot=999');
+    see('hash: a hash it cannot read is the start', hashOf(ST) === hashOf(freshState()));
+  } catch (err) {
+    see('the selftest ran to its end (' + err.message + ')', false);
+  }
+  stopRun();
+  restore(start);
+  document.getElementById('test').textContent = out.join('\n') + `\n${nok} ok, ${nbad} FAIL`;
+}
+</script>
+</body>
+</html>

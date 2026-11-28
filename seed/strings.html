@@ -1,0 +1,651 @@
+<!doctype html>
+<!-- strings.html: string shapes. one row of trits read as different shapes means different things: its stands
+     (where it stood: read from a level, the noun's codec), its steps (the differences, one fewer: position-free,
+     the verb's codec, what a machine stores) and its bends (second differences, two fewer: time reversal leaves
+     them unturned). relocation moves every stand and no step or bend; the mirror reverses the stands, reverses
+     and negates the steps, reverses the bends only; the flip negates all.
+     tabs: a one row: the stands written at a cursor and read tick by tick (the wave in house order 2 0 1, the
+       digits, the steps between, the bends under, the jet b a c at each inner tick), the eight tests lit when the
+       row passes, the price, the check, and a grid of which readings r m f move and which they keep.
+     b the tape: the same row stored as its level and its steps; stands, wave, bends and jet rebuilt from it, and
+       the three levels beside. the level moves only the stands; a step moves every stand after it.
+     c kinds: seven rows, one per word kind (cell, move, suit, axis, whole, misfit, label), each drawn as a draws
+       a row, the part that makes the kind in white; a click or enter loads one into a.
+     keys: 0 1 2 write at the cursor, . an open slot (a), left right move, up down turn the value (up toward
+       high), + - length 2 to 9 (a new stand home in a, a hold in b), r relocate, m mirror, f flip, enter loads
+       (c), [ ] tabs, end the start (the tab kept). clicks: a stand or tape cell takes the cursor, the wave writes
+       a stand, a level loads the tape there, a kind loads into a. the hash holds tab, row, cursor and pick
+       (#a/00000/0/0; . open, (ab) a clash); white dots mark what the last key moved and are not kept.
+     rules: seed.js (arrivals, bends, foldSteps, jet, the tests, walkPrice, stepPrice, checkFold); 10-strings.md (the
+       one stored string, the three zeros, the string kinds, the shapes in one grid); walk 03 §3-4 (the kinds; a
+       misfit is a phrase whose words give one question two answers). a slot is answered, open (·, any of three)
+       or a clash (two answers at once, a misfit); a reading shows · when an open slot can change it, and both
+       answers when only a clash can. the wave wraps (below low comes high), so a step's slope is its digit:
+       0 flat, 1 down, 2 up. the shapes: a stand a disc, a step a pill, a bend a diamond. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>string shapes</title>
+<link rel="stylesheet" href="seed.css">
+<script src="seed.js"></script>
+<style>
+  main { gap: 40px; }
+  svg { display: block; overflow: visible; }
+  svg .dig { text-anchor: middle; dominant-baseline: central; fill: var(--ink); }
+  svg .q { fill: var(--grey); }
+  svg tspan[class] { stroke: none; }
+  svg .hole { fill: var(--off); stroke: var(--faint); stroke-width: 1; }
+  svg .guide { stroke: var(--faint); stroke-width: 1; }
+  svg .seam { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 3 5; }
+  svg .seg { stroke-width: 3; stroke-linecap: round; fill: none; }
+  svg .ring { fill: none; stroke: var(--grey); stroke-width: 1.2; }
+  svg .clashline { stroke: var(--grey); stroke-width: 1.5; stroke-dasharray: 2 3; }
+  svg .frame { fill: none; stroke: var(--grey); stroke-width: 1.2; }
+  svg .hl { fill: none; stroke: var(--hi); stroke-width: 2; pointer-events: none; }
+  svg .mark { fill: var(--hi); stroke: none; pointer-events: none; }
+  svg .hit { fill: transparent; cursor: pointer; }
+  svg .lab { font-size: 13px; fill: var(--grey); dominant-baseline: central; }
+  svg .wl { font-size: 13px; dominant-baseline: central; text-anchor: middle; stroke: none; }
+  svg .pay { fill: var(--grey); }
+  svg .chip { fill: none; stroke: var(--faint); stroke-width: 1; }
+  svg .chip.lit { fill: var(--ink); stroke: var(--ink); }
+  svg .chip.open { fill: var(--off); }
+  svg .chip.split { stroke: var(--ink); stroke-dasharray: 3 3; }
+  svg .ct { font-size: 12px; text-anchor: middle; dominant-baseline: central; fill: var(--grey); }
+  svg .ct.lit { fill: var(--bg); }
+  svg .ct.split { fill: var(--ink); }
+  svg .gcell { fill: none; stroke: var(--faint); stroke-width: 1; }
+  svg .gcell.moved { fill: var(--ink); stroke: var(--ink); }
+  svg .gt { font-size: 13px; text-anchor: middle; dominant-baseline: central; fill: var(--grey); }
+  svg .gt.moved { fill: var(--bg); }
+  svg .gh { font-size: 13px; text-anchor: middle; dominant-baseline: central; fill: var(--ink); }
+  svg .lv { cursor: pointer; }
+  .side { display: flex; flex-direction: column; gap: 22px; }
+  .kinds { display: flex; flex-wrap: wrap; gap: 18px; }
+  .kind { border: 1px solid var(--faint); border-radius: 8px; padding: 8px 10px 10px; cursor: pointer; display: flex; flex-direction: column; gap: 6px; }
+  .kind.on { border-color: var(--hi); box-shadow: 0 0 0 1px var(--hi); }
+  .kind .name { font: 13px var(--mono); color: var(--ink); }
+  .kind .name span { color: var(--grey); }
+</style>
+</head>
+<body>
+<div id="bar"><a class="home" href="index.html">seed</a><h1>string shapes</h1><div class="tabs"><button class="tab" data-tab="a">a one row</button><button class="tab" data-tab="b">b the tape</button><button class="tab" data-tab="c">c kinds</button></div><span class="keys">0 1 2 . write · ← → place · ↑ ↓ turn · + − length · r m f · enter load · [ ] tabs · end start</span></div>
+<main id="main"></main>
+<div id="test"></div>
+<script>
+'use strict';
+// ---- rules
+const M3 = SEED.M, ORDER = SEED.ORD;
+const ANY = [0, 1, 2];
+const TEST_NAMES = Object.keys(SEED.TESTS);                   // hum kernel corners free trip flipKept steady movements
+const MIN_N = 2, MAX_N = 9;
+// a slot: [v] answered, [0, 1, 2] open (drawn ·), [a, b] a clash: two answers at once, a misfit's
+const normSlot = s => (new Set(s).size === 3 ? ANY.slice() : s.slice());
+const slotKind = s => (s.length === 1 ? 'answered' : s.length === 3 ? 'open' : 'clash');
+
+// every way to answer the slots: an open slot three ways, a clash its two; key keeps which clash answers were taken
+function fillings(slots) {
+  let out = [{ vals: [], key: '' }];
+  for (const s of slots) {
+    const next = [];
+    for (const f of out) for (const v of s) next.push({ vals: f.vals.concat(v), key: s.length === 2 ? f.key + v : f.key });
+    out = next;
+  }
+  return out;
+}
+
+// every reading of a row of answered stands, tick by tick (seed.js does each computation)
+function readStands(stands) {
+  const n = stands.length, jets = [];
+  for (let i = 1; i + 1 < n; i++) jets.push(SEED.jet([stands[i - 1], stands[i], stands[i + 1]]));
+  return {
+    stands: stands.slice(),
+    steps: SEED.arrivals(stands),
+    pay: stands.slice(1).map((v, i) => SEED.stepPrice(stands[i], v)),
+    bends: SEED.bends(stands),
+    jb: jets.map(j => j[0]), ja: jets.map(j => j[1]), jc: jets.map(j => j[2]),
+    tests: TEST_NAMES.map(t => (SEED.TESTS[t](stands) ? 1 : 0)),
+    price: [SEED.walkPrice(stands)],
+    check: SEED.checkFold(stands),
+  };
+}
+
+// a reading cell over every filling: {v} one answer; {open} when an open slot can change it (drawn ·);
+// {vs} when only a clash can (both answers drawn)
+function readSlots(slots, read) {
+  const runs = fillings(slots).map(f => ({ key: f.key, r: read(f.vals) }));
+  const out = {};
+  for (const name of Object.keys(runs[0].r)) {
+    out[name] = runs[0].r[name].map((_, i) => {
+      const byKey = new Map();
+      let open = false;
+      for (const run of runs) {
+        const v = run.r[name][i];
+        if (!byKey.has(run.key)) byKey.set(run.key, v);
+        else if (byKey.get(run.key) !== v) open = true;
+      }
+      if (open) return { open: true };
+      const vs = [...new Set(byKey.values())];
+      return vs.length === 1 ? { v: vs[0] } : { vs };
+    });
+  }
+  return out;
+}
+const cellText = c => ('v' in c ? String(c.v) : c.open ? '·' : c.vs.join('|'));
+const cellSlot = c => ('v' in c ? [c.v] : c.open ? ANY.slice() : c.vs.slice());
+const readRow = row => readSlots(row, readStands);
+
+// the three moves on a row: relocation (+1 to every stand), the mirror (read from the far end), the flip
+const relocRow = (row, d = 1) => row.map(s => normSlot(SEED.relocate(s, d)));
+const mirrorRow = row => row.slice().reverse().map(s => s.slice());
+const flipRow = row => row.map(s => normSlot(SEED.flipLine(s)));
+const OPS = { r: relocRow, m: mirrorRow, f: flipRow };
+const GROUPS = { stands: ['stands'], steps: ['steps'], bends: ['bends'], jet: ['jb', 'ja', 'jc'] };
+// the shapes table, a picture: what each move does to each reading
+const LAWS = {
+  r: { stands: '+1', steps: '=', bends: '=', jet: 'b+1' },
+  m: { stands: '⇄', steps: '⇄−', bends: '⇄', jet: '⇄ a−' },
+  f: { stands: '−', steps: '−', bends: '−', jet: '−' },
+};
+const groupText = (model, g) => GROUPS[g].map(name => model[name].map(cellText).join('')).join('/');
+function movedBy(row, op) {
+  const before = readRow(row), after = readRow(OPS[op](row)), out = {};
+  for (const g of Object.keys(GROUPS)) out[g] = groupText(before, g) !== groupText(after, g);
+  return out;
+}
+
+// the tape: the same row stored as its level and its steps, n trits; tape cell k is the arrival at stand k.
+// a cell an open slot can change is open; one only a clash changes keeps both answers
+const tapeOf = row => readSlots(row, st => ({ tape: [st[0], ...SEED.arrivals(st)] })).tape.map(c => normSlot(cellSlot(c)));
+const standsOfTape = tape => SEED.foldSteps(tape.slice(1), tape[0]);
+// every reading rebuilt from the tape alone: a hole in the tape opens every stand after it
+const readTape = tape => readSlots(tape, vals => Object.assign({ tape: vals.slice() }, readStands(standsOfTape(vals))));
+
+// writing: a stand in a (one slot), a tape cell in b (an answered cell moves every stand from it on by the change,
+// so the other steps keep; at the level that is a relocation; a cell beside a hole answers the hole)
+const writeStand = (row, i, slot) => row.map((s, k) => (k === i ? slot.slice() : s.slice()));
+const turnSlot = (s, d) => (s.length === 3 ? [d < 0 ? 2 : 1] : normSlot(SEED.relocate(s, d)));
+function writeTape(row, k, v) {
+  const tape = tapeOf(row), out = row.map(s => s.slice());
+  if (tape[k].length === 1) {
+    const d = M3(v - tape[k][0]);
+    for (let i = k; i < out.length; i++) out[i] = normSlot(SEED.relocate(out[i], d));
+  } else if (k === 0) out[0] = [v];
+  else if (row[k - 1].length === 1) out[k] = [SEED.foldSteps([v], row[k - 1][0])[1]];
+  else if (row[k].length === 1) out[k - 1] = [SEED.foldSteps([SEED.neg(v)], row[k][0])[1]];
+  return out;
+}
+const turnTape = (row, k, d) => { const t = tapeOf(row)[k]; return writeTape(row, k, t.length === 1 ? M3(t[0] + d) : d < 0 ? 2 : 1); };
+// a new stand: home in a (a stand at home), a hold in b (a step of 0): the same key, two zeros
+const lengthen = (row, tab) => (row.length >= MAX_N ? row : row.concat([tab === 'b' ? row[row.length - 1].slice() : [0]]));
+const shorten = row => (row.length <= MIN_N ? row : row.slice(0, -1));
+
+// the board's word kinds, one row each (walk 03 §3; 10-strings, the string kinds)
+const KINDS = [
+  { board: 'cell', word: 'thing', row: '20110' },
+  { board: 'move', word: 'verb', row: '01201' },
+  { board: 'suit', word: 'clock', row: '12121' },
+  { board: 'axis', word: 'question', row: '1.0.2' },
+  { board: 'whole', word: 'hum', row: '00000' },
+  { board: 'misfit', word: 'two answers', row: '01(02)10' },
+  { board: 'label', word: 'name', row: '21201' },
+];
+// what makes each kind, as the cells drawn white
+function kindMarks(board, row) {
+  const model = readRow(row), n = row.length, all = name => model[name].map((_, i) => name + ':' + i);
+  const where = (list, test, name) => list.map((x, i) => (test(x) ? name + ':' + i : null)).filter(Boolean);
+  if (board === 'cell' || board === 'label') return all('stands');
+  if (board === 'move') return all('steps');
+  if (board === 'suit') return ['stands:0', 'stands:' + (n - 1)];
+  if (board === 'axis') return where(row, s => s.length === 3, 'stands');
+  if (board === 'whole') return ['tests:' + TEST_NAMES.indexOf('hum')];
+  if (board === 'misfit') return [...where(row, s => s.length === 2, 'stands'), ...where(model.check, c => 'vs' in c, 'check')];
+  return [];
+}
+
+// the hash: tab / row / cursor / pick. a row writes 0 1 2, . open, (ab) a clash
+const TABS = ['a', 'b', 'c'];
+const slotChar = s => (s.length === 1 ? String(s[0]) : s.length === 3 ? '.' : '(' + s.join('') + ')');
+const rowText = row => row.map(slotChar).join('');
+function rowOfText(text) {
+  const out = [], re = /\(([012])([012])\)|([012.])/y;
+  let at = 0;
+  while (at < text.length) {
+    re.lastIndex = at;
+    const m = re.exec(text);
+    if (!m) return null;
+    if (m[3] === '.') out.push(ANY.slice());
+    else if (m[3] !== undefined) out.push([Number(m[3])]);
+    else out.push(m[1] === m[2] ? [Number(m[1])] : [Number(m[1]), Number(m[2])]);
+    at = re.lastIndex;
+  }
+  return out.length >= MIN_N && out.length <= MAX_N ? out : null;
+}
+const startState = () => ({ tab: 'a', row: [[0], [0], [0], [0], [0]], cur: 0, pick: 0 });
+const hashOf = s => '#' + s.tab + '/' + rowText(s.row) + '/' + s.cur + '/' + s.pick;
+function parseHash(h) {
+  let text = h || '';
+  try { text = decodeURIComponent(text); } catch (e) { /* kept as written */ }
+  const m = /^#?([abc])\/([^/]+)\/(\d+)\/(\d+)$/.exec(text);
+  const row = m && rowOfText(m[2]);
+  if (!row) return startState();
+  return { tab: m[1], row, cur: Math.min(Number(m[3]), row.length - 1), pick: Math.min(Number(m[4]), KINDS.length - 1) };
+}
+// ---- the page
+const NS = 'http://www.w3.org/2000/svg';
+let state = parseHash(location.hash);
+let marks = new Set();          // the cells the last key moved (white dots); not kept in the hash
+let lastOp = '';                // the move key last pressed, its grid column outlined
+
+const fx = v => Math.round(v * 10) / 10;
+const circ = (x, y, r, cls, extra = '') => `<circle cx="${fx(x)}" cy="${fx(y)}" r="${fx(r)}" class="${cls}" ${extra}/>`;
+const box = (x, y, w, h, rx, cls, extra = '') => `<rect x="${fx(x)}" y="${fx(y)}" width="${fx(w)}" height="${fx(h)}" rx="${fx(rx)}" class="${cls}" ${extra}/>`;
+const seg = (x1, y1, x2, y2, cls) => `<line x1="${fx(x1)}" y1="${fx(y1)}" x2="${fx(x2)}" y2="${fx(y2)}" class="${cls}"/>`;
+const txt = (x, y, s, cls, size, extra = '') => `<text x="${fx(x)}" y="${fx(y)}" class="${cls}"${size ? ` font-size="${fx(size)}"` : ''} ${extra}>${s}</text>`;
+const diamond = (x, y, r, cls) => `<polygon points="${fx(x)},${fx(y - r)} ${fx(x + r)},${fx(y)} ${fx(x)},${fx(y + r)} ${fx(x - r)},${fx(y)}" class="${cls}"/>`;
+const svgOf = (w, h, inner, extra = '') => `<svg xmlns="${NS}" width="${Math.ceil(w)}" height="${Math.ceil(h)}" viewBox="0 0 ${Math.ceil(w)} ${Math.ceil(h)}" ${extra}>${inner}</svg>`;
+
+const tickOf = n => Math.max(62, Math.min(100, Math.floor(640 / n)));
+// the stack in a and b fills the width beside its side panel, never past 1.45
+const bigOf = n => Math.max(1, Math.min(1.45, 916 / (100 + n * tickOf(n))));
+// the stack's geometry: ticks across, the readings down in the order asked
+function geoOf(n, k, labels, rows) {
+  const t = tickOf(n);
+  const g = { n, k, W: t * k, LX: (labels ? 92 : 4) * k, RH: 32 * k, SR: Math.min(23, 0.31 * t) * k, PW: 0.42 * t * k, PH: 26 * k,
+    DR: 17 * k, JS: 15 * k, GAP: 16 * k, TR: 15 * k, rows, y: {} };
+  g.x = i => g.LX + g.W / 2 + i * g.W;                    // tick i: a stand
+  g.xs = i => g.LX + (i + 1) * g.W;                       // between ticks i and i + 1: a step
+  let y = 10 * k;
+  for (const r of rows) {
+    const h = r === 'wave' ? 3 * g.RH : r === 'stands' ? 2 * g.SR : r === 'tape' ? 2 * g.TR : r === 'steps' ? g.PH : r === 'bends' ? 2 * g.DR : g.JS;
+    g.y[r] = { top: y, mid: y + h / 2, h };
+    y += h + g.GAP + (r === 'steps' && labels ? 6 * k : 0);
+  }
+  g.width = g.LX + n * g.W + 8 * k;
+  g.height = y - g.GAP + 10 * k;
+  return g;
+}
+
+// one reading cell: a stand a disc, a step a pill, a bend a diamond, a jet or check digit a square
+function cellSvg(g, shape, cx, cy, cell, key, o) {
+  const k = g.k, known = 'v' in cell, fill = known ? 'd' + cell.v : 'hole';
+  let body, outline, fs, bx, by;
+  if (shape === 'disc') {
+    const r = o.tapeDisc ? g.TR : g.SR;
+    body = circ(cx, cy, r, fill); outline = (p, c) => circ(cx, cy, r + p, c); fs = r * 1.05; bx = by = r * 0.75;
+  } else if (shape === 'pill') {
+    const w = g.PW, h = g.PH;
+    body = box(cx - w / 2, cy - h / 2, w, h, h / 2, fill);
+    outline = (p, c) => box(cx - w / 2 - p, cy - h / 2 - p, w + 2 * p, h + 2 * p, h / 2 + p, c); fs = h * 0.66; bx = w / 2; by = h / 2;
+  } else if (shape === 'diamond') {
+    const r = g.DR;
+    body = diamond(cx, cy, r, fill); outline = (p, c) => diamond(cx, cy, r + p * 1.4, c); fs = r * 0.95; bx = by = r * 0.6;
+  } else {
+    const h = (o.sq || g.JS) / 2;
+    body = box(cx - h, cy - h, 2 * h, 2 * h, 2 * k, fill);
+    outline = (p, c) => box(cx - h - p, cy - h - p, 2 * h + 2 * p, 2 * h + 2 * p, 2 * k + p, c); fs = 2 * h * 0.78; bx = by = h;
+  }
+  let label;
+  if (known) label = txt(cx, cy, cell.v, 'dig', fs);
+  else if (cell.open) label = txt(cx, cy, '·', 'dig q', fs * 1.4);
+  else label = txt(cx, cy, cell.vs.map(v => `<tspan class="p${v}">${v}</tspan>`).join(''), 'dig', fs * (shape === 'sq' ? 0.62 : 0.82));
+  let s = `<g data-k="${key}" data-t="${cellText(cell)}">` + body + label;
+  if (o.hl && o.hl.has(key)) s += outline(3.5 * k, 'hl');
+  if (o.cur === key) s += outline((o.tapeDisc ? 3 : shape === 'disc' ? 4 : 5) * k, 'cur');
+  if (o.marks && o.marks.has(key)) s += circ(cx + bx, cy - by - 3 * k, 3.4 * k, 'mark');
+  return s + '</g>';
+}
+
+// the wave: the stands as places in house order 2 0 1; it wraps (below low comes high), so a step is a slope:
+// 0 flat, 1 down one, 2 up one, each coloured by its digit; an open slot three rings, a clash two points
+function waveSvg(g, cells, o) {
+  const k = g.k, y0 = g.y.wave.top, RH = g.RH, n = cells.length, slots = cells.map(cellSlot);
+  const yr = r => y0 + RH / 2 + r * RH, at = v => ORDER.indexOf(v);
+  const xa = g.x(0) - g.W * 0.42, xb = g.x(n - 1) + g.W * 0.42;
+  let s = seg(xa, y0, xb, y0, 'seam') + seg(xa, y0 + 3 * RH, xb, y0 + 3 * RH, 'seam');
+  for (let r = 0; r < 3; r++) s += seg(xa, yr(r), xb, yr(r), 'guide');
+  if (o.labels) for (let r = 0; r < 3; r++) s += txt(g.LX - 12 * k, yr(r), ORDER[r], 'wl p' + ORDER[r]);
+  for (let i = 0; i + 1 < n; i++) {
+    const a = slots[i], b = slots[i + 1];
+    if (a.length === 3 || b.length === 3) continue;
+    for (const va of a) for (const vb of b) {
+      const d = M3(vb - va), x0 = g.x(i), x1 = g.x(i + 1), xm = (x0 + x1) / 2, r0 = at(va), cls = 'seg p' + d;
+      const r1 = r0 + (d === 1 ? 1 : d === 2 ? -1 : 0);
+      if (r1 >= 0 && r1 <= 2) s += seg(x0, yr(r0), x1, yr(r1), cls);
+      else if (d === 1) s += seg(x0, yr(2), xm, y0 + 3 * RH, cls) + seg(xm, y0, x1, yr(0), cls);
+      else s += seg(x0, yr(0), xm, y0, cls) + seg(xm, y0 + 3 * RH, x1, yr(2), cls);
+    }
+  }
+  for (let i = 0; i < n; i++) {
+    const sl = slots[i];
+    if (sl.length === 3) { for (let r = 0; r < 3; r++) s += circ(g.x(i), yr(r), 5 * k, 'ring'); continue; }
+    if (sl.length === 2) s += seg(g.x(i), yr(at(sl[0])), g.x(i), yr(at(sl[1])), 'clashline');
+    for (const v of sl) s += circ(g.x(i), yr(at(v)), 7 * k, 'p' + v);
+  }
+  if (o.hits) for (let i = 0; i < n; i++) for (let r = 0; r < 3; r++)
+    s += box(g.x(i) - g.W / 2, yr(r) - RH / 2, g.W, RH, 0, 'hit', `data-wave="${i}:${ORDER[r]}"`);
+  return s;
+}
+
+const ROW_LABEL = { wave: '', stands: 'stands', steps: 'steps', tape: 'tape', bends: 'bends', jet: 'jet b a c' };
+// one row drawn as a stack of its readings, aligned tick by tick
+function stackSvg(model, o) {
+  const n = model.stands.length, g = geoOf(n, o.k, o.labels, o.rows), k = o.k;
+  let s = '', faint = '';
+  for (const r of o.rows) {
+    const y = g.y[r];
+    let part = '';
+    if (o.labels && ROW_LABEL[r]) part += txt(g.LX - 22 * k, y.mid, ROW_LABEL[r], 'lab', 0, 'text-anchor="end"');
+    if (r === 'wave') part += waveSvg(g, model.stands, o);
+    else if (r === 'stands') model.stands.forEach((c, i) => { part += cellSvg(g, 'disc', g.x(i), y.mid, c, 'stands:' + i, o); });
+    else if (r === 'steps') {
+      model.steps.forEach((c, i) => { part += cellSvg(g, 'pill', g.xs(i), y.mid, c, 'steps:' + i, o); });
+      if (o.pay) model.pay.forEach((c, i) => { if ('v' in c && c.v === 1) part += circ(g.xs(i), y.mid + g.PH / 2 + 7 * k, 2.6 * k, 'pay', `data-pay="${i}"`); });
+    } else if (r === 'tape') model.tape.forEach((c, i) => {
+      part += i === 0 ? cellSvg(g, 'disc', g.x(0), y.mid, c, 'tape:0', Object.assign({}, o, { tapeDisc: true })) : cellSvg(g, 'pill', g.xs(i - 1), y.mid, c, 'tape:' + i, o);
+    });
+    else if (r === 'bends') model.bends.forEach((c, i) => { part += cellSvg(g, 'diamond', g.x(i + 1), y.mid, c, 'bends:' + i, o); });
+    else if (r === 'jet') for (let i = 0; i < model.jb.length; i++) ['jb', 'ja', 'jc'].forEach((nm, j) => {
+      part += cellSvg(g, 'sq', g.x(i + 1) + (j - 1) * (g.JS + 3 * k), y.mid, model[nm][i], nm + ':' + i, o);
+    });
+    if (r === o.stored) part += box(g.LX + 4 * k, y.top - 6 * k, n * g.W - 8 * k, y.h + 12 * k, 10 * k, 'frame');
+    if (o.faint && r !== 'stands') faint += part; else s += part;
+  }
+  if (faint) s = `<g opacity="0.22">${faint}</g>` + s;
+  return { svg: svgOf(g.width, g.height, s, o.id ? `id="${o.id}"` : ''), g };
+}
+
+// the eight tests as chips, lit when the row passes; · when an open slot decides; dashed when a clash does
+function testsSvg(model, o) {
+  const k = o.k, cols = o.cols, cw = o.cw * k, ch = o.ch * k, gap = 6 * k;
+  let s = '';
+  model.tests.forEach((c, i) => {
+    const x = (i % cols) * (cw + gap), y = Math.floor(i / cols) * (ch + gap) + 4 * k, key = 'tests:' + i;
+    const cls = 'v' in c ? (c.v ? 'lit' : '') : c.open ? 'open' : 'split';
+    const name = TEST_NAMES[i].toLowerCase() + ('v' in c ? '' : c.open ? ' ·' : '');
+    s += `<g data-k="${key}" data-t="${cellText(c)}">` + box(x, y, cw, ch, ch / 2, 'chip ' + cls);
+    if (o.names) s += txt(x + cw / 2, y + ch / 2, name, 'ct ' + cls);
+    if (o.hl && o.hl.has(key)) s += box(x - 3 * k, y - 3 * k, cw + 6 * k, ch + 6 * k, ch / 2 + 3 * k, 'hl');
+    if (o.marks && o.marks.has(key)) s += circ(x + cw - 2 * k, y - 1 * k, 3.4 * k, 'mark');
+    s += '</g>';
+  });
+  const rows = Math.ceil(model.tests.length / cols);
+  return { w: cols * (cw + gap), h: rows * (ch + gap) + 6 * k, inner: s };
+}
+
+// the check: six trits folded from the row (seed.js checkFold)
+function checkSvg(model, o, x0, y0) {
+  const k = o.k, sz = o.sq, g = { k, JS: sz };
+  let s = '';
+  model.check.forEach((c, i) => { s += cellSvg(g, 'sq', x0 + sz / 2 + i * (sz + 4 * k), y0 + sz / 2, c, 'check:' + i, Object.assign({}, o, { sq: sz })); });
+  return s;
+}
+
+// the grid: rows the readings, columns the moves; a filled cell moved on this row, an empty one kept
+function gridSvg(row) {
+  const cw = 64, ch = 30, lx = 70, hy = 26, ops = ['r', 'm', 'f'], names = Object.keys(GROUPS);
+  let s = '';
+  ops.forEach((op, j) => {
+    const x = lx + j * (cw + 6);
+    s += `<g data-k="head:${op}">` + txt(x + cw / 2, hy / 2, op, 'gh');
+    if (lastOp === op) s += box(x + cw / 2 - 13, 1, 26, hy - 2, 6, 'hl');
+    s += '</g>';
+    const moved = movedBy(row, op);
+    names.forEach((g, i) => {
+      const y = hy + 6 + i * (ch + 6), m = moved[g] ? 'moved' : 'kept';
+      s += `<g data-k="grid:${g}:${op}" data-t="${m}">` + box(x, y, cw, ch, 6, 'gcell ' + (moved[g] ? 'moved' : '')) +
+        txt(x + cw / 2, y + ch / 2, LAWS[op][g], 'gt ' + (moved[g] ? 'moved' : '')) + '</g>';
+    });
+  });
+  names.forEach((g, i) => { s += txt(lx - 10, hy + 6 + i * (ch + 6) + ch / 2, g, 'lab', 0, 'text-anchor="end"'); });
+  return svgOf(lx + 3 * (cw + 6), hy + 6 + 4 * (ch + 6), s, 'id="grid"');
+}
+
+const modelOf = (row, tab) => (tab === 'b' ? readTape(tapeOf(row)) : readRow(row));
+
+function viewA() {
+  const model = modelOf(state.row, 'a');
+  const st = stackSvg(model, { rows: ['wave', 'stands', 'steps', 'bends', 'jet'], k: bigOf(state.row.length), labels: true, stored: 'stands',
+    cur: 'stands:' + state.cur, marks, hits: true, pay: true, id: 'stack' });
+  const t = testsSvg(model, { k: 1, cols: 4, cw: 92, ch: 26, names: true, marks });
+  const price = model.price[0];
+  let pc = txt(0, 15, 'price', 'lab') + `<g data-k="price:0" data-t="${cellText(price)}">` +
+    txt(62, 15, 'v' in price ? price.v : price.open ? '·' : price.vs.join('|'), 'gh', 20) +
+    (marks.has('price:0') ? circ(76, 4, 3.4, 'mark') : '') + '</g>' + txt(118, 15, 'check', 'lab');
+  pc += checkSvg(model, { k: 1, sq: 22, marks }, 170, 4);
+  return `<div class="panel">${st.svg}</div>` +
+    `<div class="side">${svgOf(t.w, t.h, t.inner, 'id="tests"')}${svgOf(170 + 6 * 26, 32, pc, 'id="pc"')}${gridSvg(state.row)}` +
+    `<div class="note">stands need a level; steps and bends do not</div></div>`;
+}
+
+const MINI = 0.55;              // the three levels beside the tape
+function viewB() {
+  const tape = tapeOf(state.row), model = readTape(tape);
+  const st = stackSvg(model, { rows: ['tape', 'stands', 'wave', 'bends', 'jet'], k: bigOf(state.row.length), labels: true, stored: 'tape',
+    cur: 'tape:' + state.cur, marks, id: 'stack' });
+  // the same tape loaded at each level, house order 2 0 1
+  let lv = '', y = 0, lvw = 0;
+  const level = tape[0].length === 1 ? tape[0][0] : -1;
+  for (const L of ORDER) {
+    const m = readTape([[L], ...tape.slice(1)]);
+    const mini = stackSvg(m, { rows: ['wave'], k: MINI, labels: false });
+    const w = mini.g.width, h = mini.g.height;
+    lvw = Math.ceil(w + 46);
+    lv += `<g class="lv" data-level="${L}" transform="translate(0 ${fx(y)})">` + box(0, 0, w + 44, h + 8, 8, 'hit') + box(0, 0, w + 44, h + 8, 8, L === level ? 'hl' : 'frame') +
+      circ(20, (h + 8) / 2, 11, 'd' + L) + txt(20, (h + 8) / 2, L, 'dig', 13) +
+      `<g transform="translate(36 4)">${mini.svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '')}</g></g>`;
+    y += h + 20;
+  }
+  return `<div class="panel">${st.svg}</div>` +
+    `<div class="side">${svgOf(lvw, y, lv, 'id="levels"')}<div class="note">the tape is stored; every other row is read from it</div></div>`;
+}
+
+const SMALL = 0.57;             // the kinds, side by side
+function viewC() {
+  let s = '<div class="kinds">';
+  KINDS.forEach((kd, i) => {
+    const row = rowOfText(kd.row), model = readRow(row), hl = new Set(kindMarks(kd.board, row));
+    const st = stackSvg(model, { rows: ['wave', 'stands', 'steps', 'bends', 'jet'], k: SMALL, labels: false, hl, faint: kd.board === 'label' });
+    const t = testsSvg(model, { k: SMALL, cols: 8, cw: 22, ch: 16, names: false, hl });
+    const chk = checkSvg(model, { k: SMALL, sq: 13, hl }, t.w + 8, 4);
+    s += `<div class="kind${i === state.pick ? ' on' : ''}" data-kind="${i}"><div class="name">${kd.board} <span>${kd.word}</span></div>` +
+      st.svg + svgOf(t.w + 8 + 6 * 17, t.h + 2, t.inner + chk) + '</div>';
+  });
+  return s + '<div class="note">a click or enter loads a row into a</div></div>';
+}
+
+function draw() {
+  for (const b of document.querySelectorAll('#bar .tab')) b.classList.toggle('on', b.dataset.tab === state.tab);
+  document.getElementById('main').innerHTML = state.tab === 'a' ? viewA() : state.tab === 'b' ? viewB() : viewC();
+  history.replaceState(null, '', hashOf(state));
+}
+
+// a key's work: the new state, and white dots on every drawn cell whose reading changed
+function texts(model) {
+  const out = new Map();
+  for (const name of Object.keys(model)) model[name].forEach((c, i) => out.set(name + ':' + i, cellText(c)));
+  return out;
+}
+function apply(next, op, quiet) {
+  const before = state.tab === 'c' || quiet ? null : texts(modelOf(state.row, state.tab));
+  const tabWas = state.tab;
+  state = next;
+  marks = new Set();
+  if (before && state.tab === tabWas) {
+    const after = texts(modelOf(state.row, state.tab));
+    for (const [key, t] of after) if (before.has(key) && before.get(key) !== t) marks.add(key);
+  }
+  lastOp = op || '';
+  draw();
+}
+const withState = changes => Object.assign({}, state, { row: state.row.map(s => s.slice()) }, changes);
+
+function onKey(e) {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const key = e.key, tab = state.tab, n = state.row.length, cur = state.cur;
+  if (key === 'End') { apply(Object.assign(startState(), { tab }), '', true); }
+  else if (key === ']' || key === '[') {
+    const t = TABS[(TABS.indexOf(tab) + (key === ']' ? 1 : TABS.length - 1)) % TABS.length];
+    apply(withState({ tab: t }));
+  } else if (tab === 'c') {
+    if (key === 'ArrowRight' || key === 'ArrowLeft') apply(withState({ pick: (state.pick + (key === 'ArrowRight' ? 1 : KINDS.length - 1)) % KINDS.length }));
+    else if (key === 'Enter') loadKind(state.pick);
+    else return;
+  } else if (key === 'ArrowRight' || key === 'ArrowLeft') apply(withState({ cur: Math.max(0, Math.min(n - 1, cur + (key === 'ArrowRight' ? 1 : -1))) }));
+  else if (key === 'ArrowUp' || key === 'ArrowDown') {
+    const d = key === 'ArrowUp' ? -1 : 1;                 // up toward high: 1 to 0 to 2
+    apply(withState({ row: tab === 'a' ? writeStand(state.row, cur, turnSlot(state.row[cur], d)) : turnTape(state.row, cur, d) }));
+  } else if (key === '0' || key === '1' || key === '2') {
+    const v = Number(key);
+    if (tab === 'a') apply(withState({ row: writeStand(state.row, cur, [v]), cur: Math.min(n - 1, cur + 1) }));
+    else apply(withState({ row: writeTape(state.row, cur, v), cur: Math.min(n - 1, cur + 1) }));
+  } else if (key === '.') {
+    if (tab !== 'a') return;
+    apply(withState({ row: writeStand(state.row, cur, ANY), cur: Math.min(n - 1, cur + 1) }));
+  } else if (key === '+' || key === '=') apply(withState({ row: lengthen(state.row, tab) }));
+  else if (key === '-' || key === '_') { const row = shorten(state.row); apply(withState({ row, cur: Math.min(cur, row.length - 1) })); }
+  else if (key === 'r' || key === 'm' || key === 'f') apply(withState({ row: OPS[key](state.row) }), key);
+  else return;
+  e.preventDefault();
+}
+function loadKind(i) {
+  apply(Object.assign(startState(), { tab: 'a', row: rowOfText(KINDS[i].row), cur: 0, pick: i }), '', true);
+}
+function onClick(e) {
+  const tabBtn = e.target.closest('#bar .tab');
+  if (tabBtn) { apply(withState({ tab: tabBtn.dataset.tab })); return; }
+  const w = e.target.closest('[data-wave]');
+  if (w && state.tab === 'a') {
+    const [i, v] = w.dataset.wave.split(':').map(Number);
+    apply(withState({ row: writeStand(state.row, i, [v]), cur: i }));
+    return;
+  }
+  const c = e.target.closest('[data-k]');
+  if (c && state.tab === 'a' && c.dataset.k.startsWith('stands:')) { apply(withState({ cur: Number(c.dataset.k.split(':')[1]) })); return; }
+  if (c && state.tab === 'b' && c.dataset.k.startsWith('tape:')) { apply(withState({ cur: Number(c.dataset.k.split(':')[1]) })); return; }
+  const lv = e.target.closest('[data-level]');
+  if (lv && state.tab === 'b') { apply(withState({ row: writeTape(state.row, 0, Number(lv.dataset.level)) })); return; }
+  const kd = e.target.closest('[data-kind]');
+  if (kd && state.tab === 'c') loadKind(Number(kd.dataset.kind));
+}
+document.addEventListener('keydown', onKey);
+document.addEventListener('click', onClick);
+window.addEventListener('hashchange', () => { if (location.hash !== hashOf(state)) { state = parseHash(location.hash); marks = new Set(); lastOp = ''; draw(); } });
+draw();
+
+// ---- the selftest: real keys and clicks through the listeners above, then a look at what was drawn
+if (/selftest/.test(location.search)) {
+  const lines = [];
+  let pass = 0, fail = 0;
+  const see = (what, cond) => { if (cond) pass++; else fail++; lines.push((cond ? 'ok   ' : 'FAIL ') + what); };
+  const press = (...keys) => keys.forEach(k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })));
+  const click = sel => { const el = document.querySelector(sel); if (el) el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); return !!el; };
+  const read = (name, n) => { let s = ''; for (let i = 0; i < n; i++) { const el = document.querySelector(`#main [data-k="${name}:${i}"]`); s += el ? el.dataset.t : '?'; } return s; };
+  const count = name => document.querySelectorAll(`#main [data-k^="${name}:"]`).length;
+  const jets = n => { const out = []; for (let i = 0; i < n; i++) out.push(['jb', 'ja', 'jc'].map(nm => document.querySelector(`#main [data-k="${nm}:${i}"]`).dataset.t).join('')); return out.join(' '); };
+  const lit = () => TEST_NAMES.filter((_, i) => document.querySelector(`#main [data-k="tests:${i}"]`).dataset.t === '1').join(' ');
+  const grid = op => Object.keys(GROUPS).map(g => document.querySelector(`#main [data-k="grid:${g}:${op}"]`).dataset.t[0]).join('');
+  const marked = prefix => document.querySelectorAll(`#main [data-k^="${prefix}:"] .mark`).length;
+  const curAt = () => { const c = document.querySelector('#main .cur'); return c ? c.closest('[data-k]').dataset.k : ''; };
+  const keep = location.hash;
+
+  click('#bar .tab[data-tab="a"]');
+  press('End', '[', '[', '[');
+  see('end and three [ wrap round to a, the hum of five', state.tab === 'a' && read('stands', 5) === '00000' && location.hash === '#a/00000/0/0');
+  see('the hum: steps 0000, bends 000, jets 000 three times, price 0, check 000000',
+    read('steps', 4) === '0000' && read('bends', 3) === '000' && jets(3) === '000 000 000' && read('price', 1) === '0' && read('check', 6) === '000000');
+  see('the hum lights hum kernel free trip flipkept steady', lit() === 'hum kernel free trip flipKept steady');
+  see('the drawn counts: 5 stands, 4 steps, 3 bends, 9 jet digits, 8 tests, 15 wave places',
+    count('stands') === 5 && count('steps') === 4 && count('bends') === 3 && count('jb') + count('ja') + count('jc') === 9 &&
+    count('tests') === 8 && document.querySelectorAll('#main [data-wave]').length === 15);
+  see('the grid on the hum: r moves stands and jet only, m and f keep all', grid('r') === 'mkkm' && grid('m') === 'kkkk' && grid('f') === 'kkkk');
+  press('2', '1', '0', '2', '1');
+  see('typing 2 1 0 2 1 writes 21021, the cursor at the end', read('stands', 5) === '21021' && curAt() === 'stands:4');
+  see('21021: steps 2222, bends 000, flip-kept and steady, price 2', read('steps', 4) === '2222' && read('bends', 3) === '000' && lit() === 'flipKept steady' && read('price', 1) === '2');
+  see('jets at the inner ticks: b a c = 110 010 210', jets(3) === '110 010 210');
+  see('the check of 21021 is the row reversed: 120120', read('check', 6) === '120120');
+  see('the two paid steps (1 to 0, 0 to 2) carry a dot: price 2', [...document.querySelectorAll('#main [data-pay]')].map(e => e.dataset.pay).join() === '1,2');
+  press('r');
+  see('r: every stand moves (02102), no step, no bend', read('stands', 5) === '02102' && read('steps', 4) === '2222' && read('bends', 3) === '000');
+  see('r: white dots on 5 stands and 3 jet b, none on steps, bends, a, c',
+    marked('stands') === 5 && marked('jb') === 3 && marked('steps') === 0 && marked('bends') === 0 && marked('ja') === 0 && marked('jc') === 0);
+  see('r: its grid column outlined, moved kept kept moved', document.querySelector('#main [data-k="head:r"] .hl') !== null && grid('r') === 'mkkm');
+  press('m');
+  see('m: stands reversed (20120), steps reversed and negated (1111), bends reversed (000)', read('stands', 5) === '20120' && read('steps', 4) === '1111' && read('bends', 3) === '000');
+  see('m: the jet reversed, a negated: 020 120 220', jets(3) === '020 120 220');
+  press('f');
+  see('f: all negated: stands 10210, steps 2222, jets 010 210 110', read('stands', 5) === '10210' && read('steps', 4) === '2222' && jets(3) === '010 210 110');
+  see('the grid on 10210: m and f move stands, steps, jet; its bends all home, kept', grid('m') === 'mmkm' && grid('f') === 'mmkm');
+  press('ArrowLeft', 'ArrowLeft', '.');
+  see('. writes an open slot at 2 (10·10), the cursor on to 3', read('stands', 5) === '10·10' && curAt() === 'stands:3');
+  see('the readings touching it show ·: steps 2··2, bends ···, jet b 0·1, a ·1·, c ···',
+    read('steps', 4) === '2··2' && read('bends', 3) === '···' && read('jb', 3) === '0·1' && read('ja', 3) === '·1·' && read('jc', 3) === '···');
+  see('the check shows · where the slot lands: 01·010', read('check', 6) === '01·010');
+  see('the open slot is three rings on the wave', document.querySelectorAll('#main .ring').length === 3);
+  click('#main [data-wave="2:2"]');
+  see('a click on the wave writes high at 2 (10210 back)', read('stands', 5) === '10210' && curAt() === 'stands:2');
+  press('ArrowUp');
+  see('up turns the stand toward high: 2 to 1 (10110)', read('stands', 5) === '10110');
+  press('ArrowDown', 'ArrowDown');
+  see('down twice: 1 to 2 to 0 (10010)', read('stands', 5) === '10010');
+  press('+', '+');
+  see('+ twice: seven stands, two homes appended', read('stands', 7) === '1001000' && count('steps') === 6);
+  press('-', '-', '-', '-', '-', '-');
+  see('- down to two and no further', count('stands') === 2 && read('stands', 2) === '10');
+  press('End', ']');
+  see('] is the tape: level 0 and steps 0000', state.tab === 'b' && read('tape', 5) === '00000' && curAt() === 'tape:0');
+  press('ArrowUp');
+  see('up on the level: every stand to high (22222), the tape steps kept', read('stands', 5) === '22222' && read('tape', 5) === '20000');
+  see('the level moved only the stands: dots on 5 stands, 3 jet b, the level; none on steps, bends, a, c',
+    marked('stands') === 5 && marked('jb') === 3 && document.querySelector('#main [data-k="tape:0"] .mark') !== null && marked('tape') === 1 &&
+    marked('bends') === 0 && marked('ja') === 0 && marked('jc') === 0);
+  press('ArrowRight', 'ArrowRight', '1');
+  see('a step written at 2 moves every stand after it (22000), the cursor on', read('stands', 5) === '22000' && read('tape', 5) === '20100' && curAt() === 'tape:3');
+  see('one step written: 3 stands moved, 1 tape cell, 2 bends', marked('stands') === 3 && marked('tape') === 1 && marked('bends') === 2);
+  see('the three levels drawn, the level 2 outlined', document.querySelectorAll('#levels [data-level]').length === 3 &&
+    document.querySelector('#levels [data-level="2"] .hl') !== null && document.querySelectorAll('#levels .hl').length === 1);
+  click('#levels [data-level="1"]');
+  see('a click on level 1: stands 11222, tape steps kept', read('stands', 5) === '11222' && read('tape', 5) === '10100');
+  press('+');
+  see('+ in the tape appends a hold (a step of 0): 112222', read('stands', 6) === '112222' && read('tape', 6) === '101000');
+  press('[');
+  see('[ back to a: the same row', state.tab === 'a' && read('stands', 6) === '112222' && read('steps', 5) === '01000');
+  press('End', '.', ']');
+  see('an open first stand read through the tape: the level ·, no stand placed (·····), the later bends still 00',
+    read('tape', 5) === '··000' && read('stands', 5) === '·····' && read('bends', 3) === '·00');
+  press('2');
+  see('a step of 2 written beside the open level answers it from the stand after: 10000, the tape 12000',
+    read('stands', 5) === '10000' && read('tape', 5) === '12000' && curAt() === 'tape:2');
+  press('[');
+  press(']', ']');
+  see('] ] to the kinds: seven panels, the first picked', state.tab === 'c' && document.querySelectorAll('#main [data-kind]').length === 7 &&
+    document.querySelector('#main .kind.on').dataset.kind === '0');
+  see('the misfit panel draws its clash: a split stand, two points at one tick, a split check digit',
+    document.querySelector('[data-kind="5"] [data-k="stands:2"]').dataset.t === '0|2' && document.querySelectorAll('[data-kind="5"] .clashline').length === 1 &&
+    document.querySelector('[data-kind="5"] [data-k="check:2"]').dataset.t === '0|2');
+  see('the question panel: two open slots, three rings each', document.querySelectorAll('[data-kind="3"] .ring').length === 6);
+  see('each panel marks what makes its kind', [...document.querySelectorAll('#main [data-kind]')].every(p => p.querySelectorAll('.hl').length > 0));
+  press('ArrowRight', 'ArrowRight');
+  see('right twice picks the suit', document.querySelector('#main .kind.on').dataset.kind === '2' && location.hash.endsWith('/2'));
+  press('Enter');
+  see('enter loads the clock into a: 12121, free, corners, trip', state.tab === 'a' && read('stands', 5) === '12121' && lit() === 'corners free trip');
+  press('[');
+  click('#main [data-kind="5"]');
+  see('a click loads the misfit into a: 01(02)10', state.tab === 'a' && read('stands', 5) === '01' + '0|2' + '10' && location.hash === '#a/01(02)10/0/5');
+  see('the misfit: steps 1(21)(12)2, its price 4|2, the check catches it', read('steps', 4) === '12|11|22' && read('price', 1) === '4|2' && read('check', 6) === '010|2100');
+  const h = location.hash, row = rowText(state.row);
+  state = parseHash('#c/00000/0/0'); draw();
+  state = parseHash(h); draw();
+  see('the hash round trip restores the misfit', rowText(state.row) === row && read('stands', 5) === '010|210');
+  press('ArrowDown');
+  see('down on the first stand: 11(02)10, the clash kept', read('stands', 5) === '11' + '0|2' + '10');
+  press('End');
+  see('end comes back to the hum in a', state.tab === 'a' && read('stands', 5) === '00000' && location.hash === '#a/00000/0/0');
+
+  state = parseHash(keep); marks = new Set(); lastOp = ''; draw();
+  document.getElementById('test').textContent = `selftest ${pass} ok, ${fail} FAIL\n` + lines.join('\n');
+}
+</script>
+</body>
+</html>

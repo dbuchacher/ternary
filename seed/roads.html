@@ -1,0 +1,662 @@
+<!doctype html>
+<!-- roads.html: the 81 roads. a road is two lines through a seat, df dn (seat) cn cf, done far to could far, told
+     from the seat, which is home: 81 (seed.js ROADS, stands5); with the seat's level L, 243.
+     tabs:
+       a star and fan: the first person's star (one seat in the middle, the could side ahead up and dashed, the done
+         side behind down; near stands then far: 25 nodes carrying the 81) beside the god view's fan (3, 9, 27, 81,
+         never merging; the seat stored under every done side, 9 times, where the star holds it once); the road lit
+         on both.
+       b grid and square: the grid (rows the done, columns the could; the near stand the block, the far the cell; 2 0 1
+         both ways), the mirror's fold on the main diagonal and the shadow's on the other, their 9 own roads marked;
+         the square (rows the own-mirror part a b b a, columns the own-shadow part c d -d -c; P + Q = p). keys 1 to 8
+         play the eight as motions of both pictures, every road's cell landing on its image's.
+       c bow tie: the star unfolded, done up, could down; the road yellow, its mirror purple, its shadow dashed; the four
+         of the eight that move the whole picture (pass, flip, mirror, shadow) on their keys.
+       d the seat: the done line's 24 and the could line's 24 joined at the seat, 1L0 (done, the level, a hold) written
+         once: the 45 (tell45); the frame digits (the same in all 243) dim. l steps the level round: 243 in all, a
+         map of three nines by nine, one a level, to pick from.
+     keys: arrows walk the road as the grid's rows and columns (up down the done, left right the could), wrapping;
+       a click on a leaf or a cell picks; 1 to 8 the eight (seed.js order); l the level; [ ] the tabs; end back to
+       0000 at home. the hash holds tab/road/level.
+     rules: seed.js (ORD, ROADS, stands5, EIGHT, mirror, addR, scaleR, tell45); the page's own in its rules block,
+       checked by zgen/check_roads.js; ?selftest drives the keys and clicks. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>the 81 roads</title>
+<link rel="stylesheet" href="seed.css">
+<style>
+  main { gap: 26px; }
+  .row { display: flex; gap: 30px; align-items: flex-start; flex-wrap: wrap; }
+  .col { display: flex; flex-direction: column; gap: 12px; }
+  .under { display: flex; gap: 10px; align-items: center; min-height: 26px; flex-wrap: wrap; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chips.down { flex-direction: column; align-items: flex-start; }
+  .chip { font: 13px var(--mono); color: var(--ink); background: var(--off); border: 1px solid var(--faint); border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+  .chip.on { outline: 2px solid var(--hi); outline-offset: 1px; }
+  .chip b { color: var(--grey); font-weight: normal; margin-right: 8px; }
+  .edge { stroke: var(--grey); stroke-opacity: .45; stroke-width: 2; fill: none; }
+  .edge.thin { stroke-width: 1; }
+  .could { stroke-dasharray: 7 5; }
+  .lit { fill: none; stroke: var(--hi); stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; }
+  .lit.thin { stroke-width: 2.5; }
+  .lit.could { stroke-linecap: butt; }
+  .node { stroke: var(--bg); stroke-width: 2; }
+  .root { fill: var(--grey); }
+  .hit { fill: transparent; }
+  [data-pick], [data-play] { cursor: pointer; }
+  .cell { fill: var(--off); stroke: var(--bg); stroke-width: 1; }
+  .blk { fill: none; stroke: var(--faint); stroke-width: 2; }
+  .mk-m { fill: var(--purple); fill-opacity: .3; } .mk-s { fill: var(--cyan); fill-opacity: .22; }
+  .fold-m { stroke: var(--purple); stroke-width: 2; } .fold-s { stroke: var(--cyan); stroke-width: 2; stroke-dasharray: 7 5; }
+  .ring-m { fill: none; stroke: var(--purple); stroke-width: 3; } .ring-s { fill: none; stroke: var(--cyan); stroke-width: 3; stroke-dasharray: 5 3; }
+  .swapMS .mk-m { fill: var(--cyan); fill-opacity: .22; } .swapMS .mk-s { fill: var(--purple); fill-opacity: .3; }
+  .swapMS .fold-m { stroke: var(--cyan); stroke-dasharray: 7 5; } .swapMS .fold-s { stroke: var(--purple); stroke-dasharray: none; }
+  .swapMS .ring-m { stroke: var(--cyan); stroke-dasharray: 5 3; } .swapMS .ring-s { stroke: var(--purple); stroke-dasharray: none; }
+  .orbit { fill: var(--grey); }
+  .cab-m { fill: none; stroke: var(--purple); stroke-width: 16; stroke-linejoin: round; stroke-linecap: round; }
+  .cab-s { fill: none; stroke: var(--cyan); stroke-width: 8; stroke-dasharray: 12 8; stroke-linejoin: round; }
+  .cab-y { fill: none; stroke: var(--yellow); stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; }
+  .neg .p1 { fill: var(--g2); } .neg .p2 { fill: var(--g1); }
+  .dg { font: 13px var(--mono); fill: var(--ink); pointer-events: none; }
+  .fr { fill-opacity: .4; } .dg.fr { fill: var(--grey); fill-opacity: 1; }
+  .seatcell { stroke: var(--grey); stroke-width: 2; }
+  .seatring { fill: none; stroke: var(--grey); stroke-width: 2; }
+  .brk { stroke: var(--grey); stroke-width: 1.5; fill: none; }
+  .mini { fill: var(--faint); stroke: var(--bg); stroke-width: 1; }
+  .lvbox { fill: none; stroke: var(--grey); stroke-width: 1.5; }
+  .mk-m, .mk-s, .blk, .fold-m, .fold-s, .ring-m, .ring-s, .orbit, .cab-m, .cab-s, .cab-y, .lit, .edge, .cur, .lab, .brk { pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="bar"><a class="home" href="index.html">seed</a><h1>the 81 roads</h1><div class="tabs"><button class="tab" data-tab="a">star and fan</button><button class="tab" data-tab="b">grid and square</button><button class="tab" data-tab="c">bow tie</button><button class="tab" data-tab="d">the seat</button></div><span class="keys"></span></div>
+<main></main>
+<div id="test"></div>
+<script src="seed.js"></script>
+<script>
+'use strict';
+// ---- rules
+// a road p = [df, dn, cn, cf], done far to could far, told from the seat (home). every computation goes through seed.js
+const ORD = SEED.ORD;                                                 // on screen 2 0 1: high top (or left), home, low
+const pos = v => ORD.indexOf(v);
+const same = (p, q) => SEED.str(p) === SEED.str(q);
+const shadowOf = SEED.EIGHT.shadow;
+const EIGHT_NAMES = Object.keys(SEED.EIGHT);                          // keys 1 to 8, seed.js's order
+const SAY8 = { pass: 'pass', quarter: 'quarter', flip: 'flip', quarterBack: 'quarter back', mirror: 'mirror', shadow: 'shadow',
+  couldHalf: 'could half', doneHalf: 'done half' };
+const TABS = ['a', 'b', 'c', 'd'];
+
+// the grid: rows the done, columns the could; the near stand picks the block, the far stand the cell
+const gridCell = p => [pos(p[1]) * 3 + pos(p[0]), pos(p[2]) * 3 + pos(p[3])];
+const gridRoad = (r, c) => [ORD[r % 3], ORD[Math.floor(r / 3)], ORD[Math.floor(c / 3)], ORD[c % 3]];
+
+// the square: the own-mirror part P = -(p + mirror p), a b b a, picks the row; the own-shadow part Q = mirror p - p,
+// c d -d -c, the column; P + Q = p
+const partP = p => SEED.scaleR(2, SEED.addR(p, SEED.mirror(p)));
+const partQ = p => SEED.addR(SEED.mirror(p), SEED.scaleR(2, p));
+const sqCell = p => { const P = partP(p), Q = partQ(p); return [pos(P[0]) * 3 + pos(P[1]), pos(Q[0]) * 3 + pos(Q[1])]; };
+const sqRoad = (r, c) => { const a = ORD[Math.floor(r / 3)], b = ORD[r % 3], cc = ORD[Math.floor(c / 3)], d = ORD[c % 3];
+  return SEED.addR([a, b, b, a], [cc, d, SEED.neg(d), SEED.neg(cc)]); };
+
+// the arrows walk the grid, wrapping: up and down the done, left and right the could
+const walk = (p, dr, dc) => { const [r, c] = gridCell(p); return gridRoad((r + dr + 9) % 9, (c + dc + 9) % 9); };
+
+// a nine by nine's eight motions, [a, b, c, d]: x' = a.x + b.y, y' = c.x + d.y about the centre (x right, y down).
+// a road move is a motion of a picture when every road's cell lands on its image's cell
+const MOTIONS = [[1, 0, 0, 1], [0, -1, 1, 0], [-1, 0, 0, -1], [0, 1, -1, 0], [-1, 0, 0, 1], [1, 0, 0, -1], [0, 1, 1, 0], [0, -1, -1, 0]];
+const moveCell = (m, rc) => { const x = rc[1] - 4, y = rc[0] - 4; return [m[2] * x + m[3] * y + 4, m[0] * x + m[1] * y + 4]; };
+const motionsOf = (cellOf, g) => MOTIONS.filter(m => SEED.ROADS.every(p => SEED.str(cellOf(g(p))) === SEED.str(moveCell(m, cellOf(p)))));
+const GRID_MOVE = {}, SQ_MOVE = {};
+for (const k of EIGHT_NAMES) { GRID_MOVE[k] = motionsOf(gridCell, SEED.EIGHT[k])[0] || null; SQ_MOVE[k] = motionsOf(sqCell, SEED.EIGHT[k])[0] || null; }
+// a motion told: a turn (degrees, clockwise on screen) or a fold (its axis, degrees from the horizontal, y down)
+const isTurn = m => m[0] * m[3] - m[1] * m[2] > 0;
+const turnAngle = m => Math.round(Math.atan2(m[2], m[0]) * 180 / Math.PI);
+const foldAngle = m => Math.round(Math.atan2(m[1], m[0]) * 90 / Math.PI);
+const sayMotion = m => isTurn(m) ? 'turn ' + turnAngle(m) : 'fold ' + foldAngle(m);
+// four of the eight keep the mirror's marks where they are; the other four trade them for the shadow's
+const keepsMirror = g => SEED.ROADS.every(p => same(g(SEED.mirror(p)), SEED.mirror(g(p))));
+const tradesMirror = g => SEED.ROADS.every(p => same(g(SEED.mirror(p)), shadowOf(g(p))));
+const KEEPS = {}; for (const k of EIGHT_NAMES) KEEPS[k] = keepsMirror(SEED.EIGHT[k]);
+
+// the star, the first person: one seat in the middle, the could side ahead (up), the done side behind (down); the
+// near stands 60 degrees apart, each far three 20 degrees apart round its near: 18 leaves, one every 20 degrees.
+// left to right 2 0 1 on both sides, so the flip is the left-right fold and the mirror the up-down fold
+const STAR = { r1: 140, r2: 290 };
+const starAngle = (side, n, f) => { const a = 90 + 60 * (1 - pos(n)) + (f === undefined ? 0 : 20 * (1 - pos(f))); return side > 0 ? a : 360 - a; };
+const starAt = (side, n, f) => { const a = starAngle(side, n, f) * Math.PI / 180, r = f === undefined ? STAR.r1 : STAR.r2;
+  return [r * Math.cos(a), -r * Math.sin(a)]; };
+const starPath = p => [starAt(-1, p[1], p[0]), starAt(-1, p[1]), [0, 0], starAt(1, p[2]), starAt(1, p[2], p[3])];
+const STAR_NODES = [{ side: 0, at: [0, 0], v: 0 }];
+for (const side of [1, -1]) for (const n of ORD) {
+  STAR_NODES.push({ side, n, v: n, at: starAt(side, n) });
+  for (const f of ORD) STAR_NODES.push({ side, n, f, v: f, at: starAt(side, n, f) });
+}
+// a road on the star is a done leaf and a could leaf through the one seat: 9 x 9
+const STAR_ROADS = [];
+for (const dl of STAR_NODES.filter(x => x.side < 0 && x.f !== undefined))
+  for (const cl of STAR_NODES.filter(x => x.side > 0 && x.f !== undefined)) STAR_ROADS.push([dl.f, dl.n, cl.n, cl.f]);
+
+// the fan, the god view: a tree read df, dn, (the seat), cn, cf, three ways at each stand, never merging: 3, 9, 27,
+// 81; the seat does not branch, so it is stored 9 times, once under every done side (the star holds it once)
+const FAN = { dx: 92, h: 648 };
+const fanAt = st => { let i = 0; for (const v of st) i = i * 3 + pos(v); const k = st.length;
+  return [(k > 2 ? k + 1 : k) * FAN.dx, (i + 0.5) * FAN.h / 3 ** k]; };
+const fanSeat = done => [3 * FAN.dx, fanAt(done)[1]];                  // done: [df, dn]
+const fanPath = p => [fanAt([]), fanAt(p.slice(0, 1)), fanAt(p.slice(0, 2)), fanSeat(p.slice(0, 2)), fanAt(p.slice(0, 3)), fanAt(p)];
+const FAN_LEVELS = [1, 2, 3, 4].map(k => [...new Set(SEED.ROADS.map(p => SEED.str(p.slice(0, k))))]);
+const FAN_SEATS = FAN_LEVELS[1].map(c => fanSeat(SEED.roadOf(c)));
+
+// the bow tie, the star unfolded: the done side up (near, then far), the could side down; each three laid 2 0 1
+const BOW = { w: 1000, dy: 220 };
+const bowAt = (side, n, f) => f === undefined ? [-BOW.w / 2 + (pos(n) + 0.5) * BOW.w / 3, side * BOW.dy]
+  : [-BOW.w / 2 + (pos(n) * 3 + pos(f) + 0.5) * BOW.w / 9, side * 2 * BOW.dy];
+const bowPath = p => [bowAt(-1, p[1], p[0]), bowAt(-1, p[1]), [0, 0], bowAt(1, p[2]), bowAt(1, p[2], p[3])];
+const BOW_NODES = [{ side: 0, at: [0, 0], v: 0 }];
+for (const side of [-1, 1]) for (const n of ORD) {
+  BOW_NODES.push({ side, n, v: n, at: bowAt(side, n) });
+  for (const f of ORD) BOW_NODES.push({ side, n, f, v: f, at: bowAt(side, n, f) });
+}
+const apply = (m, xy) => [m[0] * xy[0] + m[1] * xy[1], m[2] * xy[0] + m[3] * xy[1]];
+const ptKey = xy => xy.map(v => String(Math.round(v * 1000) / 1000)).join(',');
+const pathKey = list => list.map(ptKey).sort().join(' ');
+// a move of the eight moves the whole bow tie when one motion carries every road's path onto its image's path
+const bowMotionOf = g => MOTIONS.find(m => SEED.ROADS.every(p => pathKey(bowPath(g(p))) === pathKey(bowPath(p).map(xy => apply(m, xy))))) || null;
+const BOW_MOVE = {}; for (const k of EIGHT_NAMES) BOW_MOVE[k] = bowMotionOf(SEED.EIGHT[k]);
+// what the motion does to the nodes' colours: 'same', or 'turned' (every stand flipped, low and high traded)
+const bowColours = m => {
+  const at = new Map(BOW_NODES.map(x => [ptKey(x.at), x.v])), moved = BOW_NODES.map(x => [x.v, at.get(ptKey(apply(m, x.at)))]);
+  return moved.every(([a, b]) => a === b) ? 'same' : moved.every(([a, b]) => b === SEED.neg(a)) ? 'turned' : null;
+};
+
+// the seat: the done line's 24 ends on 21L0, the could line's starts on 01L0; they share 1L0 (done, the level, a hold),
+// written once: 201L0. on screen the done 24 runs in columns 0 to 23, the could 24 in 20 to 43, so 21 to 23 are shared
+const told = (p, lev) => SEED.tell45(p, lev).split('|');
+const join45 = (p, lev) => { const [d, k] = told(p, lev); return d.slice(0, 21) + k[0] + d.slice(21) + k.slice(4); };
+const seatFive = (p, lev) => { const [d, k] = told(p, lev); return d[20] + k[0] + d.slice(21); };
+const SHARED = [21, 22, 23];                                          // done digits drawn once, the could's 1 to 3
+const ALL243 = [];
+for (let lev = 0; lev < 3; lev++) for (const p of SEED.ROADS) ALL243.push([p, lev]);
+// the frame: the digits the same in all 243 (who, when, the boundary holds); the rest is the signal
+const constantAt = list => [...list[0]].map((ch, i) => list.every(s => s[i] === ch));
+const FRAME_D = constantAt(ALL243.map(([p, lev]) => told(p, lev)[0]));
+const FRAME_K = constantAt(ALL243.map(([p, lev]) => told(p, lev)[1]));
+const FRAME45 = constantAt(ALL243.map(([p, lev]) => join45(p, lev)));
+
+// the state in the hash: tab/road/level
+const START = () => ({ tab: 'a', road: [0, 0, 0, 0], lev: 0 });
+const toHash = s => s.tab + '/' + SEED.roadCode(s.road) + '/' + s.lev;
+const fromHash = h => {
+  const m = /^#?([abcd])(?:\/([012]{4}))?(?:\/([012]))?$/.exec(h || ''), s = START();
+  if (!m) return s;
+  s.tab = m[1]; if (m[2]) s.road = SEED.roadOf(m[2]); if (m[3]) s.lev = +m[3];
+  return s;
+};
+const RULES = { ORD, pos, same, shadowOf, EIGHT_NAMES, SAY8, TABS, gridCell, gridRoad, partP, partQ, sqCell, sqRoad, walk, MOTIONS,
+  moveCell, motionsOf, GRID_MOVE, SQ_MOVE, isTurn, turnAngle, foldAngle, sayMotion, keepsMirror, tradesMirror, KEEPS, STAR, starAt,
+  starPath, STAR_NODES, STAR_ROADS, FAN, fanAt, fanSeat, fanPath, FAN_LEVELS, FAN_SEATS, BOW, bowAt, bowPath, BOW_NODES, apply, pathKey, BOW_MOVE,
+  bowColours, told, join45, seatFive, SHARED, ALL243, FRAME_D, FRAME_K, FRAME45, START, toHash, fromHash };
+// ---- the page
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, at, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in at) e.setAttribute(k, at[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function hel(tag, cls, parent, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function txt(parent, x, y, s, cls, anchor) {
+  const e = el('text', { x, y, class: cls || 'lab', 'text-anchor': anchor || 'start' }, parent);
+  e.textContent = s;
+  return e;
+}
+const r2 = n => Math.round(n * 100) / 100;
+const ptsOf = list => list.map(xy => r2(xy[0]) + ',' + r2(xy[1])).join(' ');
+const codeOf = SEED.roadCode;
+const CELL = 50;
+const KEYS_SAY = {
+  a: '↑↓ done · ←→ could · click a leaf · [ ] tabs · end',
+  b: '↑↓ done · ←→ could · 1-8 the eight · click a cell · [ ] tabs · end',
+  c: '↑↓ done · ←→ could · ' + EIGHT_NAMES.map((k, i) => BOW_MOVE[k] ? (i + 1) + ' ' + SAY8[k] : '').filter(Boolean).join(' ') + ' · [ ] tabs · end',
+  d: '↑↓ done · ←→ could · l the level · click · [ ] tabs · end',
+};
+const NOTE = {
+  a: 'one seat walked; the fan stores every line',
+  b: 'every road lands on its image\'s cell',
+  c: 'the four that fold the whole picture',
+  d: 'the level moves only the where digits',
+};
+
+let state = fromHash(location.hash);
+let anim = null;
+
+function writeHash() {
+  const h = '#' + toHash(state);
+  if (location.hash === h) return;
+  try { history.replaceState(null, '', h); } catch (e) { location.hash = h; }
+}
+function draw() {
+  for (const b of document.querySelectorAll('#bar .tab')) b.classList.toggle('on', b.dataset.tab === state.tab);
+  document.querySelector('#bar .keys').textContent = KEYS_SAY[state.tab];
+  const main = document.querySelector('main');
+  main.textContent = '';
+  ({ a: drawStar, b: drawSquare, c: drawBow, d: drawSeat })[state.tab](main);
+  writeHash();
+}
+function loadHash() {
+  const s = fromHash(location.hash);
+  if (anim) { cancelAnimationFrame(anim.raf); anim = null; }
+  state = s;
+  draw();
+}
+
+// a row of digit cells, coloured by digit
+function strip(parent, digits, opts) {
+  const o = opts || {}, w = o.w || 22, h = o.h || 22, gap = 2;
+  const svg = el('svg', { width: digits.length * (w + gap) - gap, height: h, class: 'strip' }, parent);
+  digits.forEach((v, i) => {
+    el('rect', { x: i * (w + gap), y: 0, width: w, height: h, rx: 3, class: 'd' + v + (o.seat === i ? ' seatcell' : '') }, svg);
+    txt(svg, i * (w + gap) + w / 2, h / 2 + 4.5, String(v), 'dg', 'middle');
+  });
+  return svg;
+}
+function chips(parent, names, down) {
+  const box = hel('div', 'chips' + (down ? ' down' : ''), parent);
+  for (const k of names) {
+    const i = EIGHT_NAMES.indexOf(k), b = hel('button', 'chip', box);
+    b.dataset.play = i;
+    hel('b', '', b, String(i + 1));
+    b.appendChild(document.createTextNode(SAY8[k]));
+  }
+  return box;
+}
+
+// a: the star beside the fan
+function drawStar(main) {
+  const p = state.road, path = starPath(p);
+  const left = hel('div', 'col', main);
+  const svg = el('svg', { viewBox: '-350 -350 700 700', width: 720, height: 720, id: 'star' }, left);
+  for (const x of STAR_NODES) if (x.side) {
+    const from = x.f === undefined ? [0, 0] : starAt(x.side, x.n);
+    el('line', { x1: r2(from[0]), y1: r2(from[1]), x2: r2(x.at[0]), y2: r2(x.at[1]), class: 'edge' + (x.side > 0 ? ' could' : '') }, svg);
+  }
+  el('polyline', { points: ptsOf(path.slice(0, 3)), class: 'lit' }, svg);
+  el('polyline', { points: ptsOf(path.slice(2)), class: 'lit could' }, svg);
+  for (const x of STAR_NODES) {
+    const leaf = x.f !== undefined, at = { cx: r2(x.at[0]), cy: r2(x.at[1]), r: !x.side ? 16 : leaf ? 12 : 14, class: 'node p' + x.v };
+    if (leaf) { at['data-pick'] = codeOf(x.side > 0 ? [p[0], p[1], x.n, x.f] : [x.f, x.n, p[2], p[3]]); at.class += ' leaf'; }
+    el('circle', at, svg);
+  }
+  path.forEach((xy, k) => el('circle', { cx: r2(xy[0]), cy: r2(xy[1]), r: [18, 20, 22, 20, 18][k], class: 'cur' }, svg));
+  txt(svg, -340, -326, 'could', 'lab');
+  txt(svg, -340, 338, 'done', 'lab');
+  txt(svg, 340, 338, '1 seat, 6 near, 18 far: 25 nodes, 81 roads', 'lab', 'end');
+  hel('div', 'note', left, NOTE.a);
+  // the fan
+  const right = hel('div', 'col', main);
+  const fw = 5 * FAN.dx, fh = FAN.h;
+  const fs = el('svg', { viewBox: `-24 -12 ${fw + 60} ${fh + 52}`, width: fw + 60, height: fh + 52, id: 'fan' }, right);
+  const parentOf = st => st.length === 3 ? fanSeat(st.slice(0, 2)) : fanAt(st.slice(0, -1));
+  FAN_LEVELS.forEach(level => {
+    for (const pre of level) {
+      const st = SEED.roadOf(pre), a = parentOf(st), b = fanAt(st);
+      el('line', { x1: r2(a[0]), y1: r2(a[1]), x2: r2(b[0]), y2: r2(b[1]), class: 'edge thin' }, fs);
+      if (st.length === 2) { const s = fanSeat(st); el('line', { x1: r2(b[0]), y1: r2(b[1]), x2: r2(s[0]), y2: r2(s[1]), class: 'edge thin' }, fs); }
+    }
+  });
+  const fp = fanPath(p);
+  el('polyline', { points: ptsOf(fp.slice(0, 4)), class: 'lit thin', id: 'fan-lit-d' }, fs);
+  el('polyline', { points: ptsOf(fp.slice(3)), class: 'lit thin could', id: 'fan-lit-c' }, fs);
+  el('circle', { cx: 0, cy: r2(fh / 2), r: 7, class: 'node root' }, fs);
+  FAN_LEVELS.forEach((level, k) => {
+    for (const pre of level) {
+      const st = SEED.roadOf(pre), b = fanAt(st);
+      el('circle', { cx: r2(b[0]), cy: r2(b[1]), r: [8, 6, 4.5, 3.4][k], class: 'node p' + st[st.length - 1], 'stroke-width': [2, 1.5, 1, .6][k] }, fs);
+    }
+  });
+  for (const s of FAN_SEATS) el('circle', { cx: r2(s[0]), cy: r2(s[1]), r: 6, class: 'node p0 fanseat', 'stroke-width': 1.5 }, fs);
+  for (const pre of FAN_LEVELS[3]) {
+    const b = fanAt(SEED.roadOf(pre));
+    el('rect', { x: 4.5 * FAN.dx, y: r2(b[1] - fh / 162), width: FAN.dx / 2 + 24, height: r2(fh / 81), class: 'hit', 'data-pick': pre }, fs);
+  }
+  el('circle', { cx: r2(fp[5][0]), cy: r2(fp[5][1]), r: 7, class: 'cur', 'stroke-width': 2 }, fs);
+  el('circle', { cx: r2(fp[3][0]), cy: r2(fp[3][1]), r: 10, class: 'cur', 'stroke-width': 2 }, fs);
+  [['3', 1], ['9', 2], ['9 seats', 3], ['27', 4], ['81', 5]].forEach(([s, k]) => txt(fs, k * FAN.dx, fh + 32, s, 'lab', 'middle'));
+}
+
+// b: the grid and the square, each a nine by nine of the 81; the moving part is everything inside the frame
+function picture(parent, kind, p) {
+  const isGrid = kind === 'grid', cellOf = isGrid ? gridCell : sqCell, roadAt = isGrid ? gridRoad : sqRoad, moves = isGrid ? GRID_MOVE : SQ_MOVE;
+  const cs = CELL, side = 9 * cs, hd = 42, h = side / 2;
+  const box = hel('div', 'col', parent);
+  const svg = el('svg', { viewBox: `${-hd} ${-hd} ${side + hd + 4} ${side + hd + 4}`, width: side + hd + 4, height: side + hd + 4, id: kind }, box);
+  for (let i = 0; i < 9; i++) {
+    const bd = ORD[Math.floor(i / 3)], cd = ORD[i % 3], mid = i * cs + cs / 2;
+    if (i % 3 === 0) {
+      el('rect', { x: -38, y: i * cs + 5, width: 8, height: 3 * cs - 10, rx: 3, class: 'p' + bd }, svg);
+      el('rect', { x: i * cs + 5, y: -38, width: 3 * cs - 10, height: 8, rx: 3, class: 'p' + bd }, svg);
+    }
+    el('circle', { cx: -16, cy: mid, r: 5, class: 'p' + cd }, svg);
+    el('circle', { cx: mid, cy: -16, r: 5, class: 'p' + cd }, svg);
+  }
+  const [r0, c0] = cellOf(p);
+  el('circle', { cx: -16, cy: r0 * cs + cs / 2, r: 9, class: 'cur', 'stroke-width': 2 }, svg);
+  el('circle', { cx: c0 * cs + cs / 2, cy: -16, r: 9, class: 'cur', 'stroke-width': 2 }, svg);
+  const g = el('g', { id: kind + '-move' }, svg);
+  for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) {
+    const q = roadAt(r, c), x = c * cs, y = r * cs;
+    el('rect', { x, y, width: cs, height: cs, class: 'cell', 'data-pick': codeOf(q) }, g);
+    if (same(SEED.mirror(q), q)) el('rect', { x: x + 1, y: y + 1, width: cs - 2, height: cs - 2, class: 'mk-m' }, g);
+    if (same(shadowOf(q), q)) el('rect', { x: x + 1, y: y + 1, width: cs - 2, height: cs - 2, class: 'mk-s' }, g);
+  }
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) el('rect', { x: j * 3 * cs, y: i * 3 * cs, width: 3 * cs, height: 3 * cs, class: 'blk' }, g);
+  for (const [name, cls] of [['mirror', 'fold-m'], ['shadow', 'fold-s']]) {
+    const a = foldAngle(moves[name]) * Math.PI / 180, len = h / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
+    el('line', { x1: r2(h - Math.cos(a) * len), y1: r2(h - Math.sin(a) * len), x2: r2(h + Math.cos(a) * len), y2: r2(h + Math.sin(a) * len), class: cls }, g);
+  }
+  for (const code of new Set(EIGHT_NAMES.map(k => codeOf(SEED.EIGHT[k](p))))) {
+    const [r, c] = cellOf(SEED.roadOf(code));
+    el('circle', { cx: c * cs + cs / 2, cy: r * cs + cs / 2, r: 4.5, class: 'orbit' }, g);
+  }
+  for (const [q, cls] of [[SEED.mirror(p), 'ring-m'], [shadowOf(p), 'ring-s']]) {
+    const [r, c] = cellOf(q);
+    el('rect', { x: c * cs + 8, y: r * cs + 8, width: cs - 16, height: cs - 16, class: cls }, g);
+  }
+  el('rect', { x: c0 * cs + 2, y: r0 * cs + 2, width: cs - 4, height: cs - 4, class: 'cur', id: kind + '-hi' }, g);
+  return { box, g, centre: h };
+}
+function drawSquare(main) {
+  const p = state.road;
+  const grid = picture(main, 'grid', p), sq = picture(main, 'square', p);
+  const ug = hel('div', 'under', grid.box);
+  strip(ug, SEED.stands5(p), { seat: 2 });
+  hel('div', 'small', grid.box, 'grid: rows the done, columns the could');
+  const us = hel('div', 'under', sq.box);
+  strip(us, partP(p)); hel('span', 'small', us, '+'); strip(us, partQ(p)); hel('span', 'small', us, '='); strip(us, p);
+  hel('div', 'small', sq.box, 'square: rows a b b a, columns c d -d -c');
+  const side = hel('div', 'col', main);
+  chips(side, EIGHT_NAMES, true);
+  hel('div', 'note', side, NOTE.b);
+}
+
+// c: the bow tie
+function drawBow(main) {
+  const p = state.road;
+  const left = hel('div', 'col', main);
+  const svg = el('svg', { viewBox: '-540 -505 1080 1010', width: 838, height: 783, id: 'bow' }, left);
+  txt(svg, -534, -478, 'done', 'lab');
+  txt(svg, -534, 494, 'could', 'lab');
+  const g = el('g', { id: 'bow-move' }, svg);
+  for (const x of BOW_NODES) if (x.side) {
+    const from = x.f === undefined ? [0, 0] : bowAt(x.side, x.n);
+    el('line', { x1: r2(from[0]), y1: r2(from[1]), x2: r2(x.at[0]), y2: r2(x.at[1]), class: 'edge' }, g);
+  }
+  el('polyline', { points: ptsOf(bowPath(SEED.mirror(p))), class: 'cab-m', id: 'bow-mirror' }, g);
+  el('polyline', { points: ptsOf(bowPath(shadowOf(p))), class: 'cab-s', id: 'bow-shadow' }, g);
+  el('polyline', { points: ptsOf(bowPath(p)), class: 'cab-y', id: 'bow-road' }, g);
+  for (const x of BOW_NODES) {
+    const leaf = x.f !== undefined, at = { cx: r2(x.at[0]), cy: r2(x.at[1]), r: !x.side ? 17 : leaf ? 14 : 16, class: 'node p' + x.v };
+    if (leaf) { at['data-pick'] = codeOf(x.side < 0 ? [x.f, x.n, p[2], p[3]] : [p[0], p[1], x.n, x.f]); at.class += ' leaf'; }
+    el('circle', at, g);
+  }
+  const side = hel('div', 'col', main);
+  for (const [q, cls, name] of [[p, 'cab-y', 'the road'], [SEED.mirror(p), 'cab-m', 'its mirror'], [shadowOf(p), 'cab-s', 'its shadow']]) {
+    const row = hel('div', 'under', side);
+    const s = el('svg', { width: 56, height: 22 }, row);
+    el('line', { x1: 8, y1: 11, x2: 48, y2: 11, class: cls }, s);
+    strip(row, q);
+    hel('span', 'small', row, name);
+  }
+  chips(side, EIGHT_NAMES.filter(k => BOW_MOVE[k]), true);
+  hel('div', 'note', side, NOTE.c);
+}
+
+// d: the seat, the 45, the 243
+function drawSeat(main) {
+  const p = state.road, lev = state.lev, [dt, kt] = told(p, lev), j45 = join45(p, lev);
+  const cw = 25, ch = 40, gp = 6, x0 = 96;
+  const colX = c => x0 + c * cw + Math.floor(c / 4) * gp;
+  const groups45 = [4, 4, 4, 4, 4, 5, 4, 4, 4, 4, 4];
+  const wide = Math.max(colX(43) + cw, x0 + 45 * cw + 10 * gp) + 12;
+  const box = hel('div', 'col', main);
+  const svg = el('svg', { viewBox: `0 0 ${wide} 610`, width: wide, height: 610, id: 'seat' }, box);
+  // the five stands, 2 0 1 top to bottom, each over its fours
+  const st = SEED.stands5(p, lev), spans = [[0, 7], [8, 15], [16, 27], [28, 35], [36, 43]];
+  const sx = sp => (colX(sp[0]) + colX(sp[1]) + cw) / 2, sy = v => 30 + pos(v) * 50;
+  const xy = st.map((v, k) => [sx(spans[k]), sy(v)]);
+  ORD.forEach(v => txt(svg, x0 - 14, sy(v) + 5, String(v), 'lab', 'end'));
+  el('polyline', { points: ptsOf(xy.slice(0, 3)), class: 'edge', 'stroke-opacity': .9 }, svg);
+  el('polyline', { points: ptsOf(xy.slice(2)), class: 'edge could', 'stroke-opacity': .9 }, svg);
+  xy.forEach((at, k) => el('circle', { cx: r2(at[0]), cy: r2(at[1]), r: k === 2 ? 14 : 12, class: 'node p' + st[k] }, svg));
+  el('circle', { cx: r2(xy[2][0]), cy: r2(xy[2][1]), r: 19, class: 'seatring' }, svg);
+  ['df', 'dn', 'seat', 'cn', 'cf'].forEach((s, k) => {
+    txt(svg, sx(spans[k]), 160, s, 'lab', 'middle');
+    el('line', { x1: colX(spans[k][0]) + 2, y1: 170, x2: colX(spans[k][1]) + cw - 2, y2: 170, class: 'brk' }, svg);
+  });
+  // the two 24s: the done row from column 0, the could row from column 20, the shared 1L0 one tall cell
+  const yd = 184, yk = yd + ch;
+  const cellAt = (x, y, hh, v, frame, cls) => {
+    el('rect', { x: x + 1, y: y + 1, width: cw - 2, height: hh - 2, rx: 3, class: 'd' + v + (frame ? ' fr' : '') }, svg);
+    txt(svg, x + cw / 2, y + hh / 2 + 5, String(v), 'dg ' + cls + (frame ? ' fr' : ''), 'middle');
+  };
+  for (let i = 0; i < 24; i++) cellAt(colX(i), yd, SHARED.includes(i) ? 2 * ch : ch, +dt[i], FRAME_D[i], 'c24');
+  for (let j = 0; j < 24; j++) if (!SHARED.includes(20 + j)) cellAt(colX(20 + j), yk, ch, +kt[j], FRAME_K[j], 'c24');
+  txt(svg, x0 - 10, yd + ch / 2 + 5, 'done 24', 'lab', 'end');
+  txt(svg, colX(20) - 10, yk + ch / 2 + 5, 'could 24', 'lab', 'end');
+  // the 45 in one row, the seat's five in the middle
+  const y45 = yk + ch + 50;
+  let x = x0, i45 = 0;
+  groups45.forEach((n, gi) => {
+    const gx = x;
+    for (let k = 0; k < n; k++, i45++, x += cw) cellAt(x, y45, ch, +j45[i45], FRAME45[i45], 'c45');
+    if (gi === 5) {
+      el('line', { x1: gx + 2, y1: y45 + ch + 8, x2: x - 2, y2: y45 + ch + 8, class: 'brk' }, svg);
+      txt(svg, (gx + x) / 2, y45 + ch + 26, 'the seat', 'lab', 'middle');
+    }
+    x += gp;
+  });
+  txt(svg, x0 - 10, y45 + ch / 2 + 5, '45', 'lab', 'end');
+  // the 243: three nines by nine, one a level, 2 0 1 left to right; the road at its level lit
+  const ym = y45 + ch + 56, mc = 16, mw = 9 * mc;
+  ORD.forEach((lv, li) => {
+    const gx = x0 + li * (mw + 40);
+    for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++)
+      el('rect', { x: gx + c * mc, y: ym + r * mc, width: mc, height: mc, class: 'mini m243', 'data-pick': codeOf(gridRoad(r, c)), 'data-lev': lv }, svg);
+    if (lv === lev) {
+      el('rect', { x: gx - 3, y: ym - 3, width: mw + 6, height: mw + 6, rx: 3, class: 'lvbox' }, svg);
+      const [r, c] = gridCell(p);
+      el('rect', { x: gx + c * mc + 1, y: ym + r * mc + 1, width: mc - 2, height: mc - 2, class: 'cur', 'stroke-width': 2 }, svg);
+    }
+    el('circle', { cx: gx + mw / 2, cy: ym + mw + 16, r: 6, class: 'p' + lv }, svg);
+  });
+  txt(svg, x0 + 3 * mw + 2 * 40 + 24, ym + mw / 2 + 5, 'the level round: 3 x 81 = 243', 'lab');
+  hel('div', 'note', box, NOTE.d);
+}
+
+// the eight played: the picture moves, then is drawn again at the image
+function motionTransform(m, t, c) {
+  if (isTurn(m)) {                                                    // a turn shrinks as it goes, so its corners stay inside
+    const a = turnAngle(m) * t, k = r2(1 / (Math.abs(Math.cos(a * Math.PI / 180)) + Math.abs(Math.sin(a * Math.PI / 180))));
+    return `translate(${c} ${c}) rotate(${r2(a)}) scale(${k}) translate(${-c} ${-c})`;
+  }
+  const phi = foldAngle(m), s = r2(Math.cos(Math.PI * t));
+  return `translate(${c} ${c}) rotate(${phi}) scale(1 ${s}) rotate(${-phi}) translate(${-c} ${-c})`;
+}
+function seek(t) {
+  if (!anim) return;
+  for (const q of anim.parts) {
+    q.g.setAttribute('transform', motionTransform(q.m, t, q.c));
+    if (q.swap) q.g.classList.toggle(q.swap, t >= 0.5);
+  }
+}
+function tick(now) {
+  if (!anim) return;
+  const t = Math.min(1, (now - anim.t0) / anim.ms);
+  seek(t * t * (3 - 2 * t));
+  if (t < 1) anim.raf = requestAnimationFrame(tick); else finishAnim();
+}
+function finishAnim() {
+  if (!anim) return;
+  cancelAnimationFrame(anim.raf);
+  anim = null;
+  draw();
+}
+function play(parts, i) {
+  const live = parts.filter(q => q.g && q.m && SEED.str(q.m) !== '1001');
+  if (!live.length) { draw(); return; }
+  const chip = document.querySelector(`.chip[data-play="${i}"]`);
+  if (chip) chip.classList.add('on');
+  anim = { parts: live, t0: performance.now(), ms: 850, raf: 0 };
+  seek(0);
+  anim.raf = requestAnimationFrame(tick);
+}
+function playEight(i) {
+  const name = EIGHT_NAMES[i], g8 = SEED.EIGHT[name];
+  if (!name || (state.tab !== 'b' && !(state.tab === 'c' && BOW_MOVE[name]))) return;
+  finishAnim();
+  state.road = g8(state.road);
+  writeHash();
+  if (state.tab === 'b') {
+    const swap = KEEPS[name] ? null : 'swapMS';
+    play([{ g: document.getElementById('grid-move'), m: GRID_MOVE[name], c: 4.5 * CELL, swap },
+          { g: document.getElementById('square-move'), m: SQ_MOVE[name], c: 4.5 * CELL, swap }], i);
+  } else {
+    play([{ g: document.getElementById('bow-move'), m: BOW_MOVE[name], c: 0, swap: bowColours(BOW_MOVE[name]) === 'turned' ? 'neg' : null }], i);
+  }
+}
+
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key, dirs = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+  if (dirs[k]) { finishAnim(); state.road = walk(state.road, dirs[k][0], dirs[k][1]); draw(); e.preventDefault(); }
+  else if (k === 'End') { finishAnim(); state.road = [0, 0, 0, 0]; state.lev = 0; draw(); e.preventDefault(); }
+  else if (k === '[' || k === ']') { finishAnim(); state.tab = TABS[(TABS.indexOf(state.tab) + (k === ']' ? 1 : 3)) % 4]; draw(); }
+  else if (/^[1-8]$/.test(k)) playEight(+k - 1);
+  else if ((k === 'l' || k === 'L') && state.tab === 'd') { state.lev = (state.lev + 1) % 3; draw(); }
+});
+document.querySelector('main').addEventListener('click', e => {
+  const t = e.target.closest('[data-pick], [data-play]');
+  if (!t) return;
+  if (t.dataset.play !== undefined) { playEight(+t.dataset.play); return; }
+  finishAnim();
+  state.road = SEED.roadOf(t.dataset.pick);
+  if (t.dataset.lev !== undefined) state.lev = +t.dataset.lev;
+  draw();
+});
+document.querySelector('#bar .tabs').addEventListener('click', e => {
+  const t = e.target.closest('.tab');
+  if (!t) return;
+  finishAnim(); state.tab = t.dataset.tab; draw();
+});
+window.addEventListener('hashchange', loadHash);
+
+// ?selftest: drive the real listeners, read back what was drawn
+function selftest() {
+  const out = [], asked = fromHash(location.hash);
+  const ok = (c, s) => out.push((c ? 'ok   ' : 'FAIL ') + s);
+  const key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+  const click = e => { if (e) e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); return !!e; };
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  const mid = e => { const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  const near = (a, b) => Math.abs(a[0] - b[0]) < 1.5 && Math.abs(a[1] - b[1]) < 1.5;
+  const now = () => codeOf(state.road);
+  const go = (tab, code, lev) => { finishAnim(); state = { tab, road: SEED.roadOf(code), lev: lev || 0 }; draw(); };
+  const p0 = [0, 1, 2, 1];
+  try {
+    // a: the star and the fan
+    go('a', '0000');
+    ok($$('#star .node').length === 25 && $$('#star .leaf').length === 18, 'star: 25 nodes, 18 leaves');
+    ok($$('#fan .node').length === 130 && $$('#fan .fanseat').length === 9 && $$('#fan .hit').length === 81, 'fan: 1 + 3 + 9 + 27 + 81 nodes and 9 seats, 81 leaves to pick');
+    key('ArrowRight'); ok(now() === codeOf(walk([0, 0, 0, 0], 0, 1)), 'right walks the could: ' + now());
+    let was = state.road; key('ArrowDown'); ok(same(state.road, walk(was, 1, 0)), 'down walks the done: ' + now());
+    const rings = $$('#star .cur').map(e => [+e.getAttribute('cx'), +e.getAttribute('cy')]);
+    ok(rings.length === 5 && starPath(state.road).every((xy, k) => near(xy, rings[k])), 'the road lit on the star, its five stands ringed');
+    let want = codeOf([state.road[0], state.road[1], 2, 1]);
+    ok(click($(`#star .leaf[data-pick="${want}"]`)) && now() === want, 'a click on a could leaf picks ' + want);
+    want = codeOf([1, 2, state.road[2], state.road[3]]);
+    ok(click($(`#star .leaf[data-pick="${want}"]`)) && now() === want, 'a click on a done leaf picks ' + want);
+    ok(click($('#fan .hit[data-pick="1201"]')) && now() === '1201', 'a click on a fan leaf picks 1201');
+    ok($('#fan-lit-c').getAttribute('points') === ptsOf(fanPath(state.road).slice(3)) && $('#fan-lit-d').getAttribute('points') === ptsOf(fanPath(state.road).slice(0, 4)),
+      'the road lit on the fan, through its own seat');
+    // the tabs
+    key(']'); ok(state.tab === 'b' && $('#bar .tab.on').dataset.tab === 'b', '] steps to the next tab');
+    key('['); key('['); ok(state.tab === 'd', '[ steps back, wrapping');
+    ok(click($('#bar .tab[data-tab="c"]')) && state.tab === 'c' && $('#bar .tab.on').dataset.tab === 'c', 'a click on a tab opens it');
+    // b: the grid and the square
+    go('b', '0121');
+    for (const kind of ['grid', 'square'])
+      ok($$(`#${kind} .cell`).length === 81 && $$(`#${kind} .mk-m`).length === 9 && $$(`#${kind} .mk-s`).length === 9,
+        kind + ': 81 cells, the mirror\'s 9 and the shadow\'s 9 marked');
+    const hiAt = kind => { const e = $(`#${kind}-hi`); return [Math.round((+e.getAttribute('y') - 2) / CELL), Math.round((+e.getAttribute('x') - 2) / CELL)]; };
+    ok(same(hiAt('grid'), gridCell(p0)) && same(hiAt('square'), sqCell(p0)), 'the road lit on both');
+    key('ArrowLeft'); ok(same(state.road, walk(p0, 0, -1)) && same(hiAt('grid'), gridCell(state.road)), 'left walks the grid');
+    EIGHT_NAMES.forEach((name, i) => {
+      go('b', '0121');
+      key(String(i + 1));
+      const q = SEED.EIGHT[name](p0);
+      if (!same(state.road, q)) { ok(false, `${i + 1} ${SAY8[name]}: the road`); return; }
+      if (name === 'pass') { ok(!anim, '1 pass: nothing moves'); return; }
+      const running = !!anim && /rotate|scale/.test($('#square-move').getAttribute('transform') || '');
+      seek(1);
+      const before = ['grid', 'square'].map(kind => mid($(`#${kind}-hi`)));
+      const ringM = mid($('#square .ring-m')), traded = $('#square-move').classList.contains('swapMS');
+      finishAnim();
+      const after = ['grid', 'square'].map(kind => mid($(`#${kind}-hi`)));
+      const ringWant = mid($(traded ? '#square .ring-s' : '#square .ring-m'));
+      ok(running && near(before[0], after[0]) && near(before[1], after[1]) && near(ringM, ringWant),
+        `${i + 1} ${SAY8[name]}: grid ${sayMotion(GRID_MOVE[name])}, square ${sayMotion(SQ_MOVE[name])}; the cell lands on its image's`);
+    });
+    go('b', '0121');
+    want = codeOf(sqRoad(1, 7));
+    ok(click($(`#square .cell[data-pick="${want}"]`)) && now() === want, 'a click on the square picks ' + want);
+    was = state.road.slice();
+    ok(click($('.chip[data-play="4"]')) && same(state.road, SEED.mirror(was)) && !!anim, 'the mirror\'s chip plays it');
+    finishAnim();
+    // c: the bow tie
+    go('c', '0121');
+    ok($$('#bow .node').length === 25 && $$('#bow polyline').length === 3, 'bow tie: 25 nodes; the road, its mirror, its shadow');
+    for (const [k, name] of [['3', 'flip'], ['5', 'mirror'], ['6', 'shadow']]) {
+      go('c', '0121'); key(k);
+      const running = !!anim;
+      seek(1);
+      const b1 = ['#bow-road', '#bow-mirror'].map(s => $(s).getBoundingClientRect()), turned = $('#bow-move').classList.contains('neg');
+      finishAnim();
+      const b2 = ['#bow-road', '#bow-mirror'].map(s => $(s).getBoundingClientRect());
+      const sameBox = (a, b) => near([a.x, a.y], [b.x, b.y]) && near([a.width, a.height], [b.width, b.height]);
+      ok(running && same(state.road, SEED.EIGHT[name](p0)) && sameBox(b1[0], b2[0]) && sameBox(b1[1], b2[1]) && turned === (bowColours(BOW_MOVE[name]) === 'turned'),
+        `${k} ${name}: ${sayMotion(BOW_MOVE[name])}, the whole bow tie lands on the image's`);
+    }
+    go('c', '0121'); key('2'); ok(!anim && now() === '0121', '2 is no motion of the bow tie: nothing happens');
+    want = codeOf([2, 0, 2, 1]);
+    ok(click($(`#bow .leaf[data-pick="${want}"]`)) && now() === want, 'a click on a bow tie leaf picks ' + want);
+    // d: the seat
+    go('d', '0121', 0);
+    ok($$('#seat .c45').map(e => e.textContent).join('') === join45(p0, 0) && $$('#seat .c45').length === 45, 'the 45 drawn: ' + join45(p0, 0));
+    ok($$('#seat .c24').length === 45, 'the two 24s drawn in 45 cells, 1L0 once');
+    key('l'); ok(state.lev === 1 && $$('#seat .c45').map(e => e.textContent).join('').slice(20, 25) === '20110', 'l steps the level: the seat reads 20110');
+    key('l'); key('l'); ok(state.lev === 0, 'l three times comes round');
+    ok($$('#seat .m243').length === 243, 'the 243: three nines by nine');
+    ok(click($('#seat .m243[data-pick="2101"][data-lev="2"]')) && now() === '2101' && state.lev === 2, 'a click on the 243 picks 2101 at level 2');
+    // the hash and end
+    ok(location.hash === '#' + toHash(state), 'the hash holds the state: ' + location.hash);
+    history.replaceState(null, '', '#c/1202/2'); window.dispatchEvent(new HashChangeEvent('hashchange'));
+    ok(state.tab === 'c' && now() === '1202' && state.lev === 2 && $('#bar .tab.on').dataset.tab === 'c', 'a hash restores tab, road and level');
+    key('End'); ok(state.tab === 'c' && now() === '0000' && state.lev === 0, 'end: back to 0000 at home, the tab kept');
+  } catch (err) { ok(false, 'threw: ' + err.message); }
+  finishAnim();
+  state = asked; draw();
+  const n = out.filter(s => s.startsWith('ok')).length;
+  document.getElementById('test').textContent = out.join('\n') + `\n${n} ok, ${out.length - n} fail`;
+}
+
+draw();
+if (location.search.includes('selftest')) selftest();
+</script>
+</body>
+</html>

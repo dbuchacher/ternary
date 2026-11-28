@@ -1,0 +1,777 @@
+<!doctype html>
+<!-- clocks.html: programs as clocks. a word of moves on the 81 roads compiles to one map, f(p) = a.p + z, twenty
+     trits of machine code; the map turns the roads round its cycles like drums, and its period is the lcm of the
+     cycles. the periods of all 8,398,080 such maps are 1 2 3 4 5 6 8 9 10 12 18 20 24, never 15, so fizzbuzz takes
+     two boards. a loop of gears is the same on one trit: round the loop the links compose to one of the six.
+     tabs: a compiler (the word, its twenty trits, its cycles as clocks, the period); b fizzbuzz (a drum of three and
+     a drum of five, the count 1 to 15, the (3,5) torus, the fifteen-gon of road pairs); c gears (a loop of
+     three-tooth gears, a mesh a flip, a belt a turn, b the teeth of offset; the pass turns free, a flip locks, any
+     other turn jams: 3, 1 or 0 solutions).
+     keys: [ ] the tabs; end resets the tab. a: q quarter, t the ring's turn, f flip, m mirror, d done half flipped,
+     o turn on, s shift the done side one on; backspace drops the last move; left right the tick; space plays; a
+     click on a move adds it, on the word drops it. b: left right the tick; up down the fifteen-gon; space plays;
+     a click on a beat goes there.
+     c: m a mesh, b a belt (after the chosen link); 0 1 2 its offset; left right the link; up down the motor;
+     backspace drops the link; space runs the motor; a click on an offset picks its link, again turns it.
+     the hash holds every tab's state; a refresh restores it.
+     stands on seed.js: the eight (quarter, flip, mirror, done half), the ring's turn, turn on, addR, the nine
+     (x -> a.x + b), stands5, roadCode, ORD. ?selftest drives the keys and clicks; zgen/check_clocks.js checks the
+     rules under node. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>programs as clocks</title>
+<link rel="stylesheet" href="seed.css">
+<style>
+  main { gap: 26px; }
+  .note { margin: 0 0 4px; }
+  svg .tiny { font-size: 11px; fill: var(--grey); }
+  svg .key { font-size: 16px; fill: var(--ink); }
+  svg .mid { font-size: 22px; fill: var(--ink); }
+  svg .huge { font-size: 76px; fill: var(--ink); }
+  svg .chip { fill: var(--dark); }
+  svg .wire { fill: none; stroke: var(--grey); stroke-width: 1; opacity: .45; }
+  svg .frame { fill: none; stroke: var(--hi); stroke-width: 2; }
+  svg .edge { fill: none; stroke: var(--grey); stroke-width: 1.2; opacity: .45; }
+  svg .hand { stroke: var(--hi); stroke-width: 1.5; }
+  svg .tile { fill: var(--off); }
+  svg .hole { fill: none; stroke: var(--faint); stroke-width: 1.5; stroke-dasharray: 4 3; }
+  svg .dim { opacity: .3; }
+  svg .band { fill: none; stroke: var(--grey); stroke-width: 2.2; }
+  svg .band.broken { stroke-dasharray: 7 6; }
+  svg .drum { fill: var(--off); }
+  svg .comb { fill: var(--grey); }
+  svg .comb.lit { fill: var(--hi); }
+  svg .line0 { fill: none; stroke: var(--g0); stroke-width: 1.6; opacity: .75; }
+  svg .lineg { fill: none; stroke: var(--grey); stroke-width: 1.4; stroke-dasharray: 5 4; opacity: .8; }
+  svg .hub { fill: var(--bg); }
+  svg .walk { stroke: var(--ink); stroke-width: 2; opacity: .7; stroke-linecap: round; }
+  svg .dot { fill: var(--ink); }
+  [data-move], [data-at], [data-link], [data-count] { cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="bar"><a class="home" href="index.html">seed</a><h1>programs as clocks</h1><div class="tabs"><button class="tab" data-tab="a">compiler</button><button class="tab" data-tab="b">fizzbuzz</button><button class="tab" data-tab="c">gears</button></div><span class="keys" id="keys"></span></div>
+<main id="main"></main>
+<div id="test"></div>
+<script src="seed.js"></script>
+<script>
+'use strict';
+// ---- rules
+const M3 = SEED.M;
+
+// the seven moves a word is typed with, each a map of the 81 roads
+const MOVE_KEYS = ['q', 't', 'f', 'm', 'd', 'o', 's'];
+const MOVES = {
+  q: { name: 'quarter', fn: SEED.quarter },
+  t: { name: 'turn', fn: SEED.ringTurn },                       // the ring's turn
+  f: { name: 'flip', fn: SEED.EIGHT.flip },
+  m: { name: 'mirror', fn: SEED.mirror },
+  d: { name: 'done half', fn: SEED.doneFlip },                  // the done half flipped
+  o: { name: 'turn on', fn: SEED.turnOnRoad },                  // every stand one on
+  s: { name: 'shift', fn: p => SEED.addR(p, [1, 1, 0, 0]) },    // the done side one on
+};
+const MAXW = 40;
+const HUB = [0, 0, 0, 0];
+const UNITS = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]];
+const ixOf = p => parseInt(SEED.roadCode(p), 3);                // a road's place in SEED.ROADS
+const applyWord = (w, p) => [...w].reduce((q, k) => MOVES[k].fn(q), p);   // move by move, first typed first
+// a move read as an affine map: z where the hub goes, column j where unit stand j goes, less z
+function probe(fn) {
+  const z = fn(HUB), cols = UNITS.map(e => fn(e).map((v, i) => M3(v - z[i])));
+  return { A: [0, 1, 2, 3].map(i => cols.map(c => c[i])), z };
+}
+const PROBED = {};
+MOVE_KEYS.forEach(k => { PROBED[k] = probe(MOVES[k].fn); });
+const mapApply = (mp, p) => mp.A.map((row, i) => M3(row.reduce((acc, a, j) => acc + a * p[j], 0) + mp.z[i]));
+// g after f: A = Ag.Af, z = Ag.zf + zg
+const thenMap = (g, f) => ({
+  A: g.A.map(row => [0, 1, 2, 3].map(j => M3(row.reduce((acc, a, k) => acc + a * f.A[k][j], 0)))),
+  z: mapApply(g, f.z),
+});
+const PASS_MAP = { A: UNITS.map(r => r.slice()), z: HUB.slice() };
+const compile = w => [...w].reduce((acc, k) => thenMap(PROBED[k], acc), PASS_MAP);
+const machineCode = mp => [...mp.A.flat(), ...mp.z];            // the twenty trits
+const permOf = mp => SEED.ROADS.map(p => ixOf(mapApply(mp, p)));
+// the cycles of a permutation, each from its least road, longest first
+function cyclesOf(perm) {
+  const seen = new Array(perm.length).fill(false), out = [];
+  for (let i = 0; i < perm.length; i++) {
+    if (seen[i]) continue;
+    const cyc = [];
+    for (let j = i; !seen[j]; j = perm[j]) { seen[j] = true; cyc.push(j); }
+    out.push(cyc);
+  }
+  return out.sort((x, y) => y.length - x.length || x[0] - y[0]);
+}
+const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+const lcm = (a, b) => (a / gcd(a, b)) * b;
+const periodOf = cycles => cycles.reduce((m, c) => lcm(m, c.length), 1);
+// the periods the 8,398,080 maps take (the census in zgen/check_clocks.js counts them all)
+const PERIODS = [1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 18, 20, 24];
+function clockOf(w) {
+  const mp = compile(w), cycles = cyclesOf(permOf(mp));
+  return { mp, code: machineCode(mp), cycles, period: periodOf(cycles) };
+}
+// the cycle lengths with how many of each, longest first: [[12, 4], [6, 1], ...]
+function lengthsOf(cycles) {
+  const tally = {};
+  cycles.forEach(c => { tally[c.length] = (tally[c.length] || 0) + 1; });
+  return Object.keys(tally).map(Number).sort((a, b) => b - a).map(n => [n, tally[n]]);
+}
+
+// fizzbuzz: board one turns on (a three-beat), board two takes the ring's turn (a five-beat)
+const tokenOf = k => (k % 15 === 0 ? 'fizzbuzz' : k % 3 === 0 ? 'fizz' : k % 5 === 0 ? 'buzz' : String(k));
+const COUNT = Array.from({ length: 15 }, (_, i) => tokenOf(i + 1));
+const countAt = kb => (kb === 0 ? 15 : kb);                     // tick 0 is home: the fifteenth beat
+const boardOne = SEED.turnOnRoad, boardTwo = SEED.ringTurn;
+const pairCode = (a, b) => SEED.roadCode(a) + SEED.roadCode(b);
+function pairOrbit(a, b) {
+  const out = [], home = pairCode(a, b);
+  let x = a, y = b;
+  do { out.push([x, y]); x = boardOne(x); y = boardTwo(y); } while (pairCode(x, y) !== home);
+  return out;
+}
+// all 6,561 pairs of roads round the two boards: fifteen-gons and triangles (the hub on board two)
+const TWO_BOARDS = (() => {
+  const seen = new Set(), gons = [], tally = {};
+  for (const a of SEED.ROADS) for (const b of SEED.ROADS) {
+    if (seen.has(pairCode(a, b))) continue;
+    const o = pairOrbit(a, b);
+    o.forEach(([x, y]) => seen.add(pairCode(x, y)));
+    tally[o.length] = (tally[o.length] || 0) + 1;
+    if (o.length === 15) gons.push(o);
+  }
+  return { gons, tally };
+})();
+const drumRoads = (start, fn, n) => { const out = [start]; while (out.length < n) out.push(fn(out[out.length - 1])); return out; };
+
+// gears: a link sends one gear's turn to the next's, x -> a.x + b; a mesh a = 2 (a flip), a belt a = 1 (a turn)
+const LINK_A = { m: 2, b: 1 };
+const MINLINKS = 3, MAXLINKS = 8;
+const parseLoop = str => (str.match(/[mb][012]/g) || []).map(x => ({ k: x[0], b: +x[1] }));
+const loopStr = loop => loop.map(l => l.k + l.b).join('');
+const sendLink = (l, x) => SEED.nineMap(LINK_A[l.k], l.b)[x];
+const loopTable = loop => loop.reduce((g, l) => g.map(x => sendLink(l, x)), [0, 1, 2]);   // each motor turn sent round
+const loopAB = g => ({ a: M3(g[1] - g[0]), b: g[0] });
+function verdictOf(loop) {
+  const { a, b } = loopAB(loopTable(loop));
+  return a === 1 && b === 0 ? 'free' : a === 2 ? 'locked' : 'jammed';
+}
+const SOLUTIONS = { free: 3, locked: 1, jammed: 0 };
+const KIND = { free: 'the pass', locked: 'a flip', jammed: 'a turn' };
+// the motor at x0 forces every gear along the loop; back is what the last link asks of gear 0
+function chainOf(loop, x0) {
+  const turns = [x0];
+  for (let i = 0; i + 1 < loop.length; i++) turns.push(sendLink(loop[i], turns[i]));
+  return { turns, back: sendLink(loop[loop.length - 1], turns[turns.length - 1]) };
+}
+const fitsOf = loop => [0, 1, 2].filter(x => chainOf(loop, x).back === x);
+const shownTurn = (loop, kc) => (verdictOf(loop) === 'locked' ? fitsOf(loop)[0] : kc);   // a locked loop sits at its one fit
+
+// the state, its keys, its hash
+const TABS = ['a', 'b', 'c'];
+const START = { tab: 'a', w: 'qt', ka: 0, kb: 0, gon: 0, loop: 'm0m0b0', sel: 2, kc: 0 };
+function resetTab(s) {
+  const r = Object.assign({}, s);
+  if (s.tab === 'a') { r.w = START.w; r.ka = 0; }
+  if (s.tab === 'b') { r.kb = 0; r.gon = 0; }
+  if (s.tab === 'c') { r.loop = START.loop; r.sel = START.sel; r.kc = 0; }
+  return r;
+}
+// one tick on: the compiler's hands, the drums, the motor (a motor stalls unless the loop is free)
+function advance(s, d = 1) {
+  const r = Object.assign({}, s);
+  if (s.tab === 'a') { const P = clockOf(s.w).period; r.ka = (s.ka + d + P) % P; }
+  if (s.tab === 'b') r.kb = (s.kb + d + 15) % 15;
+  if (s.tab === 'c') { if (verdictOf(parseLoop(s.loop)) !== 'free') return s; r.kc = (s.kc + d + 3) % 3; }
+  return r;
+}
+// a key on a state: the next state, or the same state when the key does nothing here
+function press(s, key) {
+  const r = Object.assign({}, s);
+  if (key === '[' || key === ']') { r.tab = TABS[(TABS.indexOf(s.tab) + (key === ']' ? 1 : 2)) % 3]; return r; }
+  if (key === 'End') return resetTab(s);
+  if (s.tab === 'a') {
+    if (MOVE_KEYS.includes(key)) { if (s.w.length >= MAXW) return s; r.w = s.w + key; r.ka = 0; return r; }
+    if (key === 'Backspace') { if (!s.w.length) return s; r.w = s.w.slice(0, -1); r.ka = 0; return r; }
+    if (key === 'ArrowRight') return advance(s, 1);
+    if (key === 'ArrowLeft') return advance(s, -1);
+    return s;
+  }
+  if (s.tab === 'b') {
+    if (key === 'ArrowRight') return advance(s, 1);
+    if (key === 'ArrowLeft') return advance(s, -1);
+    const G = TWO_BOARDS.gons.length;
+    if (key === 'ArrowDown') { r.gon = (s.gon + 1) % G; return r; }
+    if (key === 'ArrowUp') { r.gon = (s.gon + G - 1) % G; return r; }
+    return s;
+  }
+  const loop = parseLoop(s.loop), n = loop.length;
+  if (key === 'm' || key === 'b') {
+    if (n >= MAXLINKS) return s;
+    loop.splice(s.sel + 1, 0, { k: key, b: 0 }); r.loop = loopStr(loop); r.sel = s.sel + 1; return r;
+  }
+  if (key === '0' || key === '1' || key === '2') { loop[s.sel].b = +key; r.loop = loopStr(loop); return r; }
+  if (key === 'Backspace') {
+    if (n <= MINLINKS) return s;
+    loop.splice(s.sel, 1); r.loop = loopStr(loop); r.sel = Math.max(0, s.sel - 1); return r;
+  }
+  if (key === 'ArrowRight') { r.sel = (s.sel + 1) % n; return r; }
+  if (key === 'ArrowLeft') { r.sel = (s.sel + n - 1) % n; return r; }
+  if (key === 'ArrowUp') return advance(s, 1);
+  if (key === 'ArrowDown') return advance(s, -1);
+  return s;
+}
+const enc = s => `tab=${s.tab}&w=${s.w}&ka=${s.ka}&kb=${s.kb}&gon=${s.gon}&loop=${s.loop}&sel=${s.sel}&kc=${s.kc}`;
+function dec(h) {
+  const q = {};
+  String(h || '').replace(/^#/, '').split('&').forEach(kv => {
+    const i = kv.indexOf('=');
+    if (i > 0) q[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1));
+  });
+  const int = (v, lo, hi, dflt) => { const n = Number(v); return v !== undefined && v !== '' && Number.isInteger(n) && n >= lo && n < hi ? n : dflt; };
+  const s = Object.assign({}, START);
+  if (TABS.includes(q.tab)) s.tab = q.tab;
+  if (typeof q.w === 'string' && q.w.length <= MAXW && /^[qtfmdos]*$/.test(q.w)) s.w = q.w;
+  s.ka = int(q.ka, 0, clockOf(s.w).period, 0);
+  s.kb = int(q.kb, 0, 15, 0);
+  s.gon = int(q.gon, 0, TWO_BOARDS.gons.length, 0);
+  if (typeof q.loop === 'string' && new RegExp(`^([mb][012]){${MINLINKS},${MAXLINKS}}$`).test(q.loop)) s.loop = q.loop;
+  const n = s.loop.length / 2;
+  s.sel = int(q.sel, 0, n, Math.min(START.sel, n - 1));
+  s.kc = int(q.kc, 0, 3, 0);
+  return s;
+}
+// ---- the page
+const NS = 'http://www.w3.org/2000/svg';
+// these go in as style, so they win over the class rules (a presentation attribute would lose)
+const STYLED = { 'font-size': 'fontSize', fill: 'fill', 'stroke-width': 'strokeWidth', opacity: 'opacity', 'fill-opacity': 'fillOpacity' };
+function el(tag, at, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in at) {
+    if (STYLED[k]) e.style[STYLED[k]] = k === 'font-size' ? at[k] + 'px' : String(at[k]);
+    else e.setAttribute(k, at[k]);
+  }
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function tx(parent, x, y, str, cls, at) {
+  const e = el('text', Object.assign({ x, y, class: cls || 'tiny' }, at || {}), parent);
+  e.textContent = str;
+  return e;
+}
+const fx = v => (Math.round(v * 10) / 10).toString();
+const mainEl = document.getElementById('main'), testEl = document.getElementById('test'), keysEl = document.getElementById('keys');
+let st = dec(location.hash), playing = false, timer = null;
+
+function panel(noteText) {
+  const d = document.createElement('div');
+  d.className = 'panel';
+  if (noteText) { const n = document.createElement('div'); n.className = 'note'; n.textContent = noteText; d.appendChild(n); }
+  mainEl.appendChild(d);
+  return d;
+}
+function svgIn(parent, w, h, at) {
+  return el('svg', Object.assign({ viewBox: `0 0 ${fx(w)} ${fx(h)}`, width: fx(w), height: fx(h) }, at || {}), parent);
+}
+
+// a road: its five stands (df dn seat cn cf) as dots at their heights, 2 on top, 1 at the bottom
+const GLW = 34, GLH = 22;
+function roadGlyph(parent, p, x, y, sc) {
+  const g = el('g', { transform: `translate(${fx(x)},${fx(y)})` + (sc ? ` scale(${sc})` : ''), 'data-road': SEED.roadCode(p) }, parent);
+  el('rect', { x: -GLW / 2, y: -GLH / 2, width: GLW, height: GLH, rx: 5, class: 'chip' }, g);
+  const s5 = SEED.stands5(p), hy = v => (SEED.ORD.indexOf(v) - 1) * 7;
+  el('polyline', { points: s5.map((v, k) => `${(k - 2) * 7},${hy(v)}`).join(' '), class: 'wire' }, g);
+  s5.forEach((v, k) => el('circle', { cx: (k - 2) * 7, cy: hy(v), r: 2.7, class: 'p' + v }, g));
+  return g;
+}
+function frameAt(parent, x, y, w, h, at) {
+  return el('rect', Object.assign({ x: fx(x - w / 2), y: fx(y - h / 2), width: fx(w), height: fx(h), rx: 6, class: 'frame' }, at || {}), parent);
+}
+function tritCell(parent, x, y, v, size, at) {
+  const g = el('g', Object.assign({ 'data-trit': v }, at || {}), parent);
+  el('rect', { x, y, width: size, height: size, rx: 3, class: 'd' + v }, g);
+  tx(g, x + size / 2, y + size / 2 + 5, String(v), 'key', { 'text-anchor': 'middle' });
+  return g;
+}
+
+// ---- a: the compiler
+function cycleCell(n) {
+  if (n === 1) return { n, R: 0, w: GLW + 6, h: GLH + 6 };
+  const R = n === 2 ? 17 : Math.max(25, 21 / Math.sin(Math.PI / n));
+  return { n, R, w: 2 * R + GLW + 8, h: 2 * R + GLH + 8 };
+}
+// rows of cells, each row as wide as fits; the cells sit on their row's middle
+function shelf(cells, maxW, gap) {
+  const rows = [];
+  let row = [], x = 0;
+  for (const c of cells) {
+    if (row.length && x + c.w > maxW) { rows.push(row); row = []; x = 0; }
+    row.push(c); x += c.w + gap;
+  }
+  if (row.length) rows.push(row);
+  const pos = [];
+  let y = 0, W = 0;
+  for (const r of rows) {
+    const h = Math.max(...r.map(c => c.h));
+    let xx = 0;
+    for (const c of r) { pos.push({ x: xx + c.w / 2, y: y + h / 2 }); xx += c.w + gap; }
+    W = Math.max(W, xx - gap); y += h + gap;
+  }
+  return { pos, W, H: y - gap };
+}
+function packCells(cells, availW, availH, maxScale) {
+  const gap = 8, total = cells.reduce((acc, c) => acc + c.w + gap, 0), widest = Math.max(...cells.map(c => c.w));
+  let best = null;
+  for (let k = 0; k <= 48; k++) {
+    const lay = shelf(cells, widest + (total - widest) * k / 48, gap);
+    lay.sc = Math.min(availW / lay.W, availH / lay.H, maxScale);
+    lay.off = Math.abs(Math.log((lay.W / lay.H) / (availW / availH)));   // how far from the area's shape
+    if (!best || lay.sc > best.sc + 1e-9 || (lay.sc > best.sc - 1e-9 && lay.off < best.off)) best = lay;
+  }
+  return best;
+}
+function drawCompiler() {
+  const ck = clockOf(st.w);
+  const side = panel('the period is the lcm of the cycles, never 15');
+  const LW = 384, svg = svgIn(side, LW, 10);
+  let y = 12;
+  tx(svg, 0, y, 'the word');
+  y += 8;
+  const per = 13, rows = Math.max(1, Math.ceil(st.w.length / per));
+  [...st.w].forEach((k, i) => {
+    const g = el('g', { 'data-at': i, transform: `translate(${(i % per) * 29},${y + Math.floor(i / per) * 30})` }, svg);
+    el('rect', { width: 26, height: 26, rx: 4, class: 'tile' }, g);
+    tx(g, 13, 18, k, 'key', { 'text-anchor': 'middle' });
+  });
+  if (!st.w.length) el('rect', { x: 1, y: y + 1, width: 24, height: 24, rx: 4, class: 'hole' }, svg);
+  y += rows * 30 + 22;
+  tx(svg, 0, y, 'the moves');
+  y += 8;
+  MOVE_KEYS.forEach((k, i) => {
+    const g = el('g', { 'data-move': k, transform: `translate(${i * 55},${y})` }, svg);
+    el('rect', { width: 51, height: 50, rx: 5, class: 'tile' }, g);
+    tx(g, 25.5, 19, k, 'key', { 'text-anchor': 'middle' });
+    MOVES[k].name.split(' ').forEach((part, j) => tx(g, 25.5, 33 + j * 11, part, 'tiny', { 'text-anchor': 'middle', 'font-size': 10 }));
+  });
+  y += 50 + 30;
+  // the twenty trits: A by rows (the stand it writes) and columns (the stand it reads), z beside
+  tx(svg, 0, y, 'the machine code, f(p) = a.p + z');
+  y += 22;
+  const SN = ['df', 'dn', 'cn', 'cf'], cs = 31, mx = 30;
+  const colX = j => mx + j * cs + (j >= 2 ? 7 : 0), zx = colX(3) + cs + 22;
+  SN.forEach((nm, j) => tx(svg, colX(j) + 14, y, nm, 'tiny', { 'text-anchor': 'middle' }));
+  tx(svg, zx + 14, y, 'z', 'tiny', { 'text-anchor': 'middle' });
+  y += 7;
+  const rowY = i => y + i * cs + (i >= 2 ? 7 : 0);
+  for (let i = 0; i < 4; i++) {
+    tx(svg, mx - 7, rowY(i) + 18, SN[i], 'tiny', { 'text-anchor': 'end' });
+    for (let j = 0; j < 4; j++) tritCell(svg, colX(j), rowY(i), ck.mp.A[i][j], 28, { 'data-a': `${i}${j}` });
+    tritCell(svg, zx, rowY(i), ck.mp.z[i], 28, { 'data-z': i });
+  }
+  y = rowY(3) + cs + 70;
+  // the period, large, and what it is the lcm of
+  tx(svg, 0, y, String(ck.period), 'huge', { id: 'period' });
+  const lens = lengthsOf(ck.cycles);
+  const px = ck.period >= 10 ? 104 : 58;
+  tx(svg, px, y - 46, 'period');
+  tx(svg, px, y - 28, 'lcm ' + lens.map(([n]) => n).join(' '));
+  tx(svg, px, y - 10, 'cycles ' + lens.map(([n, c]) => (c > 1 ? `${n}×${c}` : String(n))).join(' '));
+  tx(svg, px, y + 8, `tick ${st.ka}`, 'tiny', { id: 'tick' });
+  y += 40;
+  // every period a map of the 81 can have; 15 is not one
+  tx(svg, 0, y, 'every period a map can have');
+  y += 10;
+  const chips = [1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24];
+  chips.forEach((p, i) => {
+    const x = i * 27.4, g = el('g', { 'data-period': p }, svg);
+    if (p === 15) el('rect', { x: x + 1, y: y + 1, width: 23, height: 22, rx: 4, class: 'hole' }, g);
+    else el('rect', { x, y, width: 25, height: 24, rx: 4, class: 'tile' }, g);
+    tx(g, x + 12.5, y + 16.5, String(p), p === 15 ? 'tiny' : 'tiny', { 'text-anchor': 'middle', 'font-size': 12, fill: p === 15 ? 'var(--faint)' : p === ck.period ? 'var(--hi)' : 'var(--grey)' });
+    if (p === ck.period) el('rect', { x: x - 1, y: y - 1, width: 27, height: 26, rx: 5, class: 'frame', 'data-now': 1 }, g);
+  });
+  y += 30;
+  svg.setAttribute('viewBox', `0 0 ${LW} ${y}`); svg.setAttribute('height', y);
+
+  // the clocks: every cycle a polygon of roads, the hand on the road the cycle has reached at this tick
+  const right = panel('');
+  const top = mainEl.getBoundingClientRect().top + 18;
+  const availW = Math.max(460, window.innerWidth - 36 - LW - 26 - 6), availH = Math.max(440, window.innerHeight - top - 26);
+  const cells = ck.cycles.map(c => cycleCell(c.length));
+  const lay = packCells(cells, availW, availH, 1.6);
+  const csvg = svgIn(right, lay.W * lay.sc, lay.H * lay.sc, { id: 'clocks' });
+  csvg.setAttribute('viewBox', `0 0 ${fx(lay.W)} ${fx(lay.H)}`);
+  ck.cycles.forEach((cyc, ci) => {
+    const { n, R } = cells[ci], { x: cx, y: cy } = lay.pos[ci];
+    const g = el('g', { class: 'cyc', 'data-n': n }, csvg);
+    const at = k => { const a = -Math.PI / 2 + 2 * Math.PI * k / n; return [cx + R * Math.cos(a), cy + R * Math.sin(a)]; };
+    if (n >= 3) el('polygon', { points: cyc.map((_, k) => at(k).map(fx).join(',')).join(' '), class: 'edge' }, g);
+    if (n === 2) el('line', { x1: fx(cx), y1: fx(cy - R), x2: fx(cx), y2: fx(cy + R), class: 'edge' }, g);
+    const now = st.ka % n;
+    if (n >= 3) {
+      const [hx, hy] = at(now), f = (R - 14) / R;
+      el('line', { x1: fx(cx), y1: fx(cy), x2: fx(cx + (hx - cx) * f), y2: fx(cy + (hy - cy) * f), class: 'hand' }, g);
+      el('circle', { cx: fx(cx), cy: fx(cy), r: n >= 10 ? 10 : 8, class: 'hub' }, g);
+      tx(g, fx(cx), fx(cy + 4), String(n), 'tiny', { 'text-anchor': 'middle', 'font-size': n >= 10 ? 11 : 10 });
+    }
+    cyc.forEach((ri, k) => { const [vx, vy] = at(k); roadGlyph(g, SEED.ROADS[ri], vx, vy); });
+    if (n >= 2) { const [vx, vy] = at(now); frameAt(g, vx, vy, GLW + 5, GLH + 5, { 'data-now': SEED.roadCode(SEED.ROADS[cyc[now]]) }); }
+  });
+}
+
+// ---- b: fizzbuzz on two boards
+function drawFizz() {
+  const gon = TWO_BOARDS.gons[st.gon], [a0, b0] = gon[0], kb = st.kb, cnt = countAt(kb);
+  const wrap = panel('no one map turns 15: it takes two boards');
+  // the count, 1 to 15: coloured by the three-beat (k mod 3, a trit), the word where a pin plays
+  const sw = 72, strip = svgIn(wrap, 15 * sw, 48, { id: 'strip' });
+  COUNT.forEach((tok, i) => {
+    const k = i + 1, x = i * sw, g = el('g', { 'data-count': k }, strip);
+    el('rect', { x: x + 3, y: 4, width: sw - 6, height: 40, rx: 4, class: 'd' + (k % 3) }, g);
+    tx(g, x + sw / 2, 29, tok, 'key', { 'text-anchor': 'middle', 'font-size': tok.length > 4 ? 13 : 16 });
+    if (k === cnt) frameAt(g, x + sw / 2, 24, sw - 2, 44, { 'data-now': k });
+  });
+  const row = document.createElement('div');
+  row.style.cssText = 'display:flex;gap:34px;align-items:flex-start;flex-wrap:wrap;margin-top:10px';
+  wrap.appendChild(row);
+  const col = document.createElement('div');
+  col.style.cssText = 'display:flex;flex-direction:column;gap:18px';
+  row.appendChild(col);
+
+  // the two drums, turning together: board one's road round turn on (three), board two's round the ring's turn (five)
+  const dsvg = svgIn(col, 500, 262, { id: 'drums' });
+  const drum = (cx, cy, R, roads, word, id, keyName) => {
+    const n = roads.length, t = kb % n, lit = t === 0;
+    el('circle', { cx, cy, r: R + 4, class: 'drum' }, dsvg);
+    roads.forEach((p, k) => {
+      const ang = -Math.PI / 2 + 2 * Math.PI * (k - t) / n, x = cx + R * Math.cos(ang), y = cy + R * Math.sin(ang);
+      el('line', { x1: cx, y1: cy, x2: fx(x), y2: fx(y), class: k === 0 ? 'line0' : 'edge' }, dsvg);
+      if (k === 0) el('circle', { cx: fx(cx + (R - 26) * Math.cos(ang)), cy: fx(cy + (R - 26) * Math.sin(ang)), r: 5, class: 'p0', 'data-pin': id }, dsvg);
+      roadGlyph(dsvg, p, x, y, 1.15);
+    });
+    el('circle', { cx, cy, r: 4, class: 'hub' }, dsvg);
+    // the comb at the top plays when the pin comes under it
+    el('polygon', { points: `${cx - 9},${cy - R - 30} ${cx + 9},${cy - R - 30} ${cx},${cy - R - 18}`, class: 'comb' + (lit ? ' lit' : ''), id }, dsvg);
+    if (lit) tx(dsvg, cx + 15, cy - R - 19, word, 'mid', { 'font-size': 17, 'data-plays': word });
+    tx(dsvg, cx, cy + R + 34, keyName, 'tiny', { 'text-anchor': 'middle' });
+  };
+  drum(118, 120, 62, drumRoads(a0, boardOne, 3), 'fizz', 'comb3', 'o turn on: three');
+  drum(360, 120, 78, drumRoads(b0, boardTwo, 5), 'buzz', 'comb5', "t the ring's turn: five");
+
+  // the (3,5) torus: rows the three-beat (2 0 1), columns the five-beat; one diagonal step a tick, wrapping;
+  // the walk so far drawn, closing on itself at 15
+  const cw = 76, ch = 52, ox = 40, oy = 26, tw = ox + 5 * cw + 30, th = oy + 3 * ch + 34;
+  const tsvg = svgIn(col, tw, th, { id: 'torus' });
+  const cellXY = k => [ox + (k % 5) * cw + cw / 2, oy + SEED.ORD.indexOf(k % 3) * ch + ch / 2];
+  el('clipPath', { id: 'tclip' }, tsvg).appendChild(el('rect', { x: ox, y: oy, width: 5 * cw, height: 3 * ch }));
+  for (let k = 1; k <= 15; k++) {
+    const [x, y] = cellXY(k), g = el('g', { 'data-cell': k }, tsvg);
+    el('rect', { x: fx(x - cw / 2 + 2), y: fx(y - ch / 2 + 2), width: cw - 4, height: ch - 4, rx: 3, class: 'd' + (k % 3) }, g);
+    tx(g, fx(x + cw / 2 - 8), fx(y - ch / 2 + 18), String(k), 'key', { 'font-size': 14, 'text-anchor': 'end' });
+  }
+  const path = el('g', { 'clip-path': 'url(#tclip)', id: 'walk' }, tsvg);
+  for (let k = 1; k <= cnt; k++) {
+    const [x1, y1] = cellXY(k - 1), [x2, y2] = cellXY(k);
+    el('line', { x1, y1, x2: x1 + cw, y2: y1 + ch, class: 'walk' }, path);
+    if (x2 !== x1 + cw || y2 !== y1 + ch) el('line', { x1: x2 - cw, y1: y2 - ch, x2, y2, class: 'walk' }, path);
+  }
+  for (let k = 1; k <= 15; k++) { const [x, y] = cellXY(k); el('circle', { cx: x, cy: y, r: k <= cnt ? 4 : 2.5, class: k <= cnt ? 'dot' : 'edge' }, tsvg); }
+  { const [x, y] = cellXY(kb); frameAt(tsvg, x, y, cw, ch, { 'data-now': cnt }); }
+  [2, 0, 1].forEach((v, i) => tx(tsvg, ox - 14, oy + i * ch + ch / 2 + 6, String(v), 'key', { 'text-anchor': 'middle', fill: `var(--g${v})` }));
+  [0, 1, 2, 3, 4].forEach(c => tx(tsvg, ox + c * cw + cw / 2, oy - 9, String(c), 'tiny', { 'text-anchor': 'middle' }));
+  tx(tsvg, ox, oy + 3 * ch + 24, 'the torus: the count mod 3 by the count mod 5');
+
+  // the fifteen-gon: the pair of roads at each beat, board one over board two; the fizzes a pentagon, the buzzes a triangle
+  const gw = 520, gh = 548, gx = 260, gy = 262, GR = 196;
+  const gsvg = svgIn(row, gw, gh, { id: 'gon' });
+  const vat = (k, r = GR) => { const ang = -Math.PI / 2 + 2 * Math.PI * k / 15; return [gx + r * Math.cos(ang), gy + r * Math.sin(ang)]; };
+  el('polygon', { points: gon.map((_, k) => vat(k).map(fx).join(',')).join(' '), class: 'edge' }, gsvg);
+  el('polygon', { points: [0, 3, 6, 9, 12].map(k => vat(k).map(fx).join(',')).join(' '), class: 'line0' }, gsvg);
+  el('polygon', { points: [0, 5, 10].map(k => vat(k).map(fx).join(',')).join(' '), class: 'lineg' }, gsvg);
+  tx(gsvg, gx, gy - 4, 'fizz', 'tiny', { 'text-anchor': 'middle', fill: 'var(--g0)', 'font-size': 13 });
+  tx(gsvg, gx, gy + 15, 'buzz', 'tiny', { 'text-anchor': 'middle', 'font-size': 13 });
+  gon.forEach(([x, y], k) => {
+    const [vx, vy] = vat(k), g = el('g', { 'data-vertex': k }, gsvg);
+    roadGlyph(g, x, vx, vy - 14, 1.2);
+    roadGlyph(g, y, vx, vy + 14, 1.2);
+    const [lx, ly] = vat(k, GR + 44);
+    tx(gsvg, fx(lx), fx(ly + 4), String(countAt(k)), 'tiny', { 'text-anchor': 'middle' });
+  });
+  { const [vx, vy] = vat(0); tx(gsvg, vx - 30, vy - 9, 'o', 'tiny', { 'text-anchor': 'end' }); tx(gsvg, vx - 30, vy + 19, 't', 'tiny', { 'text-anchor': 'end' }); }
+  { const [vx, vy] = vat(kb); frameAt(gsvg, vx, vy, GLW * 1.2 + 8, 2 * GLH * 1.2 + 12, { 'data-now': kb }); }
+  tx(gsvg, gx, gh - 6, `fifteen-gon ${st.gon + 1} of ${TWO_BOARDS.gons.length}`, 'tiny', { 'text-anchor': 'middle', id: 'gonof' });
+}
+
+// ---- c: gears
+function gearShape(parent, cx, cy, r, turn, at) {
+  const g = el('g', Object.assign({ 'data-turn': turn }, at || {}), parent);
+  const base = -90 + 120 * turn, pts = [];
+  const P = (ang, rad) => { const t = ang * Math.PI / 180; return `${fx(cx + rad * Math.cos(t))},${fx(cy + rad * Math.sin(t))}`; };
+  for (let j = 0; j < 3; j++) {
+    const c = base + 120 * j;
+    pts.push(P(c - 60, r * 0.74), P(c - 20, r * 0.74), P(c - 11, r), P(c + 11, r), P(c + 20, r * 0.74), P(c + 60, r * 0.74));
+  }
+  el('polygon', { points: pts.join(' '), class: 'd' + turn }, g);
+  el('circle', { cx: fx(cx), cy: fx(cy), r: fx(r * 0.74), class: 'd' + turn }, g);
+  const t0 = base * Math.PI / 180;
+  el('circle', { cx: fx(cx + (r - 8) * Math.cos(t0)), cy: fx(cy + (r - 8) * Math.sin(t0)), r: 4.5, class: 'p' + turn }, g);
+  el('circle', { cx: fx(cx), cy: fx(cy), r: 5, class: 'hub' }, g);
+  return g;
+}
+// the gears round a circle: meshed neighbours touching, belted ones a band apart (centre distances in gear radii)
+const MESH_D = 1.8, BELT_D = 2.5;
+function loopLayout(loop) {
+  const d = loop.map(l => (l.k === 'm' ? MESH_D : BELT_D)), n = d.length;
+  const sumAt = R => d.reduce((acc, di) => acc + 2 * Math.asin(Math.min(1, di / (2 * R))), 0);
+  let lo = Math.max(...d) / 2, hi = d.reduce((a, b) => a + b, 0);
+  if (sumAt(lo) < 2 * Math.PI) {
+    const R = Math.max(...d) / (2 * Math.sin(Math.PI / n));
+    return { R, ang: d.map((_, i) => -Math.PI / 2 + 2 * Math.PI * i / n) };
+  }
+  for (let it = 0; it < 80; it++) { const mid = (lo + hi) / 2; if (sumAt(mid) > 2 * Math.PI) lo = mid; else hi = mid; }
+  const R = (lo + hi) / 2, ang = [-Math.PI / 2];
+  for (let i = 0; i + 1 < n; i++) ang.push(ang[i] + 2 * Math.asin(d[i] / (2 * R)));
+  return { R, ang };
+}
+function drawGears() {
+  const loop = parseLoop(st.loop), n = loop.length, verdict = verdictOf(loop), fits = fitsOf(loop);
+  const x0 = shownTurn(loop, st.kc), ch = chainOf(loop, x0);
+  const wrap = panel('the pass turns free, a flip locks, a turn jams');
+  // a belt in a triangle bows out past the third gear; in a longer loop it runs nearly straight
+  const lay = loopLayout(loop), rg = Math.min(76, 196 / (lay.R + 1)), RL = lay.R * rg, rb = rg * 0.74, bulge = (n === 3 ? 1.7 : 0.4) * rb;
+  const gp = i => [RL * Math.cos(lay.ang[i]), RL * Math.sin(lay.ang[i])];
+  // each link: its two gears, the outward normal at its middle, its chip and its word
+  const links = loop.map((l, i) => {
+    const [px, py] = gp(i), [qx, qy] = gp((i + 1) % n), mx = (px + qx) / 2, my = (py + qy) / 2;
+    let ox = mx, oy = my, od = Math.hypot(ox, oy);
+    if (od < 1e-6) { const d = Math.hypot(qx - px, qy - py); ox = -(qy - py) / d; oy = (qx - px) / d; od = 1; }
+    ox /= od; oy /= od;
+    const reach = l.k === 'b' ? rb + bulge / 2 + 22 : rg * 0.5 + 22;
+    return { l, i, px, py, qx, qy, mx, my, ox, oy, kx: mx + ox * reach, ky: my + oy * reach };
+  });
+  // the box round it all, so the loop sits whole with the verdict under it
+  const xs = [], ys = [];
+  for (let i = 0; i < n; i++) { const [x, y] = gp(i); xs.push(x - rg - 14, x + rg + 14); ys.push(y - rg - 14, y + rg + 14); }
+  links.forEach(k => { xs.push(k.kx - 60, k.kx + 60); ys.push(k.ky - 30, k.ky + 30); });
+  ys.push(gp(0)[1] - rg - 36);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  const W = Math.max(480, maxX - minX + 20), H = maxY - minY + 110, sx = (W - (maxX - minX)) / 2 - minX, sy = 10 - minY;
+  const svg = svgIn(wrap, W, H, { id: 'loop' }), lg = el('g', { transform: `translate(${fx(sx)},${fx(sy)})` }, svg);
+  // a belt an open band, bowed out of the loop; a mesh the teeth touching
+  links.forEach(k => {
+    if (k.l.k !== 'b') return;
+    const broken = k.i === n - 1 && verdict === 'jammed', g = el('g', { 'data-band': k.i, 'data-kind': 'b' }, lg);
+    [1, -1].forEach(s => {
+      const a = [k.px + k.ox * s * rb, k.py + k.oy * s * rb], b = [k.qx + k.ox * s * rb, k.qy + k.oy * s * rb];
+      const c = [k.mx + k.ox * (s * rb + bulge), k.my + k.oy * (s * rb + bulge)];
+      el('path', { d: `M ${fx(a[0])} ${fx(a[1])} Q ${fx(c[0])} ${fx(c[1])} ${fx(b[0])} ${fx(b[1])}`, class: 'band' + (broken ? ' broken' : '') }, g);
+    });
+  });
+  ch.turns.forEach((t, i) => { const [x, y] = gp(i); gearShape(lg, x, y, rg, t, { 'data-gear': i }); });
+  links.forEach(k => {
+    if (k.l.k === 'm' && k.i === n - 1 && verdict === 'jammed') {
+      el('circle', { cx: fx(k.mx), cy: fx(k.my), r: fx(rg * 0.34), class: 'band broken', 'data-band': k.i }, lg).classList.add('broken');
+    }
+    const cg = el('g', { 'data-link': k.i }, lg);
+    el('rect', { x: fx(k.kx - 13), y: fx(k.ky - 13), width: 26, height: 26, rx: 4, class: 'd' + k.l.b }, cg);
+    tx(cg, fx(k.kx), fx(k.ky + 5), String(k.l.b), 'key', { 'text-anchor': 'middle' });
+    const side = Math.abs(k.ox) < 0.4 ? 0 : Math.sign(k.ox);
+    tx(cg, fx(k.kx + (side ? side * 20 : 0)), fx(k.ky + (side ? 4 : k.oy > 0 ? 30 : -20)), k.l.k === 'm' ? 'mesh' : 'belt', 'tiny',
+      { 'text-anchor': side > 0 ? 'start' : side < 0 ? 'end' : 'middle', 'font-size': 10 });
+    if (k.i === st.sel) frameAt(cg, k.kx, k.ky, 32, 32, { 'data-sel': k.i });
+  });
+  if (verdict === 'jammed') {
+    // what the last link asks of gear 0: a tooth that cannot be there too
+    const [x, y] = gp(0), t0 = (-90 + 120 * ch.back) * Math.PI / 180;
+    el('circle', { cx: fx(x + (rg - 8) * Math.cos(t0)), cy: fx(y + (rg - 8) * Math.sin(t0)), r: 6, class: 'p' + ch.back, 'fill-opacity': 0, 'stroke-width': 2.5, 'data-asks': ch.back }, lg);
+  }
+  // the motor turns gear 0
+  { const [x, y] = gp(0), rr = rg + 10, a1 = -125 * Math.PI / 180, a2 = -55 * Math.PI / 180;
+    el('path', { d: `M ${fx(x + rr * Math.cos(a1))} ${fx(y + rr * Math.sin(a1))} A ${fx(rr)} ${fx(rr)} 0 0 1 ${fx(x + rr * Math.cos(a2))} ${fx(y + rr * Math.sin(a2))}`, class: 'edge', 'stroke-width': 3, opacity: 0.9 }, lg);
+    el('polygon', { points: [[0, -5], [9, 0], [0, 5]].map(([u, v]) => { const c = Math.cos(a2 + Math.PI / 2), s2 = Math.sin(a2 + Math.PI / 2); return `${fx(x + rr * Math.cos(a2) + u * c - v * s2)},${fx(y + rr * Math.sin(a2) + u * s2 + v * c)}`; }).join(' '), class: 'edge', fill: 'var(--grey)', opacity: 0.9 }, lg);
+    tx(lg, fx(x), fx(y - rr - 10), verdict === 'free' ? 'motor' : 'motor stalls', 'tiny', { 'text-anchor': 'middle' }); }
+  // the verdict, with the number of turns that fit beside it
+  const vx = W / 2, vy = H - 30;
+  tx(svg, vx - 10, vy, verdict, 'mid', { 'text-anchor': 'end', 'font-size': 26, id: 'verdict' });
+  tx(svg, vx + 6, vy + 10, String(fits.length), 'huge', { 'font-size': 64, id: 'solutions' });
+
+  // the side: the loop as one of the six, and the brute force over the motor's three turns
+  const side = panel('');
+  const ssvg = svgIn(side, 360, 440, { id: 'side' });
+  tx(ssvg, 0, 14, 'round the loop, one of the six');
+  const g = loopTable(loop), { a, b } = loopAB(g), yOf = v => 46 + SEED.ORD.indexOf(v) * 36;
+  [2, 0, 1].forEach(v => {
+    const fixed = g[v] === v;
+    el('line', { x1: 34, y1: yOf(v), x2: 126, y2: yOf(g[v]), class: fixed ? 'hand' : 'edge', 'stroke-width': fixed ? 2.5 : 1.8, 'data-fixed': fixed ? 1 : 0 }, ssvg);
+  });
+  [2, 0, 1].forEach(v => { el('circle', { cx: 26, cy: yOf(v), r: 7, class: 'p' + v }, ssvg); el('circle', { cx: 134, cy: yOf(v), r: 7, class: 'p' + v }, ssvg); });
+  tx(ssvg, 162, 58, `x → ${a === 1 ? '' : a}x${b ? ' + ' + b : ''}`, 'key', { 'font-size': 17 });
+  tx(ssvg, 162, 82, KIND[verdict], 'tiny', { 'font-size': 13 });
+  tx(ssvg, 162, 104, `${SOLUTIONS[verdict]} ${SOLUTIONS[verdict] === 1 ? 'turn holds' : 'turns hold'}`, 'tiny', { 'font-size': 13 });
+  // rows: the motor at 2, 0, 1; along each, every gear forced; the last cell what the loop sends back
+  const y = 196, cs = Math.min(32, 250 / (n + 1)), gx = 34;
+  tx(ssvg, 0, y - 30, 'the motor at each turn, every gear forced');
+  for (let i = 0; i < n; i++) tx(ssvg, gx + i * cs + cs / 2 - 1.5, y - 8, String(i), 'tiny', { 'text-anchor': 'middle', 'font-size': 10 });
+  tx(ssvg, gx + n * cs + 10 + cs / 2, y - 8, 'back', 'tiny', { 'text-anchor': 'middle', 'font-size': 10 });
+  [2, 0, 1].forEach((m0, r) => {
+    const c = chainOf(loop, m0), fit = c.back === m0, ry = y + r * (cs + 10);
+    const rowG = el('g', { 'data-row': m0, 'data-fit': fit ? 1 : 0, class: fit ? '' : 'dim' }, ssvg);
+    c.turns.forEach((t, i) => tritCell(rowG, gx + i * cs, ry, t, cs - 3));
+    tritCell(rowG, gx + n * cs + 10, ry, c.back, cs - 3);
+    if (m0 === x0) el('rect', { x: gx - 4, y: ry - 4, width: n * cs + 10 + cs + 5, height: cs + 5, rx: 5, class: 'frame', 'data-now': m0 }, ssvg);
+  });
+}
+
+// ---- drawing, keys, play
+const KEYS_TEXT = {
+  a: 'q t f m d o s  backspace  left right  space  end  [ ]',
+  b: 'left right  up down  space  end  [ ]',
+  c: 'm b  0 1 2  left right  up down  backspace  space  end  [ ]',
+};
+function draw() {
+  mainEl.textContent = '';
+  document.querySelectorAll('#bar .tab').forEach(b => b.classList.toggle('on', b.dataset.tab === st.tab));
+  keysEl.textContent = KEYS_TEXT[st.tab];
+  if (st.tab === 'a') drawCompiler();
+  if (st.tab === 'b') drawFizz();
+  if (st.tab === 'c') drawGears();
+  mainEl.dataset.playing = playing ? 1 : 0;
+  const h = '#' + enc(st);
+  if (location.hash !== h) history.replaceState(null, '', h);
+}
+function stop() { playing = false; if (timer) clearInterval(timer); timer = null; }
+function togglePlay() {
+  if (playing) { stop(); draw(); return; }
+  playing = true;
+  timer = setInterval(() => { st = advance(st, 1); draw(); }, 650);
+  draw();
+}
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === ' ') { togglePlay(); e.preventDefault(); return; }
+  const nx = press(st, e.key);
+  if (nx === st) return;
+  e.preventDefault();
+  if (nx.tab !== st.tab || e.key === 'End') stop();
+  st = nx;
+  draw();
+});
+mainEl.addEventListener('click', e => {
+  const t = e.target.closest('[data-move],[data-at],[data-link],[data-count]');
+  if (!t) return;
+  if (t.dataset.move) st = press(st, t.dataset.move);
+  else if (t.dataset.at !== undefined) { const i = +t.dataset.at; st = Object.assign({}, st, { w: st.w.slice(0, i) + st.w.slice(i + 1), ka: 0 }); }
+  else if (t.dataset.link !== undefined) { const i = +t.dataset.link; st = i === st.sel ? press(st, String((parseLoop(st.loop)[i].b + 1) % 3)) : Object.assign({}, st, { sel: i }); }
+  else if (t.dataset.count !== undefined) st = Object.assign({}, st, { kb: +t.dataset.count % 15 });
+  draw();
+});
+document.querySelectorAll('#bar .tab').forEach(b => b.addEventListener('click', () => { stop(); st = Object.assign({}, st, { tab: b.dataset.tab }); draw(); }));
+window.addEventListener('hashchange', () => { stop(); st = dec(location.hash); draw(); });
+window.addEventListener('resize', () => draw());
+draw();
+
+// ---- ?selftest: the page presses its own keys and clicks, then reads what it drew
+if (location.search.includes('selftest')) {
+  const saved = location.hash, out = [];
+  const ok = (c, s) => out.push((c ? 'ok   ' : 'FAIL ') + s);
+  const key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+  const click = node => node.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  const q = s => mainEl.querySelector(s), qa = s => [...mainEl.querySelectorAll(s)];
+  const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+  const hashOk = () => same(dec(location.hash), st) && location.hash === '#' + enc(st);
+  try {
+    for (let i = 0; i < 3 && st.tab !== 'a'; i++) key('[');
+    key('End');
+    let ck = clockOf(st.w);
+    ok(st.tab === 'a' && st.w === 'qt' && qa('[data-at]').length === 2, 'a: end gives the word qt, two tiles');
+    ok(q('#period').textContent === '12' && ck.period === 12, 'a: qt has period 12');
+    ok(qa('#clocks [data-road]').length === 81 && qa('#clocks .cyc').length === ck.cycles.length, `a: 81 roads on ${ck.cycles.length} cycles`);
+    ok(same([...qa('[data-a]'), ...qa('[data-z]')].map(e => +e.dataset.trit), ck.code), 'a: the twenty trits drawn are the machine code');
+    ok(q('[data-period="12"] [data-now]') !== null && !q('[data-period="15"] [data-now]'), 'a: the period chip lit, 15 a hole');
+    key('Backspace');
+    ok(st.w === 'q' && q('#period').textContent === '4' && qa('#clocks .cyc').length === 21, 'a: backspace leaves q: period 4, 21 cycles');
+    click(q('[data-move="t"]'));
+    ok(st.w === 'qt' && q('#period').textContent === '12', 'a: a click on t adds the ring\'s turn');
+    key('ArrowRight'); key('ArrowRight');
+    ck = clockOf(st.w);
+    const nowRoads = qa('#clocks [data-now]').map(e => e.dataset.now).sort().join();
+    const want = ck.cycles.filter(c => c.length > 1).map(c => SEED.roadCode(SEED.ROADS[c[2 % c.length]])).sort().join();
+    ok(st.ka === 2 && nowRoads === want, 'a: two ticks on, every hand two roads round');
+    const road = SEED.ROADS[ck.cycles[0][0]], two = mapApply(ck.mp, mapApply(ck.mp, road));
+    ok(SEED.roadCode(two) === SEED.roadCode(SEED.ROADS[ck.cycles[0][2]]), 'a: the hand stands where the map sends its road twice');
+    key('d');
+    ok(st.w === 'qtd' && st.ka === 0 && q('#period').textContent === String(clockOf('qtd').period), `a: qtd has period ${clockOf('qtd').period}`);
+    click(q('[data-at="0"]'));
+    ok(st.w === 'td' && q('#period').textContent === '8', 'a: a click on the word drops that move: td, period 8');
+    ok(hashOk(), 'a: the hash holds the word and the tick');
+    key('End');
+    ok(st.w === 'qt' && st.ka === 0, 'a: end resets');
+
+    key(']');
+    key('End');
+    ok(st.tab === 'b' && qa('#strip [data-count]').length === 15 && qa('#torus [data-cell]').length === 15 && qa('#gon [data-vertex]').length === 15, 'b: 15 beats, 15 torus cells, a fifteen-gon');
+    ok(same(qa('#strip [data-count]').map(e => e.textContent), COUNT), 'b: the count reads 1 2 fizz 4 buzz ... fizzbuzz');
+    ok(q('#strip [data-now]').dataset.now === '15' && q('#comb3.lit') && q('#comb5.lit'), 'b: at home both pins are under the comb: fizzbuzz');
+    key('ArrowRight');
+    ok(q('#strip [data-now]').dataset.now === '1' && !q('#comb3.lit') && !q('#comb5.lit'), 'b: one tick on, 1, no pin plays');
+    key('ArrowRight'); key('ArrowRight');
+    ok(q('#strip [data-now]').dataset.now === '3' && q('#comb3.lit') && !q('#comb5.lit') && q('[data-plays="fizz"]'), 'b: at 3 the drum of three plays fizz');
+    key('ArrowRight'); key('ArrowRight');
+    ok(q('#strip [data-now]').dataset.now === '5' && q('#comb5.lit') && !q('#comb3.lit'), 'b: at 5 the drum of five plays buzz');
+    ok(q('#torus [data-now]').dataset.now === '5' && q('#gon [data-now]').dataset.now === '5', 'b: the torus and the fifteen-gon stand at 5');
+    const v5 = q('#gon [data-vertex="5"]'), pr = TWO_BOARDS.gons[0][5];
+    ok(v5.children[0].dataset.road === SEED.roadCode(pr[0]) && v5.children[1].dataset.road === SEED.roadCode(pr[1]), 'b: vertex 5 holds turn on 5 times and the ring\'s turn 5 times');
+    key(' ');
+    ok(playing && mainEl.dataset.playing === '1', 'b: space plays');
+    key(' ');
+    ok(!playing && mainEl.dataset.playing === '0', 'b: space pauses');
+    key('ArrowDown');
+    ok(st.gon === 1 && q('#gonof').textContent === 'fifteen-gon 2 of 432' && q('#gon [data-vertex="0"]').children[1].dataset.road === SEED.roadCode(TWO_BOARDS.gons[1][0][1]), 'b: down takes the next of the 432 fifteen-gons');
+    click(q('#strip [data-count="9"]'));
+    ok(st.kb === 9 && q('#comb3.lit'), 'b: a click on 9 goes there: fizz');
+    ok(hashOk(), 'b: the hash holds the tick and the fifteen-gon');
+    key('End');
+
+    key(']');
+    key('End');
+    ok(st.tab === 'c' && qa('#loop [data-gear]').length === 3 && q('#verdict').textContent === 'free' && q('#solutions').textContent === '3', 'c: end gives mesh mesh belt: free, 3');
+    key('ArrowUp');
+    ok(q('[data-gear="0"]').dataset.turn === '1' && q('[data-gear="1"]').dataset.turn === '2' && q('[data-gear="2"]').dataset.turn === '1', 'c: the motor one tooth on: the mesh turns the next the other way');
+    key('m');
+    ok(st.loop === 'm0m0b0m0' && st.sel === 3 && q('#verdict').textContent === 'locked' && q('#solutions').textContent === '1', 'c: m adds a mesh: three meshes lock, 1');
+    const turnsBefore = qa('[data-gear]').map(e => e.dataset.turn).join();
+    key('ArrowUp');
+    ok(qa('[data-gear]').map(e => e.dataset.turn).join() === turnsBefore, 'c: a locked motor stalls');
+    key('Backspace');
+    ok(st.loop === 'm0m0b0' && q('#verdict').textContent === 'free', 'c: backspace drops the chosen link');
+    key('1');
+    ok(st.loop === 'm0m0b1' && q('#verdict').textContent === 'jammed' && q('#solutions').textContent === '0' && q('[data-band="2"] .broken'), 'c: belt offset 1 jams: 0, the closing band broken');
+    ok(qa('#side [data-fit="1"]').length === 0 && qa('#side [data-fixed="1"]').length === 0, 'c: no motor turn fits, no fixed arrow');
+    key('ArrowLeft'); key('b');
+    const lp = parseLoop(st.loop);
+    ok(st.loop === 'm0m0b0b1' && q('#verdict').textContent === verdictOf(lp) && q('#solutions').textContent === String(fitsOf(lp).length), `c: b after link 1 adds a belt: ${verdictOf(lp)}, ${fitsOf(lp).length}`);
+    click(q('[data-link="0"]'));
+    ok(st.sel === 0 && q('[data-sel="0"]'), 'c: a click picks link 0');
+    click(q('[data-link="0"]'));
+    ok(st.loop.slice(0, 2) === 'm1' && q('#verdict').textContent === verdictOf(parseLoop(st.loop)), 'c: a click on the chosen link turns its offset');
+    const fx1 = qa('#side [data-fit="1"]').length, fixed = qa('#side [data-fixed="1"]').length, sol = +q('#solutions').textContent;
+    ok(fx1 === sol && fixed === sol && sol === SOLUTIONS[q('#verdict').textContent], 'c: fitting rows, fixed arrows and the count agree');
+    ok(hashOk(), 'c: the hash holds the loop, the link and the motor');
+    key('[');
+    ok(st.tab === 'b', '[ steps back a tab');
+    const back = dec('#' + enc(st));
+    ok(same(back, st) && same(dec(''), START) && same(dec('#tab=z&w=xx&kb=99&loop=q9'), START), 'the hash round-trips; a bad hash gives the start');
+  } catch (err) {
+    ok(false, 'threw: ' + err.message);
+  }
+  stop();
+  st = dec(saved);
+  draw();
+  const nOk = out.filter(s => s.startsWith('ok')).length, nBad = out.length - nOk;
+  testEl.textContent = out.join('\n') + '\n' + (nBad ? `${nOk} ok, ${nBad} FAIL` : `${nOk} ok`);
+}
+</script>
+</body>
+</html>

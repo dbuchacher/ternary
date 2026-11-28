@@ -1,0 +1,692 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>the ring of five</title>
+<!-- ring.html: the ring of five. a road closed is five stands round (the seat and its four); closing it gives the road
+     a turn and makes the 81 a field. every road drawn closed: five beads round a pentagon, the seat on top, clockwise
+     seat, could near, could far, done far, done near; the road runs clockwise from done far, the dashed edge closes it.
+     tabs: closed (the pentagon, steps on the edges, bends at the corners; t the turn; its ring of five; the 16 rings and
+     the hub), two roads (x and y, five points, the star every other one, its area in threes; t q f keep it, m s h turn
+     it over, w trades), nows (the 40 flat planes: the road's four as 3 x 3s, all 40 at the hub; 40 points and 40 lines
+     five-fold), planets (near and far, two numbers of the field of nine; q times i, o times 1 + i), compose (two
+     necklaces summed through each other: the lag grid, its sums, the answer; i the inverse, d the delay, w trades).
+     keys: arrows walk the 9 x 9 (rows done near then done far, columns could near then could far, 2 0 1, wrapping),
+     tab switches x and y, [ ] the tabs, end the start; the hash holds tab and place (#tab/x/y/which).
+     stands on seed.js: ringTurn, starArea, EIGHT, addR, scaleR, nearFar, gf9mul, neckOf, fromNeck, summedThrough,
+     stands5, arrivals, bends. ?selftest drives the keys and clicks; zgen/check_ring.js holds the rules. -->
+<link rel="stylesheet" href="seed.css">
+<style>
+  .cell { fill: var(--off); }
+  .hit { fill: transparent; }
+  .lab2 { font-size: 13px; fill: var(--grey); }
+  .tiny { font-size: 11px; fill: var(--grey); }
+  .dig { font-size: 13px; font-weight: 700; fill: var(--dark); pointer-events: none; }
+  .dig.big { font-size: 19px; }
+  .cellnum { font-size: 12px; fill: var(--ink); opacity: 0.55; pointer-events: none; }
+  .stepd { font-size: 15px; font-weight: 700; }
+  .huge { font-size: 136px; font-weight: 700; }
+  .free { font-size: 22px; }
+  .op { font-size: 26px; fill: var(--grey); }
+  .chev { fill: none; stroke: var(--bg); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .mark { fill: var(--grey); pointer-events: none; }
+  .cur2 { fill: none; stroke: var(--grey); stroke-width: 2; stroke-dasharray: 4 3; pointer-events: none; }
+  .latt { fill: var(--faint); }
+  .ink { fill: var(--ink); }
+  .pent { fill: none; stroke: var(--grey); stroke-width: 1.5; stroke-dasharray: 6 6; }
+  .web { fill: none; stroke: var(--faint); stroke-width: 1; }
+  .web.on { stroke: var(--hi); stroke-width: 2.4; }
+  .web.quarter { stroke: var(--grey); stroke-dasharray: 5 6; }
+  .rim { fill: none; stroke: var(--faint); stroke-dasharray: 2 6; }
+  .pt { fill: var(--grey); }
+  .hubdot { fill: var(--g0); }
+  .orbit { fill: none; stroke: var(--faint); stroke-width: 1.5; stroke-dasharray: 4 6; }
+  .lap { stroke: var(--grey); stroke-width: 1.3; opacity: 0.6; }
+  .arc { fill: none; stroke: var(--grey); stroke-width: 1.5; }
+  .arrowhead { fill: var(--grey); }
+  .rule { stroke: var(--grey); stroke-width: 1.5; }
+  .halo { paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; }
+  [data-pick] { cursor: pointer; }
+  main .note { flex-basis: 100%; max-width: none; }
+</style>
+</head>
+<body>
+<div id="bar"><a class="home" href="index.html">seed</a><h1>the ring of five</h1><div class="tabs"><button class="tab" data-tab="0">closed</button><button class="tab" data-tab="1">two roads</button><button class="tab" data-tab="2">nows</button><button class="tab" data-tab="3">planets</button><button class="tab" data-tab="4">compose</button></div><span class="keys"></span></div>
+<main></main>
+<div id="test"></div>
+<script src="seed.js"></script>
+<script>
+'use strict';
+// ---- rules
+// the codec, the 81 and every move come from seed.js; what follows lays them out and reads them
+const m3 = SEED.M, ORD = SEED.ORD, code = SEED.roadCode, roadOf = SEED.roadOf, ROADS = SEED.ROADS, EIGHT = SEED.EIGHT;
+const HUB = [0, 0, 0, 0], ONE = [2, 2, 2, 2], DELAY = [0, 1, 0, 0];
+const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+const same = (p, q) => code(p) === code(q);
+const isHub = p => same(p, HUB);
+const roadIndex = p => ((p[0] * 3 + p[1]) * 3 + p[2]) * 3 + p[3];
+const pos = v => ORD.indexOf(v);                                     // 2 0 1: high first, on every axis
+
+// the 9 x 9: the near stands pick the block (rows done near, columns could near), the far stands the cell in it
+const cellOf = p => [pos(p[1]) * 3 + pos(p[0]), pos(p[2]) * 3 + pos(p[3])];
+const roadAt = (r, c) => [ORD[r % 3], ORD[Math.floor(r / 3)], ORD[Math.floor(c / 3)], ORD[c % 3]];
+const ARROWS = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+const stepOnGrid = (p, d) => { const [r, c] = cellOf(p); return roadAt((r + d[0] + 9) % 9, (c + d[1] + 9) % 9); };
+
+// a road closed: its necklace (SEED.neckOf) clockwise from the seat on top; the road runs clockwise from done far,
+// and the edge from could far back to done far (edge 2) closes it
+const BEAD_NAMES = ['seat', 'could near', 'could far', 'done far', 'done near'];
+const BEAD_SHORT = ['seat', 'cn', 'cf', 'df', 'dn'];
+const STAND_SHORT = ['df', 'dn', 'seat', 'cn', 'cf'];                 // stands5's order
+const CLOSING = 2;
+const ringSteps = p => { const n = SEED.neckOf(p); return SEED.arrivals([...n, n[0]]); };      // edge k: bead k to bead k + 1
+const ringBends = p => { const n = SEED.neckOf(p); return SEED.bends([n[4], ...n, n[0]]); };   // at bead k
+const ringOf = p => { const out = [p]; for (let q = SEED.ringTurn(p); !same(q, p); q = SEED.ringTurn(q)) out.push(q); return out; };
+const RINGS = (() => {
+  const seen = new Set([code(HUB)]), out = [];
+  for (const p of ROADS) { if (seen.has(code(p))) continue; const o = ringOf(p); o.forEach(q => seen.add(code(q))); out.push(o); }
+  return out;
+})();
+const ringIndex = p => RINGS.findIndex(o => o.some(q => same(q, p)));   // -1: the hub, a ring of its own
+// the atlas: the 16 rings round a circle, each across from its flip (slot k and k + 8), the hub in the middle
+const ATLAS = (() => {
+  const first = [], flipped = [];
+  RINGS.forEach((o, i) => { if (first.includes(i) || flipped.includes(i)) return; first.push(i); flipped.push(ringIndex(EIGHT.flip(o[0]))); });
+  return [...first, ...flipped];
+})();
+
+// two roads: x the first road's stands, y the second's; the star takes the five points every other one
+const STAR = [0, 1, 2, 3, 4].map(k => (2 * k) % 5);                  // done far, seat, could far, done near, could near
+const MOVES = {
+  t: { name: 'the turn', f: SEED.ringTurn, keeps: true },
+  q: { name: 'the quarter', f: EIGHT.quarter, keeps: true },
+  f: { name: 'the flip', f: EIGHT.flip, keeps: true },
+  m: { name: 'the mirror', f: EIGHT.mirror, keeps: false },
+  s: { name: 'the shadow', f: EIGHT.shadow, keeps: false },
+  h: { name: 'a half flip', f: EIGHT.doneHalf, keeps: false },
+};
+const starPoints = (x, y) => { const a = SEED.stands5(x), b = SEED.stands5(y); return a.map((v, i) => [v, b[i]]); };
+
+// nows: a flat plane is nine roads closed under adding with no area between any two
+const span = (a, b) => { const out = []; for (const j of ORD) for (const i of ORD) out.push(SEED.addR(SEED.scaleR(i, a), SEED.scaleR(j, b))); return out; };
+const PLANES = (() => {
+  const seen = new Set(), out = [];
+  for (let u = 1; u < 81; u++) for (let v = u + 1; v < 81; v++) {
+    const a = ROADS[u], b = ROADS[v];
+    if (SEED.starArea(a, b)) continue;
+    const sp = span(a, b), key = sp.map(code).sort().join(' ');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (new Set(sp.map(code)).size === 9 && sp.every(p => sp.every(q => SEED.starArea(p, q) === 0))) out.push(key.split(' '));
+  }
+  return out;
+})();
+const planesOf = p => PLANES.filter(pl => pl.includes(code(p)));
+const partnerIn = (pl, a) => roadOf(pl.find(c => c !== code(HUB) && c !== code(a) && c !== code(EIGHT.flip(a))));
+// a plane as a 3 x 3: columns i, rows j (both 2 0 1), the cell i.a + j.b; the hub in the middle, a right of it
+const planeLayout = (pl, p) => { const a = isHub(p) ? roadOf(pl.find(c => c !== code(HUB))) : p; return span(a, partnerIn(pl, a)); };
+// the 40 by the turn's orbits: 8 rows of 5, each row one plane turned 0 to 4 times
+const PLANE_ROWS = (() => {
+  const seen = new Set(), out = [];
+  for (const pl of PLANES) {
+    if (seen.has(pl.join(' '))) continue;
+    let a = roadOf(pl.find(c => c !== code(HUB))), b = partnerIn(pl, a);
+    const row = [];
+    for (let j = 0; j < 5; j++) { const sp = span(a, b); seen.add(sp.map(code).sort().join(' ')); row.push(sp); a = SEED.ringTurn(a); b = SEED.ringTurn(b); }
+    out.push(row);
+  }
+  return out;
+})();
+// the mandala: the 80 up to the flip are 40 points, the planes 40 lines of four; the turn's orbits a fifth apart
+const pointOf = p => [code(p), code(EIGHT.flip(p))].sort()[0];
+const MANDALA = (() => {
+  const keys = [...new Set(ROADS.filter(p => !isHub(p)).map(pointOf))].sort(), angle = {}, orbits = [];
+  for (const k of keys) {
+    if (has(angle, k)) continue;
+    const o = []; let p = roadOf(k);
+    for (let j = 0; j < 5; j++) { o.push(pointOf(p)); p = SEED.ringTurn(p); }
+    o.forEach((c, j) => { angle[c] = -90 + 72 * j + 9 * orbits.length; });
+    orbits.push(o);
+  }
+  const lines = PLANES.map(pl => [...new Set(pl.filter(c => c !== code(HUB)).map(c => pointOf(roadOf(c))))].sort((u, v) => angle[u] - angle[v]));
+  return { keys, angle, orbits, lines };
+})();
+
+// planets: a road is two numbers of the field of nine, near = dn + i.cn, far = df + i.cf (SEED.nearFar)
+const fromNearFar = (near, far) => [far[0], near[0], near[1], far[1]];
+const timesOneI = p => { const z = SEED.nearFar(p); return fromNearFar(SEED.gf9mul(z.near, [1, 1]), SEED.gf9mul(z.far, [1, 1])); };
+const LAP8 = (() => { const out = [[1, 0]]; for (let k = 1; k < 8; k++) out.push(SEED.gf9mul(out[k - 1], [1, 1])); return out; })();
+const numCell = z => [pos(z[0]), pos(z[1])];                         // rows the plain part, columns the i part, 2 0 1
+const octagonOf = p => { const out = [p]; for (let q = timesOneI(p); !same(q, p); q = timesOneI(q)) out.push(q); return out; };
+const octagonFrom = p => { const o = octagonOf(p); let k = 0; o.forEach((q, i) => { if (roadIndex(q) < roadIndex(o[k])) k = i; }); return [...o.slice(k), ...o.slice(0, k)]; };
+
+// compose: row j of the lag grid is the second necklace turned j beads, times the first's bead j; column k sums to
+// bead k of the answer, read back from the seat with the level dropped (SEED.fromNeck)
+const lagGrid = (p, q) => { const a = SEED.neckOf(p), b = SEED.neckOf(q); return a.map((v, j) => [0, 1, 2, 3, 4].map(k => m3(v * b[(k - j + 5) % 5]))); };
+const lagSums = g => [0, 1, 2, 3, 4].map(k => m3(g.reduce((s, row) => s + row[k], 0)));
+const inverseOf = p => (isHub(p) ? null : (ROADS.find(q => same(SEED.summedThrough(p, q), ONE)) || null));
+
+// the state: a tab, two roads, which one the arrows move; the hash holds it whole
+const TABS = ['closed', 'two', 'nows', 'planets', 'compose'];
+const TWO_ROADS = ['two', 'compose'];
+const START = { tab: 0, x: [0, 1, 2, 2], y: [1, 2, 2, 0], sel: 0 };      // a pair whose star crosses itself cleanly
+const hashOf = s => [TABS[s.tab], code(s.x), code(s.y), s.sel ? 'y' : 'x'].join('/');
+function fromHash(h) {
+  const m = String(h || '').replace(/^#/, '').split('/'), road = c => (/^[012]{4}$/.test(c || '') ? roadOf(c) : null), t = TABS.indexOf(m[0]);
+  return { tab: t < 0 ? START.tab : t, x: road(m[1]) || START.x.slice(), y: road(m[2]) || START.y.slice(), sel: m[3] === 'y' ? 1 : 0 };
+}
+const moving = s => (TWO_ROADS.includes(TABS[s.tab]) && s.sel ? 'y' : 'x');
+// a key on a state: the next state, or null when the key does nothing here
+function press(s, key) {
+  const tab = TABS[s.tab], n = Object.assign({}, s), who = moving(s);
+  if (has(ARROWS, key)) { n[who] = stepOnGrid(s[who], ARROWS[key]); return n; }
+  if (key === 'End') return { tab: s.tab, x: START.x.slice(), y: START.y.slice(), sel: START.sel };
+  if (key === '[' || key === ']') { n.tab = (s.tab + (key === ']' ? 1 : TABS.length - 1)) % TABS.length; return n; }
+  if (key === 'Tab' && TWO_ROADS.includes(tab)) { n.sel = 1 - s.sel; return n; }
+  if (key === 't' && (tab === 'closed' || tab === 'nows')) { n.x = SEED.ringTurn(s.x); return n; }
+  if (tab === 'two' && has(MOVES, key)) { n.x = MOVES[key].f(s.x); n.y = MOVES[key].f(s.y); return n; }
+  if (key === 'w' && TWO_ROADS.includes(tab)) { n.x = s.y; n.y = s.x; return n; }
+  if (tab === 'planets' && key === 'q') { n.x = EIGHT.quarter(s.x); return n; }
+  if (tab === 'planets' && key === 'o') { n.x = timesOneI(s.x); return n; }
+  if (tab === 'compose' && key === 'i') { const v = inverseOf(s.x); if (!v) return null; n.y = v; return n; }
+  if (tab === 'compose' && key === 'd') { n.y = DELAY.slice(); return n; }
+  return null;
+}
+// a click on a drawn road: it becomes x or y (and on the two-road tabs the one the arrows move)
+function pick(s, role, c) { const n = Object.assign({}, s, { [role]: roadOf(c) }); if (TWO_ROADS.includes(TABS[s.tab])) n.sel = role === 'y' ? 1 : 0; return n; }
+// ---- the page
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, at, parent) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (parent) parent.appendChild(e); return e; };
+const put = (parent, x, y, s, cls, at) => { const e = el('text', Object.assign({ x, y, class: cls }, at || {}), parent); e.textContent = String(s); return e; };
+const svgOf = (w, h) => el('svg', { viewBox: `0 0 ${w} ${h}`, width: w, height: h });
+const around = (cx, cy, r, deg) => [cx + r * Math.cos(deg * Math.PI / 180), cy + r * Math.sin(deg * Math.PI / 180)];
+const CENTRE = { 'text-anchor': 'middle', 'dominant-baseline': 'central' };
+const RIGHT = { 'text-anchor': 'end', 'dominant-baseline': 'central' };
+const NECK_DEG = [0, 1, 2, 3, 4].map(k => -90 + 72 * k);
+const ease = u => (u < 0.5 ? 2 * u * u : 1 - 2 * (1 - u) * (1 - u));
+const DUR = 560;
+const NOTES = [
+  't: the done far comes round as the could far',
+  't q f keep the area, m s h turn it over',
+  'a now: nine roads, no area between any two',
+  'near = dn + i.cn, far = df + i.cf',
+  'every lag at once: 2222 is one, 0100 the turn',
+];
+const KEYS = [
+  'arrows · t turn · [ ] · end',
+  'arrows · tab x y · t q f m s h · w trade · [ ] · end',
+  'arrows · t turn · [ ] · end',
+  'arrows · q quarter · o times 1 + i · [ ] · end',
+  'arrows · tab x y · i inverse · d delay · w trade · [ ] · end',
+];
+let st = fromHash(location.hash), anim = null, NOANIM = false, trace = [];
+
+function panel(box, ...kids) { const d = document.createElement('div'); d.className = 'panel'; kids.forEach(k => d.appendChild(k)); box.appendChild(d); return d; }
+function arrowDef(svg, id) {
+  const m = el('marker', { id, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto' }, el('defs', {}, svg));
+  el('path', { d: 'M0,1 L10,5 L0,9 z', class: 'arrowhead' }, m);
+}
+// a road as a small closed ring: five beads by digit, the five steps on its edges
+function glyph(parent, cx, cy, r, p, at) {
+  const g = el('g', at || {}, parent), n = SEED.neckOf(p), P = NECK_DEG.map(a => around(cx, cy, r, a));
+  el('circle', { cx, cy, r: r * 1.25, class: 'hit' }, g);
+  ringSteps(p).forEach((s, k) => { const [x1, y1] = P[k], [x2, y2] = P[(k + 1) % 5]; el('line', { x1, y1, x2, y2, class: 'p' + s, 'stroke-width': Math.max(1.2, r / 10), 'stroke-linecap': 'round' }, g); });
+  n.forEach((v, k) => el('circle', { cx: P[k][0], cy: P[k][1], r: Math.max(2, r / 4.2), class: 'p' + v }, g));
+  return g;
+}
+// the 9 x 9 picker; o.fill colours a cell by a digit, o.marks dots some roads, o.active false greys the cursor
+function grid(role, cur, o) {
+  const cs = o.cs, gap = 4, side = 9 * cs + 2 * gap, top = o.title ? 22 : 0, svg = svgOf(side + 4, side + top + 4);
+  if (o.title) put(svg, 2, 14, o.title, 'lab');
+  const at = (r, c) => [2 + c * cs + Math.floor(c / 3) * gap, 2 + top + r * cs + Math.floor(r / 3) * gap];
+  for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) {
+    const p = roadAt(r, c), [X, Y] = at(r, c), f = o.fill ? o.fill(p) : null;
+    el('rect', { x: X + 1, y: Y + 1, width: cs - 2, height: cs - 2, rx: 2, class: f === null ? 'cell' : 'd' + f, 'data-pick': role + ':' + code(p) }, svg);
+    if (o.marks && o.marks.has(code(p))) el('circle', { cx: X + cs / 2, cy: Y + cs / 2, r: Math.max(2.5, cs / 7), class: 'mark' }, svg);
+  }
+  const [r, c] = cellOf(cur), [X, Y] = at(r, c);
+  el('rect', { x: X - 0.5, y: Y - 0.5, width: cs + 1, height: cs + 1, rx: 3, class: o.active === false ? 'cur2' : 'cur', 'data-cursor': role + ':' + code(cur) }, svg);
+  return svg;
+}
+
+// ---- a: closed
+function bigRing(g, cx, cy, R, p) {
+  const n = SEED.neckOf(p), P = NECK_DEG.map(a => around(cx, cy, R, a));
+  ringSteps(p).forEach((s, k) => {
+    const [x1, y1] = P[k], [x2, y2] = P[(k + 1) % 5], len = Math.hypot(x2 - x1, y2 - y1), dx = (x2 - x1) / len, dy = (y2 - y1) / len, mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+    el('line', Object.assign({ x1, y1, x2, y2, class: 'p' + s, 'stroke-width': 9, 'stroke-linecap': 'round', 'data-step': k }, k === CLOSING ? { 'stroke-dasharray': '16 12' } : {}), g);
+    el('polyline', { points: [[mx - 6 * dx - 7 * dy, my - 6 * dy + 7 * dx], [mx + 5 * dx, my + 5 * dy], [mx - 6 * dx + 7 * dy, my - 6 * dy - 7 * dx]].map(q => q.join(',')).join(' '), class: 'chev' }, g);
+    put(g, mx + (mx - cx) * 0.2, my + (my - cy) * 0.2, s, 'p' + s + ' stepd', CENTRE);
+  });
+  ringBends(p).forEach((b, k) => { const [bx, by] = around(cx, cy, R - 56, NECK_DEG[k]); el('circle', { cx: bx, cy: by, r: 13, class: 'p' + b, 'data-bend': k }, g); put(g, bx, by, b, 'dig', CENTRE); });
+  n.forEach((v, k) => { el('circle', { cx: P[k][0], cy: P[k][1], r: 26, class: 'p' + v, 'data-bead': k }, g); put(g, P[k][0], P[k][1], v, 'dig big', CENTRE); });
+}
+// the same road open: five stands in a row, four steps, and the fifth step that closes it, dashed, under
+function openRoad(svg, cx, y, p) {
+  const s = SEED.stands5(p), X = k => cx + (k - 2) * 66, close = SEED.arrivals([s[4], s[0]])[0];
+  SEED.arrivals(s).forEach((v, k) => el('line', { x1: X(k) + 16, y1: y, x2: X(k + 1) - 16, y2: y, class: 'p' + v, 'stroke-width': 6, 'stroke-linecap': 'round' }, svg));
+  el('path', { d: `M${X(4)},${y + 17} C${X(4)},${y + 64} ${X(0)},${y + 64} ${X(0)},${y + 17}`, class: 'p' + close, style: 'fill:none', 'stroke-width': 4, 'stroke-dasharray': '10 8' }, svg);
+  s.forEach((v, k) => { el('circle', { cx: X(k), cy: y, r: 15, class: 'p' + v, 'data-open': k }, svg); put(svg, X(k), y, v, 'dig', CENTRE); put(svg, X(k), y - 26, STAND_SHORT[k], 'tiny', CENTRE); });
+}
+function drawClosed(box) {
+  const x = st.x, ri = ringIndex(x);
+  // left: the 9 x 9, and under it the atlas, the 16 rings round the hub, each across from its flip
+  const at = svgOf(286, 322), ax = 143, ay = 172;
+  put(at, 2, 14, '16 rings and the hub', 'lab2');
+  ATLAS.forEach((ring, slot) => {
+    const [gx, gy] = around(ax, ay, 122, -90 + 22.5 * slot), rep = RINGS[ring][0];
+    glyph(at, gx, gy, 14, rep, { 'data-pick': 'x:' + code(rep), 'data-atlas': slot });
+    if (ring === ri) el('circle', { cx: gx, cy: gy, r: 22, class: 'cur', 'data-atlascur': slot }, at);
+  });
+  glyph(at, ax, ay, 14, HUB, { 'data-pick': 'x:0000', 'data-atlas': 'hub' });
+  if (ri < 0) el('circle', { cx: ax, cy: ay, r: 22, class: 'cur', 'data-atlascur': 'hub' }, at);
+  panel(box, grid('x', x, { cs: 30, marks: new Set(ringOf(x).map(code)) }), at);
+  // middle: the road closed, large, and the same road open under it
+  const cx = 270, cy = 262, R = 160, svg = svgOf(540, 612);
+  NECK_DEG.forEach((a, k) => {
+    const [bx, by] = around(cx, cy, R, a), side = Math.abs(bx - cx) > R * 0.5 && by < cy;
+    if (side) put(svg, bx + (bx > cx ? 36 : -36), by, BEAD_NAMES[k], 'lab2', { 'text-anchor': bx > cx ? 'start' : 'end', 'dominant-baseline': 'central' });
+    else put(svg, bx, by + (by < cy ? -46 : 46), BEAD_NAMES[k], 'lab2', CENTRE);
+  });
+  const turning = anim && anim.kind === 'turn';
+  bigRing(el('g', turning ? { 'data-spin': 'rot', 'data-deg': -72, 'data-cx': cx, 'data-cy': cy } : {}, svg), cx, cy, R, turning ? anim.from.x : x);
+  openRoad(svg, cx, 536, x);
+  panel(box, svg);
+  // right: its ring of five, the necklace read from each bead in turn, round and home
+  const sv = svgOf(420, 470), rx = 210, ry = 246, rr = 140;
+  arrowDef(sv, 'arr-a');
+  put(sv, 6, 16, 'its ring of five', 'lab2');
+  if (ri < 0) {
+    glyph(sv, rx, ry, 40, HUB, { 'data-pick': 'x:0000', 'data-ring5': '0000' });
+    el('circle', { cx: rx, cy: ry, r: 58, class: 'cur', 'data-ring5cur': '0000' }, sv);
+    put(sv, rx, ry + 80, 'the turn holds the hub', 'tiny', CENTRE);
+  } else RINGS[ri].forEach((q, k) => {
+    const [gx, gy] = around(rx, ry, rr, NECK_DEG[k]), [x1, y1] = around(rx, ry, rr, NECK_DEG[k] + 25), [x2, y2] = around(rx, ry, rr, NECK_DEG[k] + 47);
+    el('path', { d: `M${x1},${y1} A${rr},${rr} 0 0 1 ${x2},${y2}`, class: 'arc', 'marker-end': 'url(#arr-a)' }, sv);
+    glyph(sv, gx, gy, 40, q, { 'data-pick': 'x:' + code(q), 'data-ring5': code(q) });
+    if (same(q, x)) el('circle', { cx: gx, cy: gy, r: 57, class: 'cur', 'data-ring5cur': code(q) }, sv);
+    const [lx, ly] = around(rx, ry, rr - 76, NECK_DEG[k]);
+    put(sv, lx, ly, code(q), 'tiny', CENTRE);
+  });
+  panel(box, sv);
+}
+
+// ---- b: two roads
+function drawTwo(box) {
+  const x = st.x, y = st.y, area = SEED.starArea(x, y);
+  panel(box, grid('x', x, { cs: 22, title: 'x', fill: c => SEED.starArea(c, y), active: !st.sel }), grid('y', y, { cs: 22, title: 'y', fill: c => SEED.starArea(x, c), active: !!st.sel }));
+  const cx = 322, cy = 282, D = 172, svg = svgOf(610, 610), at = (a, b) => [cx + (pos(a) - 1) * D, cy + (pos(b) - 1) * D];
+  for (const a of ORD) for (const b of ORD) { const [px, py] = at(a, b); el('circle', { cx: px, cy: py, r: 3.5, class: 'latt' }, svg); }
+  ORD.forEach(v => { el('circle', { cx: at(v, 0)[0], cy: cy + 1.5 * D + 18, r: 7, class: 'p' + v }, svg); el('circle', { cx: cx - 1.5 * D - 18, cy: at(0, v)[1], r: 7, class: 'p' + v }, svg); });
+  put(svg, cx, cy + 1.5 * D + 46, 'x', 'lab', CENTRE); put(svg, cx - 1.5 * D - 46, cy, 'y', 'lab', CENTRE);
+  const pts = starPoints(x, y).map(([a, b]) => at(a, b)), path = ord => 'M' + ord.map(i => pts[i].join(',')).join(' L') + ' Z';
+  el('path', { d: path([0, 1, 2, 3, 4]), class: 'pent' }, svg);
+  el('path', { d: path(STAR), id: 'star', class: 'd' + area, style: `stroke:var(--g${area});stroke-width:3.5;stroke-linejoin:round;fill-opacity:0.85`, 'data-order': STAR.join(','), 'data-area': area }, svg);
+  const meet = {};
+  pts.forEach((q, i) => { const k = q.join(','); (meet[k] = meet[k] || []).push(i); });
+  Object.values(meet).forEach(ix => {
+    const [px, py] = pts[ix[0]], side = px < cx - 1 ? { 'text-anchor': 'end' } : px > cx + 1 ? {} : { 'text-anchor': 'middle' };
+    el('circle', { cx: px, cy: py, r: 7, class: 'ink', 'data-pt': ix.join(',') }, svg);
+    put(svg, px + (px < cx - 1 ? -12 : px > cx + 1 ? 12 : 0), py - 16, ix.map(i => STAND_SHORT[i]).join(' '), 'lab2 halo', side);
+  });
+  panel(box, svg);
+  // the area, large; what each move would make of it; the moves played; the two roads
+  const sv = svgOf(370, 560);
+  put(sv, 10, 18, 'area in threes', 'lab2');
+  put(sv, 14, 140, area, 'p' + area + ' huge', { id: 'area' });
+  if (!area) put(sv, 112, 104, 'order free', 'p0 free', { id: 'free' });
+  [...Object.keys(MOVES), 'w'].forEach((k, i) => {
+    const f = has(MOVES, k) ? MOVES[k].f : null, a2 = f ? SEED.starArea(f(x), f(y)) : SEED.starArea(y, x), yy = 190 + i * 30;
+    put(sv, 14, yy, k, 'lab', { 'dominant-baseline': 'central' });
+    put(sv, 38, yy, f ? MOVES[k].name : 'trade x y', 'lab2', { 'dominant-baseline': 'central' });
+    el('rect', { x: 168, y: yy - 11, width: 22, height: 22, rx: 3, class: 'd' + a2, 'data-would': k }, sv);
+    put(sv, 179, yy, a2, 'cellnum', CENTRE);
+    put(sv, 200, yy, f && MOVES[k].keeps ? 'kept' : 'turned over', 'tiny', { 'dominant-baseline': 'central' });
+  });
+  const tr = trace.length ? trace : [{ k: '', a: area }];
+  put(sv, 10, 418, 'played', 'lab2');
+  tr.forEach((t, i) => { const tx = 14 + i * 26; put(sv, tx + 11, 438, t.k || '·', 'tiny', CENTRE); el('rect', { x: tx, y: 448, width: 22, height: 22, rx: 3, class: 'd' + t.a }, sv); put(sv, tx + 11, 459, t.a, 'cellnum', CENTRE); });
+  glyph(sv, 64, 516, 26, x); put(sv, 108, 516, 'x ' + code(x), 'lab2', { 'dominant-baseline': 'central' });
+  glyph(sv, 230, 516, 26, y); put(sv, 274, 516, 'y ' + code(y), 'lab2', { 'dominant-baseline': 'central' });
+  panel(box, sv);
+}
+
+// ---- c: nows
+function drawPlane(svg, ox, oy, cs, lay, x, k) {
+  const g = el('g', { 'data-plane': k }, svg);
+  lay.forEach((p, n) => {
+    const X = ox + (n % 3) * cs, Y = oy + Math.floor(n / 3) * cs;
+    el('rect', { x: X + 1.5, y: Y + 1.5, width: cs - 3, height: cs - 3, rx: Math.min(6, cs / 6), class: 'cell' }, g);
+    glyph(g, X + cs / 2, Y + cs / 2, cs * 0.3, p, { 'data-pick': 'x:' + code(p), 'data-road': code(p) });
+    if (same(p, x)) el('rect', { x: X, y: Y, width: cs, height: cs, rx: Math.min(7, cs / 5), class: 'cur' }, g);
+  });
+}
+function drawMandala(svg, cx, cy, R, x) {
+  const me = isHub(x) ? null : pointOf(x), P = c => around(cx, cy, R, MANDALA.angle[c]);
+  const poly = ln => ln.map(c => P(c).map(v => v.toFixed(1)).join(',')).join(' ');
+  el('circle', { cx, cy, r: R, class: 'rim' }, svg);
+  MANDALA.lines.forEach((ln, k) => { if (!me || !ln.includes(me)) el('polygon', { points: poly(ln), class: 'web', 'data-line': k }, svg); });
+  const turning = anim && anim.kind === 'turn', from = turning ? anim.from.x : x, fm = isHub(from) ? null : pointOf(from);
+  const g = el('g', turning ? { 'data-spin': 'rot', 'data-deg': 72, 'data-cx': cx, 'data-cy': cy } : {}, svg);
+  if (fm) MANDALA.lines.forEach((ln, k) => { if (ln.includes(fm)) el('polygon', { points: poly(ln), class: 'web on', 'data-line': k }, g); });
+  MANDALA.keys.forEach(c => { const [px, py] = P(c); el('circle', { cx: px, cy: py, r: 5, class: 'pt', 'data-point': c, 'data-pick': 'x:' + c }, svg); });
+  if (fm) { const [px, py] = P(fm); el('circle', { cx: px, cy: py, r: 10, class: 'cur', 'data-me': fm }, g); }
+  if (me) { const [px, py] = around(cx, cy, R + 24, MANDALA.angle[me]); put(svg, px, py, code(x), 'tiny', CENTRE); }
+  el('circle', { cx, cy, r: 7, class: 'hubdot', 'data-pick': 'x:0000' }, svg);
+  if (!me) el('circle', { cx, cy, r: 13, class: 'cur' }, svg);
+}
+function drawNows(box) {
+  const x = st.x;
+  panel(box, grid('x', x, { cs: 24, fill: c => SEED.starArea(x, c) }));
+  if (isHub(x)) {
+    const cs = 24, pw = 3 * cs, svg = svgOf(5 * (pw + 16), 8 * (pw + 12) + 26);
+    put(svg, 0, 14, 'the hub is on all 40', 'lab2');
+    PLANE_ROWS.forEach((row, r) => row.forEach((lay, c) => drawPlane(svg, c * (pw + 16), 26 + r * (pw + 12), cs, lay, x, r * 5 + c)));
+    panel(box, svg);
+  } else {
+    const cs = 70, pw = 3 * cs, svg = svgOf(2 * pw + 48, 2 * pw + 76);
+    put(svg, 3, 14, 'its four flat planes', 'lab2');
+    planesOf(x).forEach((pl, k) => drawPlane(svg, 3 + (k % 2) * (pw + 40), 30 + Math.floor(k / 2) * (pw + 40), cs, planeLayout(pl, x), x, k));
+    panel(box, svg);
+  }
+  const R = 206, W = 2 * R + 80, sv = svgOf(W, W + 24);
+  drawMandala(sv, W / 2, W / 2, R, x);
+  put(sv, W / 2, W + 10, '40 points, 40 lines: four on each, four through each', 'tiny', CENTRE);
+  panel(box, sv);
+}
+
+// ---- d: planets
+function drawPlanets(box) {
+  const x = st.x, z = SEED.nearFar(x), cs = 90;
+  panel(box, grid('x', x, { cs: 22, marks: new Set(octagonOf(x).map(code)) }));
+  const sv = svgOf(62 + 6 * cs + 88 + 12, 3 * cs + 140);
+  arrowDef(sv, 'arr-d');
+  [['near', z.near, z.far, ['done near', 'could near'], 62], ['far', z.far, z.near, ['done far', 'could far'], 62 + 3 * cs + 88]].forEach(([nm, num, other, axes, ox]) => {
+    const oy = 58, pc = [ox + 1.5 * cs, oy + 1.5 * cs], cen = (r, c) => [ox + c * cs + cs / 2, oy + r * cs + cs / 2];
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+      const w = [ORD[r], ORD[c]], road = nm === 'near' ? fromNearFar(w, other) : fromNearFar(other, w);
+      el('rect', { x: ox + c * cs + 2, y: oy + r * cs + 2, width: cs - 4, height: cs - 4, rx: 6, class: 'cell', 'data-pick': 'x:' + code(road) }, sv);
+    }
+    ORD.forEach((v, i) => { el('circle', { cx: ox - 15, cy: oy + i * cs + cs / 2, r: 6, class: 'p' + v }, sv); el('circle', { cx: ox + i * cs + cs / 2, cy: oy - 15, r: 6, class: 'p' + v }, sv); });
+    put(sv, ox - 34, pc[1], axes[0], 'tiny', Object.assign({ transform: `rotate(-90 ${ox - 34} ${pc[1]})` }, CENTRE));
+    put(sv, pc[0], oy - 36, axes[1], 'tiny', CENTRE);
+    el('circle', { cx: pc[0], cy: pc[1], r: cs, class: 'orbit' }, sv);
+    el('circle', { cx: pc[0], cy: pc[1], r: cs * Math.SQRT2, class: 'orbit' }, sv);
+    LAP8.forEach((u, k) => {
+      const [x1, y1] = cen(...numCell(u)), [x2, y2] = cen(...numCell(LAP8[(k + 1) % 8])), len = Math.hypot(x2 - x1, y2 - y1), sh = 22 / len;
+      el('line', { x1: x1 + (x2 - x1) * sh, y1: y1 + (y2 - y1) * sh, x2: x2 - (x2 - x1) * sh, y2: y2 - (y2 - y1) * sh, class: 'lap', 'marker-end': 'url(#arr-d)' }, sv);
+    });
+    const moved = anim && (anim.kind === 'q' || anim.kind === 'o'), from = moved ? SEED.nearFar(anim.from.x)[nm] : num, [px, py] = cen(...numCell(from));
+    let spin = {};
+    if (moved && anim.kind === 'q') spin = { 'data-spin': 'rot', 'data-deg': -90, 'data-cx': pc[0], 'data-cy': pc[1] };
+    if (moved && anim.kind === 'o') { const [tx, ty] = cen(...numCell(num)); spin = { 'data-spin': 'move', 'data-dx': tx - px, 'data-dy': ty - py }; }
+    const g = el('g', spin, sv);
+    el('circle', { cx: px, cy: py, r: 21, class: 'cur' }, g);
+    el('circle', { cx: px, cy: py, r: 12, class: 'ink', 'data-planet': nm, 'data-cell': numCell(num).join(',') }, g);
+    put(sv, pc[0], oy + 3 * cs + 34, `${nm}  ${num[0]} + i.${num[1]}`, 'lab2', CENTRE);
+  });
+  panel(box, sv);
+  const s2 = svgOf(300, 440), ox = 150, oy = 214, Ro = 112;
+  put(s2, 4, 16, 'its lap of eight', 'lab2');
+  if (isHub(x)) {
+    glyph(s2, ox, oy, 26, HUB, { 'data-oct': '0000' });
+    el('circle', { cx: ox, cy: oy, r: 38, class: 'cur', 'data-octcur': '0000' }, s2);
+  } else {
+    const o = octagonFrom(x), at = k => around(ox, oy, Ro, -90 + 45 * k), me = o.findIndex(q => same(q, x));
+    el('polygon', { points: o.map((_, k) => at(k).join(',')).join(' '), class: 'web' }, s2);
+    el('polygon', { points: [0, 2, 4, 6].map(j => at((me + j) % 8).join(',')).join(' '), class: 'web quarter' }, s2);
+    o.forEach((q, k) => {
+      const [gx, gy] = at(k);
+      glyph(s2, gx, gy, 23, q, { 'data-pick': 'x:' + code(q), 'data-oct': code(q) });
+      if (k === me) el('circle', { cx: gx, cy: gy, r: 35, class: 'cur', 'data-octcur': code(q) }, s2);
+    });
+  }
+  if (isHub(x)) put(s2, ox, 290, 'times 1 + i holds the hub', 'tiny', CENTRE);
+  else { put(s2, ox, 384, 'o one corner on', 'tiny', CENTRE); put(s2, ox, 402, 'q two corners back, round the square', 'tiny', CENTRE); }
+  panel(box, s2);
+}
+
+// ---- e: compose
+function equation(svg, y, items) {           // [road, label, data] glyph op glyph op glyph
+  items.forEach((it, i) => {
+    const gx = 56 + i * 64;
+    if (typeof it === 'string') { put(svg, gx, y, it, 'op', CENTRE); return; }
+    const [p, lab, at] = it;
+    if (!p) { put(svg, gx, y, 'no inverse', 'lab2', CENTRE); return; }
+    glyph(svg, gx, y, 30, p, at || {});
+    put(svg, gx, y + 48, code(p), 'tiny', CENTRE); put(svg, gx, y + 63, lab, 'tiny', CENTRE);
+  });
+}
+function drawCompose(box) {
+  const x = st.x, y = st.y, r = SEED.summedThrough(x, y), lg = lagGrid(x, y), sums = lagSums(lg), a = SEED.neckOf(x), b = SEED.neckOf(y);
+  panel(box, grid('x', x, { cs: 20, title: 'x', active: !st.sel }), grid('y', y, { cs: 20, title: 'y', active: !!st.sel }));
+  const sv = svgOf(470, 668), gx = 150, gy = 196, cs = 46;
+  glyph(sv, 118, 74, 44, x); put(sv, 118, 140, 'x ' + code(x), 'lab2', CENTRE);
+  put(sv, 222, 74, 'summed through', 'tiny', CENTRE);
+  glyph(sv, 326, 74, 44, y); put(sv, 326, 140, 'y ' + code(y), 'lab2', CENTRE);
+  b.forEach((v, k) => el('circle', { cx: gx + k * cs + cs / 2, cy: gy - 20, r: 7, class: 'p' + v }, sv));
+  put(sv, gx - 16, gy - 20, 'y', 'tiny', RIGHT);
+  a.forEach((v, j) => { el('circle', { cx: gx - 18, cy: gy + j * cs + cs / 2, r: 7, class: 'p' + v }, sv); put(sv, gx - 34, gy + j * cs + cs / 2, 'x ' + BEAD_SHORT[j], 'tiny', RIGHT); });
+  lg.forEach((row, j) => row.forEach((v, k) => {
+    el('rect', { x: gx + k * cs + 1.5, y: gy + j * cs + 1.5, width: cs - 3, height: cs - 3, rx: 4, class: 'd' + v, 'data-lag': j + ',' + k }, sv);
+    put(sv, gx + k * cs + cs / 2, gy + j * cs + cs / 2, v, 'cellnum', CENTRE);
+  }));
+  const sy = gy + 5 * cs + 16;
+  el('line', { x1: gx, y1: sy - 8, x2: gx + 5 * cs, y2: sy - 8, class: 'rule' }, sv);
+  sums.forEach((v, k) => {
+    el('rect', { x: gx + k * cs + 1.5, y: sy, width: cs - 3, height: cs - 3, rx: 4, class: 'p' + v, 'data-sum': k }, sv);
+    put(sv, gx + k * cs + cs / 2, sy + cs / 2, v, 'dig', CENTRE);
+    put(sv, gx + k * cs + cs / 2, sy + cs + 12, BEAD_SHORT[k], 'tiny', CENTRE);
+  });
+  put(sv, gx - 18, sy + cs / 2, 'sums', 'tiny', RIGHT);
+  const rx = gx + 2.5 * cs, ry = sy + cs + 112;
+  el('line', { x1: rx, y1: sy + cs + 24, x2: rx, y2: ry - 60, class: 'rule' }, sv);
+  put(sv, rx - 10, sy + cs + 38, 'read from the seat,', 'tiny', RIGHT);
+  put(sv, rx - 10, sy + cs + 53, 'the level dropped', 'tiny', RIGHT);
+  glyph(sv, rx, ry, 44, r, { 'data-result': code(r) });
+  put(sv, rx + 64, ry, 'x ∗ y ' + code(r), 'lab2', { 'dominant-baseline': 'central' });
+  panel(box, sv);
+  // its inverse gives one; the delay is the turn; order free
+  const s2 = svgOf(350, 640), inv = inverseOf(r);
+  put(s2, 4, 16, 'the answer and its inverse make one', 'lab2');
+  equation(s2, 82, [[r, 'x ∗ y'], '∗', [inv, 'inverse', inv ? { 'data-inv': code(inv) } : {}], '=', [inv ? SEED.summedThrough(r, inv) : HUB, inv ? 'one' : 'the hub', { 'data-one': code(inv ? SEED.summedThrough(r, inv) : HUB) }]]);
+  put(s2, 4, 236, 'the delay is the turn', 'lab2');
+  equation(s2, 302, [[x, 'x'], '∗', [DELAY, 'delay'], '=', [SEED.summedThrough(x, DELAY), 'x turned', { 'data-delay': code(SEED.summedThrough(x, DELAY)), 'data-turned': code(SEED.ringTurn(x)) }]]);
+  put(s2, 4, 456, 'order free', 'lab2');
+  equation(s2, 522, [[y, 'y'], '∗', [x, 'x'], '=', [SEED.summedThrough(y, x), 'y ∗ x', { 'data-yx': code(SEED.summedThrough(y, x)) }]]);
+  panel(box, s2);
+}
+
+const DRAW = [drawClosed, drawTwo, drawNows, drawPlanets, drawCompose];
+function render() {
+  const box = document.querySelector('main');
+  box.textContent = '';
+  DRAW[st.tab](box);
+  const n = document.createElement('div'); n.className = 'note'; n.textContent = NOTES[st.tab]; box.appendChild(n);
+  document.querySelectorAll('#bar .tab').forEach(b => b.classList.toggle('on', +b.dataset.tab === st.tab));
+  document.querySelector('#bar .keys').textContent = KEYS[st.tab];
+}
+function commit(ns, k) {
+  const before = st;
+  st = ns;
+  if (TABS[st.tab] === 'two' && before.tab === st.tab && (has(MOVES, k) || k === 'w')) {
+    if (!trace.length) trace.push({ k: '', a: SEED.starArea(before.x, before.y) });
+    trace.push({ k, a: SEED.starArea(st.x, st.y) });
+    if (trace.length > 13) trace.shift();
+  } else if (!same(before.x, st.x) || !same(before.y, st.y)) trace = [];
+  const h = '#' + hashOf(st);
+  if (location.hash !== h) history.replaceState(null, '', h);
+  render();
+}
+function tick(now) {
+  if (!anim) return;
+  const u = Math.min(1, (now - anim.t0) / DUR);
+  if (u >= 1) { anim = null; render(); return; }
+  const e = ease(u);
+  document.querySelectorAll('[data-spin]').forEach(g => {
+    const d = g.dataset;
+    g.setAttribute('transform', d.spin === 'rot' ? `rotate(${d.deg * e} ${d.cx} ${d.cy})` : `translate(${d.dx * e} ${d.dy * e})`);
+  });
+  requestAnimationFrame(tick);
+}
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const ns = press(st, e.key);
+  if (!ns) return;
+  e.preventDefault();
+  const tab = TABS[st.tab];
+  const kind = e.key === 't' && (tab === 'closed' || tab === 'nows') ? 'turn' : tab === 'planets' && (e.key === 'q' || e.key === 'o') ? e.key : null;
+  anim = kind && !NOANIM ? { kind, from: st, t0: performance.now() } : null;
+  commit(ns, e.key);
+  if (anim) requestAnimationFrame(tick);
+});
+document.addEventListener('click', e => {
+  const tb = e.target.closest('#bar .tab');
+  if (tb) { anim = null; commit(Object.assign({}, st, { tab: +tb.dataset.tab }), 'tab'); return; }
+  const pk = e.target.closest('[data-pick]');
+  if (!pk) return;
+  const [role, c] = pk.getAttribute('data-pick').split(':');
+  anim = null;
+  commit(pick(st, role, c), 'pick');
+});
+window.addEventListener('hashchange', () => { const ns = fromHash(location.hash); if (hashOf(ns) !== hashOf(st)) { anim = null; trace = []; st = ns; render(); } });
+
+// ?selftest: the page drives its own keys and clicks and reads back what it drew
+function selftest() {
+  const out = [], ok = (name, c) => out.push((c ? 'ok   ' : 'FAIL ') + name);
+  const key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+  const click = e => { if (e) e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); return !!e; };
+  const one = s => document.querySelector(s), all = s => [...document.querySelectorAll(s)];
+  const digitOf = e => +(((e && e.getAttribute('class')) || '').match(/\b[pd]([012])\b/) || [0, -1])[1];
+  const hash0 = location.hash;
+  NOANIM = true;
+  try {
+    click(one('#bar .tab[data-tab="0"]')); key('End');
+    ok('the tab button and end: closed, at the start road', st.tab === 0 && same(st.x, START.x) && one('#bar .tab.on').dataset.tab === '0');
+    const beads = () => all('[data-bead]').sort((u, v) => u.dataset.bead - v.dataset.bead).map(digitOf).join('');
+    ok('five stands round, by digit, the seat on top at home', beads() === SEED.neckOf(st.x).join('') && digitOf(one('[data-bead="0"]')) === 0);
+    ok('five steps on the edges, five bends at the corners', all('[data-step]').map(digitOf).join('') === ringSteps(st.x).join('') && all('[data-bend]').map(digitOf).join('') === ringBends(st.x).join(''));
+    ok('the open road under it: five stands, the dashed fifth step closes it', all('[data-open]').map(digitOf).join('') === SEED.stands5(st.x).join(''));
+    const x0 = st.x.slice();
+    key('t');
+    ok('t turns it one place (seed.js ringturn), redrawn', same(st.x, SEED.ringTurn(x0)) && beads() === SEED.neckOf(st.x).join(''));
+    ok('the done far that fell off comes round as the could far', SEED.stands5(st.x)[4] === m3(SEED.stands5(x0)[0] - x0[2]) && digitOf(one('[data-bead="2"]')) === SEED.stands5(st.x)[4]);
+    ok('the ring of five moves on with it', one('[data-ring5cur]').getAttribute('data-ring5cur') === code(st.x));
+    for (let k = 0; k < 4; k++) key('t');
+    ok('five turns come home: order 5', same(st.x, x0));
+    const spun = () => (one('[data-spin]') ? one('[data-spin]').getAttribute('transform') || '' : 'none');
+    NOANIM = false; key('t'); tick(anim.t0 + DUR / 2);
+    const mid = spun(); tick(anim.t0 + DUR + 1);
+    ok('t played: the old ring turns a fifth back (half way at -36), then lands turned', /^rotate\(-36 /.test(mid) && !anim && spun() === 'none' && same(st.x, SEED.ringTurn(x0)) && beads() === SEED.neckOf(st.x).join(''));
+    NOANIM = true; for (let k = 0; k < 4; k++) key('t');
+    ok('its ring of five: five small pentagons, one ring', all('[data-ring5]').length === 5 && new Set(all('[data-ring5]').map(e => ringIndex(roadOf(e.dataset.ring5)))).size === 1);
+    ok('the atlas: the 16 rings and the hub, each once', all('[data-atlas]').length === 17 && new Set(all('[data-atlas]').map(e => ringIndex(roadOf(e.getAttribute('data-pick').slice(2))))).size === 17);
+    click(one('[data-atlas="5"]'));
+    ok('a click on the atlas picks that ring', ringIndex(st.x) === ATLAS[5] && one('[data-atlascur]').getAttribute('data-atlascur') === '5');
+    let c0 = cellOf(st.x);
+    key('ArrowRight');
+    let c1 = cellOf(st.x);
+    ok('right: one column on, wrapping', c1[0] === c0[0] && c1[1] === (c0[1] + 1) % 9);
+    key('ArrowUp'); c0 = c1; c1 = cellOf(st.x);
+    ok('up: one row up, wrapping', c1[1] === c0[1] && c1[0] === (c0[0] + 8) % 9);
+    click(one('[data-pick="x:2012"]'));
+    ok('a click on the 9 x 9 picks a road, the cursor on it, the hash holds it', code(st.x) === '2012' && one('[data-cursor]').getAttribute('data-cursor') === 'x:2012' && location.hash === '#' + hashOf(st));
+
+    key(']'); key('End');
+    ok('] two roads', st.tab === 1 && all('[data-cursor]').length === 2);
+    ok('the star every other one, its area in threes large', one('#star').getAttribute('data-order') === '0,2,4,1,3' && one('#area').textContent === String(SEED.starArea(st.x, st.y)) && SEED.starArea(st.x, st.y) !== 0);
+    ok('the grids: each cell the area that road would draw', all('[data-pick^="y:"]').every(e => digitOf(e) === SEED.starArea(st.x, roadOf(e.getAttribute('data-pick').slice(2)))));
+    for (const k of Object.keys(MOVES)) {
+      const a0 = SEED.starArea(st.x, st.y), x1 = st.x.slice(), y1 = st.y.slice();
+      key(k);
+      const a1 = SEED.starArea(st.x, st.y);
+      ok(`${k} ${MOVES[k].name} on both: the area ${MOVES[k].keeps ? 'kept' : 'turned over'}, the star redrawn`, same(st.x, MOVES[k].f(x1)) && same(st.y, MOVES[k].f(y1)) &&
+        a1 === (MOVES[k].keeps ? a0 : m3(-a0)) && one('#area').textContent === String(a1) && one('#star').getAttribute('data-area') === String(a1));
+    }
+    ok('the moves played, area by area', all('[data-would]').length === 7 && trace.length === 7);
+    key('Tab');
+    const x2 = st.x.slice(), y2 = st.y.slice();
+    key('ArrowDown');
+    ok('tab: the arrows move y, x stays', st.sel === 1 && same(st.x, x2) && !same(st.y, y2) && one('[data-cursor="y:' + code(st.y) + '"]').classList.contains('cur'));
+    key('Tab');
+    ok('tab again: x', st.sel === 0 && one('[data-cursor="x:' + code(st.x) + '"]').classList.contains('cur'));
+    click(all('[data-pick^="y:"]').find(e => digitOf(e) === 0 && e.getAttribute('data-pick') !== 'y:' + code(st.y)));
+    ok('a green cell of the y grid: area 0, order free', SEED.starArea(st.x, st.y) === 0 && !!one('#free') && st.sel === 1);
+
+    key(']'); key('End');
+    ok('] nows', st.tab === 2);
+    const planeRoads = all('[data-plane]').map(g => [...g.querySelectorAll('[data-road]')].map(e => roadOf(e.dataset.road)));
+    ok('its four flat planes, nine roads each, the road on all four', planeRoads.length === 4 && planeRoads.every(pl => pl.length === 9 && new Set(pl.map(code)).size === 9 && pl.some(p => same(p, st.x)) && same(pl[4], HUB)));
+    ok('no area between any two in a plane', planeRoads.every(pl => pl.every(p => pl.every(q => SEED.starArea(p, q) === 0))));
+    ok('the 9 x 9 greens the 27 the planes hold', all('rect[data-pick].d0').length === 27 && new Set(planeRoads.flat().map(code)).size === 27);
+    ok('the mandala: 40 points, 40 lines, its four lines lit', all('[data-point]').length === 40 && all('[data-line]').length === 40 && all('.web.on').length === 4 &&
+      all('.web.on').every(e => MANDALA.lines[+e.dataset.line].includes(pointOf(st.x))));
+    const pt0 = pointOf(st.x);
+    NOANIM = false; key('t'); tick(anim.t0 + DUR / 2);
+    const half = one('[data-spin]').getAttribute('transform'); tick(anim.t0 + DUR + 1); NOANIM = true;
+    ok('t: the point goes a fifth round, its lines with it (half way at 36)', (((MANDALA.angle[pointOf(st.x)] - MANDALA.angle[pt0]) % 360) + 360) % 360 === 72 &&
+      all('.web.on').length === 4 && /^rotate\(36 /.test(half) && !one('[data-spin]'));
+    click(one('rect[data-pick="x:0000"]'));
+    ok('at the hub all 40 planes', isHub(st.x) && all('[data-plane]').length === 40 && new Set(all('[data-plane]').map(g => [...g.querySelectorAll('[data-road]')].map(e => e.dataset.road).sort().join())).size === 40);
+
+    key(']'); key('End');
+    const cellsNow = () => all('[data-planet]').map(e => e.dataset.planet + ':' + e.dataset.cell).join(' ');
+    const want = p => { const z = SEED.nearFar(p); return 'near:' + numCell(z.near).join(',') + ' far:' + numCell(z.far).join(','); };
+    ok('] planets: the road as two points, near and far', st.tab === 3 && cellsNow() === want(st.x));
+    const x3 = st.x.slice(), before = all('[data-planet]').map(e => e.dataset.cell.split(',').map(Number));
+    key('q');
+    const after = all('[data-planet]').map(e => e.dataset.cell.split(',').map(Number));
+    ok('q: the quarter turns both a quarter round the centre', same(st.x, EIGHT.quarter(x3)) && cellsNow() === want(st.x) && before.every(([r, c], i) => after[i][0] === 2 - c && after[i][1] === r));
+    key('q'); key('q'); key('q');
+    ok('four quarters come home', same(st.x, x3));
+    for (let k = 0; k < 8; k++) key('o');
+    ok('o eight times: one lap of eight', same(st.x, x3) && all('[data-oct]').length === 8);
+    key('o');
+    ok('o: times 1 + i on both, one corner on', same(st.x, timesOneI(x3)) && one('[data-octcur]').getAttribute('data-octcur') === code(st.x) && cellsNow() === want(st.x));
+    NOANIM = false; key('q'); tick(anim.t0 + DUR / 2);
+    const turnHalf = all('[data-spin]').map(g => g.getAttribute('transform')); tick(anim.t0 + DUR + 1);
+    key('o'); tick(anim.t0 + DUR / 2);
+    const slide = all('[data-spin]').map(g => g.getAttribute('transform')); tick(anim.t0 + DUR + 1); NOANIM = true;
+    ok('played, q swings both planets a quarter back round (-45 half way), o slides them along the lap', turnHalf.length === 2 && turnHalf.every(t => /^rotate\(-45 /.test(t)) &&
+      slide.length === 2 && slide.every(t => /^translate\(/.test(t)) && !one('[data-spin]') && cellsNow() === want(st.x));
+
+    key(']'); key('End');
+    const sums = () => all('[data-sum]').sort((u, v) => u.dataset.sum - v.dataset.sum).map(digitOf);
+    ok('] compose: the 5 x 5 lag grid and the five sums under it', st.tab === 4 && all('[data-lag]').length === 25 && sums().join('') === lagSums(lagGrid(st.x, st.y)).join(''));
+    ok('the sums read from the seat are the answer (seed.js summedthrough)', one('[data-result]').dataset.result === code(SEED.summedThrough(st.x, st.y)) && code(SEED.fromNeck(sums())) === one('[data-result]').dataset.result);
+    ok('the answer times its inverse is one, 2222', one('[data-one]').dataset.one === '2222' && one('[data-inv]').dataset.inv === code(inverseOf(SEED.summedThrough(st.x, st.y))));
+    ok('x through the delay is x turned', one('[data-delay]').dataset.delay === one('[data-delay]').dataset.turned);
+    key('i');
+    ok('i: y the inverse of x, the answer one', same(SEED.summedThrough(st.x, st.y), ONE) && one('[data-result]').dataset.result === '2222');
+    key('d');
+    ok('d: y the delay 0100, the answer the turn', same(st.y, DELAY) && one('[data-result]').dataset.result === code(SEED.ringTurn(st.x)));
+    const r0 = one('[data-result]').dataset.result;
+    key('w');
+    ok('w trades x and y: the same answer, order free', same(st.y, START.x) && same(st.x, DELAY) && one('[data-result]').dataset.result === r0 && one('[data-yx]').dataset.yx === r0);
+
+    key(']');
+    ok('] wraps to the first tab', st.tab === 0);
+    key('[');
+    ok('[ wraps to the last', st.tab === 4);
+    const s1 = { tab: 2, x: [2, 1, 0, 2], y: [0, 0, 1, 1], sel: 1 };
+    history.replaceState(null, '', '#' + hashOf(s1));
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    ok('a hash restores tab and place', hashOf(st) === hashOf(s1) && one('#bar .tab.on').dataset.tab === '2' && one('[data-cursor]').getAttribute('data-cursor') === 'x:2102');
+    key('End');
+    ok('end resets the place and keeps the tab', st.tab === 2 && same(st.x, START.x) && same(st.y, START.y) && st.sel === 0 && location.hash === '#' + hashOf(st));
+  } catch (err) { out.push('FAIL ' + (err && err.stack || err)); }
+  NOANIM = false; anim = null; trace = [];
+  st = fromHash(hash0);
+  history.replaceState(null, '', '#' + hashOf(st));
+  render();
+  const n = out.filter(s => s.startsWith('ok')).length;
+  document.getElementById('test').textContent = `selftest ${n} ok, ${out.length - n} fail\n` + out.join('\n');
+}
+
+history.replaceState(null, '', '#' + hashOf(st));
+render();
+if (/selftest/.test(location.search)) selftest();
+</script>
+</body>
+</html>
